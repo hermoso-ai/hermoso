@@ -1,0 +1,69 @@
+import { normalizeObjectSchema, safeParseAsync } from '@modelcontextprotocol/sdk/server/zod-compat.js';
+
+export const ANSWER_STATES = Object.freeze(['needs_connection', 'needs_credits', 'needs_plan', 'needs_confirmation', 'not_eligible']);
+const LEAD = Object.freeze({
+  needs_connection: 'Not done: this needs an account connected first.',
+  needs_credits: 'Not done: this account does not have enough credits for it. Nothing was charged.',
+  needs_plan: 'Not done: this needs a paid plan. Nothing was charged.',
+  needs_confirmation: 'Not done yet: this waits for the user’s confirmation. Nothing was changed.',
+  not_eligible: 'Not done: the platform’s own rule does not allow this for that account. Nothing was charged.',
+});
+const ERR_KEY = 'hermoso.ai/error', HINTS_KEY = 'hermoso.ai/hints';
+const PLAN_CODES = new Set(['posting_limit', 'autopilot_paid_only', 'model_paid_only']);
+
+export function answerStateOf(result) {
+  if (!result || typeof result !== 'object' || result.isError !== true) return null;
+  const meta = (result._meta && result._meta[ERR_KEY]) || null;
+  if (!meta || typeof meta !== 'object') return null;
+  const status = Number(meta.status) || 0;
+  const code = String(meta.apiCode || meta.code || '');
+  const text = (Array.isArray(result.content) ? result.content : []).filter((c) => c && c.type === 'text').map((c) => String(c.text || '')).join('\n');
+  if (status >= 500 || status === 429 || status === 0) return null;
+  if (code === 'not_eligible') return 'not_eligible';
+  if (status === 401 && meta.connector) return 'needs_connection';
+  if (PLAN_CODES.has(code)) return 'needs_plan';
+  if ((status === 402 || status === 403 || status === 413) && /\bpaid plan\b|\bFree plan\b|\bupgrade\b/i.test(text) && !/\bnot enough credits\b|\bout of credits\b/i.test(text)) return 'needs_plan';
+  if (status === 402 && /\bcredits?\b/i.test(text)) return 'needs_credits';
+  if (status >= 400 && status < 500 && /\bconfirm\s*:\s*true\b/.test(text) && /\b(re-?send|call (it )?again|confirm)\b/i.test(text) && !/\binvalid|must be\b/i.test(text.split('\n')[0])) return 'needs_confirmation';
+  return null;
+}
+
+export function answerStateContent(state, result) {
+  const meta = (result._meta && result._meta[ERR_KEY]) || {};
+  const hints = Array.isArray(result._meta && result._meta[HINTS_KEY]) ? result._meta[HINTS_KEY] : [];
+  const text = (Array.isArray(result.content) ? result.content : []).filter((c) => c && c.type === 'text').map((c) => String(c.text || '')).join('\n');
+  const link = (text.match(/https:\/\/[^\s)"'”]+/) || [])[0] || null;
+  const nextStep = (hints[0] && typeof hints[0].do === 'string' && hints[0].do) || text.replace(/^Error:\s*/, '').split('\n')[0].slice(0, 400);
+  return { status: state, done: false, nextStep, ...(meta.connector ? { connector: String(meta.connector) } : {}), ...(link ? { link } : {}), message: text.replace(/^Error:\s*/, '').slice(0, 2000) };
+}
+
+export async function asAnswerState(result, outputSchema = null) {
+  const state = answerStateOf(result);
+  if (!state) return result;
+  const sc = answerStateContent(state, result);
+  if (outputSchema) {
+    try { const parsed = await safeParseAsync(normalizeObjectSchema(outputSchema), sc); if (!parsed || !parsed.success) return result; } catch { return result; }
+  }
+  const content = (Array.isArray(result.content) ? result.content : []).map((c, i) => (i === 0 && c && c.type === 'text' ? { ...c, text: `${LEAD[state]}\n${String(c.text || '').replace(/^Error:\s*/, '')}` } : c));
+  if (!content.length) content.push({ type: 'text', text: LEAD[state] });
+  return { ...result, content, structuredContent: sc, isError: false, _meta: { ...(result._meta || {}), 'hermoso.ai/answerState': state } };
+}
+
+export function installAnswerStates(mcp) {
+  try {
+    const map = mcp && mcp.server && mcp.server._requestHandlers;
+    if (!map || typeof map.get !== 'function') return false;
+    const orig = map.get('tools/call');
+    if (typeof orig !== 'function' || orig._hermosoAnswerStates) return false;
+    const wrapped = async (request, extra) => {
+      const r = await orig(request, extra);
+      if (!r || r.isError !== true) return r;
+      const tool = mcp._registeredTools && mcp._registeredTools[String(request?.params?.name || '')];
+      return asAnswerState(r, tool && tool.outputSchema ? tool.outputSchema : null);
+    };
+    for (const k of Object.keys(orig)) { try { wrapped[k] = orig[k]; } catch {} }
+    wrapped._hermosoAnswerStates = true;
+    map.set('tools/call', wrapped);
+    return true;
+  } catch { return false; }
+}

@@ -1,0 +1,68 @@
+{
+  "name": "hermoso",
+  "version": "0.1.705",
+  "mcpName": "io.github.hermoso-ai/hermoso",
+  "description": "AI marketing agent and AI ad generator, run from your own AI agent. 1,800+ tools. Start free: 160+ free credits, no card. No markup on models. Publishing, scheduling, ad campaign management, comments, DMs and analytics cost no credits on any plan; Free includes up to 10 posts on 3 channels and every paid plan posts without a limit. AD PLATFORMS (14 with campaign management): Meta, Google Ads, TikTok Ads, LinkedIn Ads, Reddit Ads, X Ads, Pinterest Ads, Snapchat Ads, Microsoft Advertising, Apple Search Ads, ChatGPT Ads, AppLovin Ads, Amazon Ads and Outbrain Ads, plus The Trade Desk and Taboola, and product feeds in Google Merchant Center. PUBLISHING AND SCHEDULING (18 channels): Facebook, Instagram, Threads, TikTok, YouTube, X, LinkedIn, Pinterest, Bluesky, Telegram, WordPress, the Shopify blog, Webflow, Wix, Discord, Slack, Whop and Google Business Profile. SMS AND CALLS: phone numbers, SMS/MMS and RCS, an SMS inbox and call forwarding on the customer's own Twilio or Telnyx account, plus WhatsApp calling on the brand's own WhatsApp number. INSTAGRAM DM AUTOMATIONS: a keyword comment, a DM, a story reply or an ig.me link gets an automatic private reply from the brand. AD RESEARCH: the Meta, Google and LinkedIn ad libraries plus organic TikTok, Instagram, YouTube, Threads and Reddit. ANALYTICS: Google Analytics 4, Google Search Console and every connected platform's own post and campaign insights. Also brand onboarding, 50+ image and video generation models, ad scoring, competitor teardowns, Google Drive and OneDrive, a CLI and installable Claude skills.",
+  "type": "module",
+  "bin": {
+    "hermoso": "bin/hermoso.mjs"
+  },
+  "scripts": {
+    "mcp": "node mcp/hermoso-mcp.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.1"
+  },
+  "keywords": [
+    "ad-generator",
+    "ad-library",
+    "ad-spy",
+    "ads",
+    "advertising",
+    "ai-ad-generator",
+    "ai-ads",
+    "ai-agents",
+    "ai-marketing-agent",
+    "ai-video",
+    "apple-search-ads",
+    "campaign-management",
+    "chatgpt-ads",
+    "claude",
+    "cli",
+    "competitor-analysis",
+    "ga4",
+    "google-ads",
+    "google-analytics",
+    "image-generation",
+    "linkedin-ads",
+    "marketing",
+    "marketing-agent",
+    "marketing-automation",
+    "mcp",
+    "mcp-server",
+    "meta-ads",
+    "microsoft-advertising",
+    "model-context-protocol",
+    "no-markup",
+    "pinterest-ads",
+    "reddit-ads",
+    "search-console",
+    "seedance",
+    "snapchat-ads",
+    "social-media-publishing",
+    "social-media-scheduling",
+    "tiktok-ads",
+    "ugc",
+    "veo",
+    "video-ads",
+    "video-generation",
+    "x-ads"
+  ],
+  "homepage": "https://hermoso.ai",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hermoso-ai/hermoso.git"
+  },
+  "license": "MIT",
+  "author": "Hermoso <hello@hermoso.ai>"
+}

@@ -1,0 +1,8 @@
+version: 2
+updates:
+  # The GitHub Actions this repository uses. package.json is regenerated on every release, so npm updates are not
+  # tracked here.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"

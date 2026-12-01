@@ -1,0 +1,466 @@
+import { readFile, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import os from 'node:os';
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { jobQuoteLegs } from './spend-guard.mjs';
+import { youtubeFileJobInput, youtubeRefusalText, YOUTUBE_TRANSCRIPT_HELPS_JOBS } from './youtube-file-source.mjs';
+
+export const mcpCtx = new AsyncLocalStorage();
+
+export const API_BASE = ((process.env.HERMOSO_API_BASE ?? process.env.HEIST_API_BASE) || 'https://app.hermoso.ai').replace(/\/+$/, '');
+const TOKEN = (process.env.HERMOSO_TOKEN ?? process.env.HEIST_TOKEN) || '';
+export const PROFILE = (process.env.HERMOSO_PROFILE ?? process.env.HEIST_PROFILE) || '';
+export const OWNER = (process.env.HERMOSO_OWNER ?? process.env.HEIST_OWNER) || '';
+let _pin = null;
+export const pinnedProfile = () => (_pin ? _pin.profile : (PROFILE === 'default' ? '' : PROFILE));
+export const pinnedOwner = () => (_pin ? _pin.owner : OWNER);
+const cliConfigFile = () => path.join(os.homedir(), '.hermoso', 'config.json');
+export async function setPinnedProfile(profile, owner = '') {
+  const prof = !profile || profile === 'default' ? '' : String(profile);
+  if (mcpCtx.getStore()) return;
+  _pin = { profile: prof, owner: owner ? String(owner) : '' };
+  try {
+    const f = cliConfigFile(); const cfg = JSON.parse(await readFile(f, 'utf8'));
+    if (!cfg || typeof cfg !== 'object') return;
+    cfg.profile = prof; if (_pin.owner) cfg.owner = _pin.owner; else delete cfg.owner;
+    await writeFile(f, JSON.stringify(cfg, null, 2), { mode: 0o600 });
+  } catch {   }
+}
+export const ENV_PREFIX = 'HERMOSO';
+
+export const toolCtx = new AsyncLocalStorage();
+
+export const brandScope = new AsyncLocalStorage();
+const scopedBrand = (p) => {
+  const b = brandScope.getStore()?.brand;
+  return typeof b === 'string' && b.trim() && !/^\/api\/apple-ads\//.test(String(p || '')) ? b.trim() : '';
+};
+const scopedAccount = () => { const a = toolCtx.getStore()?.account; return typeof a === 'string' && a.trim() ? a.trim() : ''; };
+const withAccountScope = (p) => {
+  const a = scopedAccount();
+  if (!a || /[?&]account=/.test(String(p))) return p;
+  return `${p}${String(p).includes('?') ? '&' : '?'}account=${encodeURIComponent(a)}`;
+};
+export const withBrandScope = (p) => {
+  const b = scopedBrand(p);
+  if (!b || /[?&]brandId=/.test(String(p))) return withAccountScope(p);
+  return withAccountScope(`${p}${String(p).includes('?') ? '&' : '?'}brandId=${encodeURIComponent(b)}`);
+};
+
+let _selfHeaders = null;
+export function setSelfCallHeaders(h) { _selfHeaders = h && typeof h === 'object' && Object.keys(h).length ? { ...h } : null; }
+function headers(extra = {}) {
+  const ctx = mcpCtx.getStore();
+  const prof = ctx ? (ctx.profile || '') : pinnedProfile();
+  const own = ctx ? (ctx.owner || '') : pinnedOwner();
+  const tool = toolCtx.getStore()?.tool || '';
+  const h = { 'Content-Type': 'application/json', ...(prof ? { 'x-heist-user': prof } : {}), ...(own ? { 'x-hermoso-owner': own } : {}), ...(tool ? { 'x-hermoso-tool': tool } : {}), ...extra };
+  if (ctx) h['x-hermoso-inproc'] = '1';
+  if (ctx?.clientIp && /^[0-9a-fA-F.:]{3,64}$/.test(String(ctx.clientIp))) h['x-hermoso-client-ip'] = String(ctx.clientIp);
+  if (ctx?.ua) h['x-hermoso-client-ua'] = String(ctx.ua).replace(/[^\x20-\x7e]/g, '').slice(0, 300);
+  else h['x-hermoso-local'] = '1';
+  if (ctx && /openai|chatgpt/i.test(String(ctx.client || ''))) h['x-hermoso-host'] = 'chatgpt';
+  { const st = toolCtx.getStore(); if (st?.quoteOnly) h['x-hermoso-quote'] = '1'; if (st?.contextHeader) h['x-hermoso-context'] = st.contextHeader; if (st?.callId) h['x-hermoso-call'] = String(st.callId).slice(0, 64); }
+  if (_selfHeaders) Object.assign(h, _selfHeaders);
+  const tok = ctx ? (ctx.token || '') : TOKEN;
+  if (tok) h.Authorization = `Bearer ${tok}`;
+  return h;
+}
+
+export const CLI_PKG = 'hermoso@0.1.705';
+export const SIGN_IN_HINT = `Not signed in. Run \`npx -y ${CLI_PKG} auth login\` (it opens a browser; on a machine with none, add --device for a link and a code), or set HERMOSO_TOKEN to an agent key (hmk_…) created at app.hermoso.ai on the MCP & CLI tab, under Terminal & API keys.`;
+export const signedOut = () => !mcpCtx.getStore() && !TOKEN && !/^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:|\/|$)/.test(API_BASE);
+export function signInMessage(status, body, msg, isSignedOut = signedOut()) {
+  if (Number(status) !== 401 || body?.connector || !isSignedOut) return msg;
+  return /^sign in to continue\.?$/i.test(String(msg || '').trim()) ? SIGN_IN_HINT : `${msg} ${SIGN_IN_HINT}`;
+}
+
+export const QUOTE_STOP_MESSAGE = 'Price quote only: nothing ran and nothing was charged.';
+export const quoteStopError = () => Object.assign(new Error(QUOTE_STOP_MESSAGE), { _quoteStop: true, status: 409, _viaApi: true });
+function quoteStopFrom(status, body) {
+  if (Number(status) !== 409 || body?.code !== 'quote_only') return;
+  const st = toolCtx.getStore();
+  if (st?.quoteOnly) for (const l of (Array.isArray(body?.quote?.legs) ? body.quote.legs : [])) (st.quoteLegs ||= []).push(l);
+  throw quoteStopError();
+}
+export const FIXED_RESET_CODES = Object.freeze(['credit_limit', 'payment_attempts_limited', 'youtube_account_limit']);
+async function unwrap(res, { read = false } = {}) {
+  let body = null;
+  try { body = await res.json(); } catch (e) { if (read && isDeadline(e)) throw readDeadlineError(); }
+  if (!res.ok) {
+    quoteStopFrom(res.status, body);
+    const msg = signInMessage(res.status, body, (body && (body.error || body.message)) || `HTTP ${res.status}`);
+    throw Object.assign(new Error(msg), { status: res.status, _viaApi: true, ...(res.status === 429 ? { retryAfter: Number(body?.retryAfter) || Number(res.headers?.get?.('retry-after')) || (FIXED_RESET_CODES.includes(String(body?.code || body?.remedy?.code || '')) ? 0 : 60) } : {}), ...(typeof body?.resetAt === 'string' && Number.isFinite(Date.parse(body.resetAt)) ? { resetAt: body.resetAt } : {}), ...(body?.final === true || body?.retryable === false ? { final: true } : {}), ...(body?.final === true ? { retryFinal: true } : {}), ...(body?.nothingRan === true ? { nothingRan: true } : {}), ...(typeof body?.code === 'string' ? { apiCode: body.code } : {}), ...(typeof body?.param === 'string' && /^[A-Za-z_][\w.[\]]{0,80}$/.test(body.param) ? { param: body.param } : {}), ...(body?.connector ? { connector: body.connector } : {}), ...(typeof body?.connectUrl === 'string' ? { connectUrl: body.connectUrl } : {}), ...(body?.meta?.videoChoice && typeof body.meta.videoChoice === 'object' ? { videoChoice: body.meta.videoChoice } : {}), ...(body?.metaAuthHold === true ? { metaAuthHold: true } : {}), ...(body?.meta?.shopifyOrigin === true ? { shopifyOrigin: true } : {}), ...(body?.meta?.rewardsSettled && typeof body.meta.rewardsSettled === 'object' ? { rewardsSettled: { credits: Number(body.meta.rewardsSettled.credits) || 0 } } : {}), ...(body?.meta?.welcomeClaim && typeof body.meta.welcomeClaim === 'object' && body.meta.welcomeClaim.url ? { welcomeClaim: { credits: Number(body.meta.welcomeClaim.credits) || 0, url: String(body.meta.welcomeClaim.url) } } : {}), ...(body?.remedy && typeof body.remedy === 'object' && typeof body.remedy.code === 'string' ? { remedy: body.remedy } : {}), ...(body?.buy && typeof body.buy === 'object' && body.buy.pack ? { buy: body.buy } : {}) });
+  }
+  try {
+    const sib = body && typeof body === 'object' ? Number(body.creditsUsed) : NaN;
+    const inner = !read && body && body.data && typeof body.data === 'object' && !Array.isArray(body.data) ? Number(body.data.creditsUsed) : NaN;
+    const c = Number.isFinite(sib) ? sib : inner;
+    const st = toolCtx.getStore(); if (st && Number.isFinite(c) && c > 0) st.apiCharged = (st.apiCharged || 0) + c;
+  } catch {}
+  return body && Object.prototype.hasOwnProperty.call(body, 'data') ? body.data : body;
+}
+
+let _reportedThisProcess = 0;
+export function reportToolError(tool, err) {
+  try {
+    if (signedOut()) return;
+    if (_reportedThisProcess++ > 200) return;
+    const e = err && typeof err === 'object' ? err : {};
+    fetch(`${API_BASE}/api/errors/report`, {
+      method: 'POST',
+      headers: headers(),
+      body: JSON.stringify({
+        op: String(tool || 'unknown').slice(0, 60),
+        errorClass: String(e.name || 'Error').slice(0, 40),
+        status: Number(e.status) || 0,
+        message: String(e.message || e).slice(0, 300),
+        ...(e.connector ? { connector: String(e.connector).slice(0, 32) } : {}),
+      }),
+    }).catch(() => {});
+  } catch {   }
+}
+
+export function reportDeadEnd(kind, tool, detail, inputs) {
+  try {
+    if (signedOut()) return;
+    if (_reportedThisProcess++ > 200) return;
+    fetch(`${API_BASE}/api/errors/report`, {
+      method: 'POST',
+      headers: headers(),
+      body: JSON.stringify({
+        op: String(tool || 'unknown').slice(0, 60),
+        errorClass: 'DeadEnd',
+        status: 0,
+        message: String(detail || kind).slice(0, 300),
+        deadEnd: String(kind || '').slice(0, 40),
+        ...(inputs && typeof inputs === 'object' ? { inputs } : {}),
+      }),
+    }).catch(() => {});
+  } catch {   }
+}
+
+export async function apiGet(p, query, { subcall = false } = {}) {
+  const clean = query && Object.fromEntries(Object.entries(query).filter(([, v]) => v !== undefined && v !== null && v !== ''));
+  const qs = clean && Object.keys(clean).length ? '?' + new URLSearchParams(clean).toString() : '';
+  const res = await fetchRead(`${API_BASE}${withBrandScope(`${p}${qs}`)}`, { headers: headers(subcall ? { 'x-hermoso-subcall': '1' } : {}) });
+  return unwrap(res, { read: true });
+}
+
+const TRANSPORT_RE = /fetch failed|ECONNRESET|ECONNREFUSED|ETIMEDOUT|EAI_AGAIN|socket hang up|network|terminated/i;
+const isTransport = (e) => !!e && e.name === 'TypeError' && TRANSPORT_RE.test(String(e.message || '') + ' ' + String(e.cause?.code || e.cause?.message || ''));
+
+export const FRONT_DOOR_WAITS_MS = [2000, 5000, 10000];
+export const frontDoorWaits = (raw = process.env.HERMOSO_FRONT_DOOR_WAITS_MS) => { const s = String(raw ?? '').trim(); if (!s) return FRONT_DOOR_WAITS_MS; const v = s.split(',').map((x) => x.trim()).filter((x) => x !== '').map(Number).filter((n) => Number.isFinite(n) && n >= 0); return v.length ? v : FRONT_DOOR_WAITS_MS; };
+export function isFrontDoorRefusal(status, contentType, { read = false } = {}) {
+  const st = Number(status);
+  if (/json/i.test(String(contentType || ''))) return false;
+  return st === 429 || (read && (st === 502 || st === 503 || st === 504));
+}
+export const FRONT_DOOR_MESSAGE = 'Hermoso\u2019s server was briefly too busy to take the request and turned it away before the app saw it (HTTP 429). It was retried and the server was still busy. Nothing ran and nothing was charged: try again in a minute.';
+export function frontDoorMessage(status) {
+  const st = Number(status);
+  if (st === 429 || !(st >= 500)) return FRONT_DOOR_MESSAGE;
+  return `Hermoso\u2019s hosting gateway answered HTTP ${st} instead of the app, so no answer came back. It was retried and kept failing. It was a read, so nothing was changed and nothing was charged: try again in a minute.`;
+}
+export const HOSTED_API_RE = /^https:\/\/app\.hermoso\.ai$/i;
+export function foreignRefusal(status, get, apiBase = API_BASE, env = process.env) {
+  const st = Number(status);
+  if (!(st >= 400) || !HOSTED_API_RE.test(String(apiBase || ''))) return null;
+  const h = (k) => { try { return String(get?.(k) || ''); } catch { return ''; } };
+  if (h('cf-ray') || h('x-request-id')) return null;
+  const via = h('server') ? ` (it answered as "${h('server').slice(0, 60)}")` : '';
+  const proxy = env?.HTTPS_PROXY || env?.https_proxy || env?.HTTP_PROXY || env?.http_proxy ? ' This machine sends web traffic through a proxy (HTTPS_PROXY is set), which is the likeliest source.' : '';
+  return `HTTP ${st} did not come from Hermoso${via}: the reply carries none of the headers every Hermoso response has, so something between this machine and ${apiBase} refused the request, such as a proxy, a firewall or the gateway this runs on.${proxy} Nothing reached Hermoso and nothing was charged. Hermoso itself did not throttle or block this account or address.`;
+}
+async function throughFrontDoor(send, { read }) {
+  let res = await send();
+  { const foreign = foreignRefusal(res.status, (k) => res.headers?.get?.(k)); if (foreign) { try { await res.arrayBuffer(); } catch {   } throw Object.assign(new Error(foreign), { status: res.status, _foreign: true }); } }
+  for (const ms of frontDoorWaits()) {
+    if (!isFrontDoorRefusal(res.status, res.headers?.get?.('content-type'), { read })) return res;
+    try { await res.arrayBuffer(); } catch {   }
+    await new Promise((r) => setTimeout(r, ms));
+    res = await send();
+  }
+  if (isFrontDoorRefusal(res.status, res.headers?.get?.('content-type'), { read })) throw Object.assign(new Error(frontDoorMessage(res.status)), { status: res.status, _frontDoor: true, nothingRan: true, retryAfter: 60 });
+  return res;
+}
+
+export const READ_DEADLINE_MS = Number(process.env.HERMOSO_READ_DEADLINE_MS) > 0 ? Number(process.env.HERMOSO_READ_DEADLINE_MS) : 180000;
+const isDeadline = (e) => !!e && (e.name === 'TimeoutError' || e.name === 'AbortError' || /UND_ERR_(HEADERS|BODY)_TIMEOUT/.test(String(e.cause?.code || '')));
+const readDeadlineError = () => Object.assign(new Error(`Hermoso did not finish that read within ${Math.round(READ_DEADLINE_MS / 1000)} seconds, so it was stopped and nothing came back. It was a read, so nothing was changed. Try again, or ask for less (a smaller limit or one account).`), { status: 504, _readDeadline: true });
+async function fetchRead(url, init) { return throughFrontDoor(() => fetchReadOnce(url, { ...init, signal: AbortSignal.timeout(READ_DEADLINE_MS) }), { read: true }); }
+async function fetchReadOnce(url, init) {
+  try { return await fetch(url, init); }
+  catch (e) {
+    if (isDeadline(e)) throw readDeadlineError();
+    if (!isTransport(e)) throw e;
+    await new Promise((r) => setTimeout(r, 400));
+    try { return await fetch(url, init); }
+    catch (e2) {
+      if (isDeadline(e2)) throw readDeadlineError();
+      if (!isTransport(e2)) throw e2;
+      throw Object.assign(new Error('Could not reach Hermoso just now — the request never got a response, so nothing was read. This is a connection problem, not a rejected request; try again.'), { _transport: true, _viaApi: true });
+    }
+  }
+}
+
+async function fetchWrite(url, init) { return throughFrontDoor(() => fetchWriteOnce(url, init), { read: false }); }
+async function fetchWriteOnce(url, init) {
+  try { return await fetch(url, init); }
+  catch (e) {
+    if (!isTransport(e)) throw e;
+    throw Object.assign(new Error(`Could not reach Hermoso while sending that ${init?.method || 'request'} — the connection dropped before any answer came back, so it MAY OR MAY NOT have been applied. Check whether it took effect before sending it again; retrying blindly can duplicate it.`), { _transport: true, _viaApi: true });
+  }
+}
+
+export async function apiPost(p, body = {}) {
+  const res = await fetchWrite(`${API_BASE}${withBrandScope(p)}`, { method: 'POST', headers: headers(), body: JSON.stringify(body) });
+  return unwrap(res);
+}
+
+export async function apiPatch(p, body = {}) {
+  const res = await fetchWrite(`${API_BASE}${withBrandScope(p)}`, { method: 'PATCH', headers: headers(), body: JSON.stringify(body) });
+  return unwrap(res);
+}
+
+export async function apiDelete(p) {
+  const res = await fetchWrite(`${API_BASE}${withBrandScope(p)}`, { method: 'DELETE', headers: headers() });
+  return unwrap(res);
+}
+
+export async function apiPut(p, body = {}) {
+  const res = await fetchWrite(`${API_BASE}${withBrandScope(p)}`, { method: 'PUT', headers: headers(), body: JSON.stringify(body) });
+  return unwrap(res);
+}
+
+export const isRemote = () => !!mcpCtx.getStore();
+
+const WIDGET_HOSTS = /openai|chatgpt/i;
+export const hostRendersWidgets = () => WIDGET_HOSTS.test(mcpCtx.getStore()?.client || '');
+export const chatgptFullConnection = () => !!mcpCtx.getStore()?.chatgptFull;
+export const hostHidesCommerce = () => hostRendersWidgets() && !chatgptFullConnection();
+
+let _suffixMemo = null;
+async function fetchStoreSuffix() {
+  const w = await apiGet('/api/workspace');
+  if (!w || typeof w.storeSuffix !== 'string') throw new Error('Could not resolve this workspace.');
+  return w.storeSuffix;
+}
+export async function storeSuffix() {
+  const scope = brandScope.getStore();
+  if (scope && scopedBrand('/api/workspace')) {
+    if (scope._storeSuffix === undefined) scope._storeSuffix = await fetchStoreSuffix();
+    return scope._storeSuffix;
+  }
+  const ctx = mcpCtx.getStore();
+  if (ctx) {
+    if (ctx._storeSuffix === undefined) ctx._storeSuffix = await fetchStoreSuffix();
+    return ctx._storeSuffix;
+  }
+  if (_suffixMemo === null) {
+    try { _suffixMemo = await fetchStoreSuffix(); }
+    catch { _suffixMemo = pinnedProfile(); }
+  }
+  return _suffixMemo;
+}
+export function forgetWorkspaceScope() {
+  _suffixMemo = null;
+  const ctx = mcpCtx.getStore();
+  if (ctx) delete ctx._storeSuffix;
+}
+export async function connectedProviders() {
+  if (signedOut()) return { connected: new Set(), readOk: false };
+  try {
+    const r = await apiGet('/api/connectors/providers');
+    const list = Array.isArray(r?.providers) ? r.providers : null;
+    if (!list) return { connected: new Set(), readOk: false };
+    const offered = Array.isArray(r?.offered) ? new Set(r.offered.filter((p) => typeof p === 'string' && p)) : null;
+    const gated = r?.gated && typeof r.gated === 'object' ? r.gated : {};
+    const connectLink = typeof r?.connectLink === 'string' && r.connectLink.includes('{provider}') ? r.connectLink : '';
+    const withheld = new Set((Array.isArray(r?.withheld) ? r.withheld : []).filter((n) => typeof n === 'string' && n));
+    const shopifyStore = r?.shopifyStore === true ? true : r?.shopifyStore === false ? false : null;
+    const flagsOn = new Set((Array.isArray(r?.flagsOn) ? r.flagsOn : []).filter((n) => typeof n === 'string' && n));
+    const brand = r?.brand && typeof r.brand === 'object' && typeof r.brand.profileId === 'string' ? { profileId: r.brand.profileId, name: typeof r.brand.name === 'string' ? r.brand.name : null, shared: !!r.brand.shared, source: String(r.brand.source || '') } : null;
+    return { connected: new Set(list.filter((p) => typeof p === 'string' && p)), readOk: true, offered, gated, connectLink, withheld, flagsOn, shopifyStore, brand };
+  } catch { return { connected: new Set(), readOk: false }; }
+}
+const UPLOAD_SINGLE_MAX = 24 * 1024 * 1024, UPLOAD_PART = 8 * 1024 * 1024;
+export async function apiUpload(p, buf, { contentType = 'application/octet-stream', fileName = '' } = {}) {
+  if (buf && buf.length > UPLOAD_SINGLE_MAX && p === '/api/upload') return apiUploadInParts(buf, { contentType, fileName });
+  const h = headers({ 'Content-Type': contentType });
+  if (fileName) h['x-file-name'] = encodeURIComponent(fileName);
+  const res = await fetchWrite(`${API_BASE}${withBrandScope(p)}`, { method: 'POST', headers: h, body: buf });
+  return unwrap(res);
+}
+export async function apiUploadInParts(buf, { contentType = 'application/octet-stream', fileName = '' } = {}) {
+  const t = await apiPost('/api/upload/ticket', {});
+  if (!t || !t.uploadUrl) throw new Error('Hermoso did not hand back an upload link — try again.');
+  let path0; try { path0 = new URL(t.uploadUrl).pathname; } catch { path0 = String(t.uploadUrl); }
+  const part = Math.min(UPLOAD_PART, Number(t.partMaxBytes) || UPLOAD_PART);
+  const total = buf.length; let offset = 0, last = null;
+  while (offset < total) {
+    const end = Math.min(total, offset + part);
+    const h = { 'Content-Type': contentType }; if (fileName) h['x-file-name'] = encodeURIComponent(fileName);
+    let res, body, tries = 0;
+    for (;;) {
+      try { res = await fetchWrite(`${API_BASE}${path0}?offset=${offset}&total=${total}`, { method: 'PUT', headers: h, body: buf.subarray(offset, end) }); body = await res.json().catch(() => ({})); if (res.status < 500) break; }
+      catch (e) { if (!e?._transport || ++tries >= 4) throw e; await new Promise((r) => setTimeout(r, 800 * tries)); continue; }
+      if (++tries >= 4) break;
+      await new Promise((r) => setTimeout(r, 800 * tries));
+    }
+    if (res.status === 409 && Number.isFinite(body.received)) { offset = body.received; continue; }
+    if (!res.ok) throw Object.assign(new Error((body && body.error) || `HTTP ${res.status}`), { status: res.status, _viaApi: true });
+    if (!Number.isFinite(body.received)) throw new Error('This Hermoso server does not take uploads in parts yet, so a file this large cannot be sent to it — pass a public `url` instead.');
+    last = body; offset = body.received;
+  }
+  if (!last || !last.url) throw new Error('The upload finished without a file URL — try again.');
+  return last;
+}
+export async function apiUploadUrl(p, url, { fileName = '' } = {}) {
+  const h = headers({});
+  delete h['Content-Type'];
+  if (fileName) h['x-file-name'] = encodeURIComponent(fileName);
+  const res = await fetchWrite(`${API_BASE}${withBrandScope(`${p}?url=${encodeURIComponent(url)}`)}`, { method: 'POST', headers: h });
+  return unwrap(res);
+}
+
+export async function apiSSE(p, body = {}) {
+  const res = await fetchWrite(`${API_BASE}${withBrandScope(p)}`, { method: 'POST', headers: headers({ Accept: 'text/event-stream' }), body: JSON.stringify(body) });
+  if (!res.ok) { let e, b = null; try { b = await res.json(); e = b?.error; } catch {} quoteStopFrom(res.status, b); throw Object.assign(new Error(e || `HTTP ${res.status}`), { status: res.status }); }
+  if (!/text\/event-stream/i.test(res.headers.get('content-type') || '')) { const j = await res.json(); return j && Object.prototype.hasOwnProperty.call(j, 'data') ? j.data : j; }
+  const reader = res.body.getReader(); const dec = new TextDecoder();
+  let buf = '', done = null, error = null; const progress = [];
+  for (;;) {
+    const { value, done: fin } = await reader.read(); if (fin) break;
+    buf += dec.decode(value, { stream: true });
+    const frames = buf.split('\n\n'); buf = frames.pop() || '';
+    for (const f of frames) {
+      const em = /event:\s*(.+)/.exec(f), dm = /data:\s*([\s\S]+)/.exec(f);
+      if (!em || !dm) continue;
+      let d; try { d = JSON.parse(dm[1]); } catch { continue; }
+      const ev = em[1].trim();
+      if (ev === 'progress') progress.push(d.label);
+      else if (ev === 'done') done = d;
+      else if (ev === 'error') error = d.error;
+    }
+  }
+  if (error) throw new Error(error);
+  if (!done) throw new Error('Stream closed before a response');
+  return { ...done, progress };
+}
+
+export async function submitJob(type, input, { label = '' } = {}) {
+  const st = toolCtx.getStore();
+  if (youtubeFileJobInput(type, input)) throw Object.assign(new Error(youtubeRefusalText({ transcript: YOUTUBE_TRANSCRIPT_HELPS_JOBS.has(String(type || '')), forAgent: true })), { status: 400, _userInput: true, code: 'youtube_no_download' });
+  if (st?.quoteOnly) {
+    const d = await apiPost('/api/jobs', { type, input, label, dryRun: true });
+    const q = d?.quote || null;
+    for (const leg of jobQuoteLegs(q, { label, type })) (st.quoteLegs ||= []).push(leg);
+    throw quoteStopError();
+  }
+  const idem = st?.idemKey ? { idempotencyKey: `${st.idemJobKey}.${(st.idemJobs = (st.idemJobs || 0) + 1)}`, toolIdemKey: st.idemKey } : {};
+  return apiPost('/api/jobs', { type, input, label, ...idem });
+}
+export async function getJob(id) { return apiGet(`/api/jobs/${encodeURIComponent(id)}`); }
+export const JOB_READ_GRACE_MS = 12_000;
+export async function getJobSettled(id, { graceMs = /^job_/i.test(String(id ?? '').trim()) ? JOB_READ_GRACE_MS : 0, intervalMs = 3000, getJobFn = getJob } = {}) {
+  const until = Date.now() + Math.max(0, graceMs);
+  for (;;) {
+    try { return await getJobFn(id); }
+    catch (e) {
+      if (Number(e?.status) !== 404) throw e;
+      if (Date.now() + intervalMs > until) return null;
+      await new Promise((r) => setTimeout(r, intervalMs));
+    }
+  }
+}
+export function jobResult(job) { const r = job?.result; return r && Object.prototype.hasOwnProperty.call(r, 'data') ? r.data : r; }
+
+export function jobWaitMs(requested, cap) {
+  if (requested === undefined || requested === null || requested === '') return cap;
+  const n = Number(requested);
+  if (!Number.isFinite(n) || n < 0) return cap;
+  return Math.min(cap, Math.floor(n));
+}
+
+export const JOB_MISS_GRACE_MS = 30_000;
+export function pollMissVerdict(status, { startedAt, missSince = null, now = Date.now(), deadline = Infinity, graceMs = JOB_MISS_GRACE_MS } = {}) {
+  const st = Number(status);
+  const since = Number.isFinite(+missSince) && missSince != null ? +missSince : startedAt;
+  if (st === 404) return (now - since < graceMs && now < deadline) ? 'retry' : 'final';
+  if ((st === 429 || st === 502 || st === 503 || st === 504) && now < deadline) return 'retry';
+  return 'throw';
+}
+export function jobMissMessage(id) {
+  return `Hermoso has no record of job ${id} on this workspace, after checking the live queue and the durable job store for ${Math.round(JOB_MISS_GRACE_MS / 1000)}s. `
+    + 'If it was just submitted, it was not recorded and cannot be followed from here. A render that was never recorded is not charged: the credits held for it are released automatically. '
+    + 'Call list_jobs to see this workspace\'s recent jobs. Do not re-run the render on the strength of this message alone.';
+}
+export async function pollJob(id, { intervalMs = 3000, timeoutMs = 10 * 60 * 1000, onTick, getJobFn = getJob, graceMs = JOB_MISS_GRACE_MS } = {}) {
+  const startedAt = Date.now();
+  const deadline = startedAt + timeoutMs;
+  let missSince = null;
+  for (;;) {
+    let job;
+    try { job = await getJobFn(id); missSince = null; }
+    catch (e) {
+      if (Number(e?.status) === 404 && missSince == null) missSince = Date.now();
+      const v = pollMissVerdict(e?.status, { startedAt, missSince, now: Date.now(), deadline, graceMs });
+      if (v === 'final') throw Object.assign(new Error(jobMissMessage(id)), { status: 404, _viaApi: true, _jobMissing: true });
+      if (v === 'throw') throw e;
+      await new Promise(r => setTimeout(r, Math.min(intervalMs, Math.max(50, deadline - Date.now()))));
+      if (Date.now() > deadline) throw Object.assign(new Error('Render timed out — check `hermoso jobs get ' + id + '`'), { jobId: id });
+      continue;
+    }
+    onTick?.(job);
+    if (job.status === 'done') return { job, result: jobResult(job) };
+    if (job.status === 'error') throw Object.assign(new Error(job.error || 'Render failed'), { _viaApi: true, ...(job.errorMeta?.videoChoice && typeof job.errorMeta.videoChoice === 'object' ? { videoChoice: job.errorMeta.videoChoice, status: 402 } : {}), ...(job.errorMeta?.buy && typeof job.errorMeta.buy === 'object' && job.errorMeta.buy.pack ? { buy: job.errorMeta.buy, status: 402 } : {}), ...(job.errorMeta?.welcomeClaim && typeof job.errorMeta.welcomeClaim === 'object' && job.errorMeta.welcomeClaim.url ? { welcomeClaim: { credits: Number(job.errorMeta.welcomeClaim.credits) || 0, url: String(job.errorMeta.welcomeClaim.url) }, status: 402 } : {}) });
+    if (Date.now() > deadline) throw Object.assign(new Error('Render timed out — check `hermoso jobs get ' + id + '`'), { jobId: id });
+    await new Promise(r => setTimeout(r, Math.min(intervalMs, Math.max(50, deadline - Date.now()))));
+  }
+}
+
+const REF_SCHEME_NOTE = {
+  sandbox: 'That is a path inside your own sandbox, which only your process can read.',
+  file: 'A file:// URL is not something I can open.',
+  blob: 'A blob: URL only exists inside the browser tab that created it.',
+};
+const REF_WAYS_OUT = 'Send the bytes instead of a path. Pass the image as a `data:` URI (data:image/png;base64,…), or put it at a public https URL and pass that. Both work here. If you want a reusable Hermoso URL first, call upload_file with `dataUri` or `url` (its `path` source is refused on the hosted connector for this same reason).';
+
+export function localRefVerdict(src, { remote = false } = {}) {
+  const s = String(src ?? '').trim();
+  if (!s) return { action: 'skip' };
+  if (/^(https?:|data:)/i.test(s)) return { action: 'pass', value: s };
+  const m = /^([a-z][a-z0-9+.-]+):/i.exec(s);
+  if (m) return { action: 'refuse', reason: 'scheme', scheme: m[1].toLowerCase() };
+  if (remote) return { action: 'refuse', reason: 'hosted' };
+  return { action: 'read' };
+}
+
+export function localRefMessage(src, verdict, { remote = false } = {}) {
+  const s = String(src ?? '').trim().slice(0, 120);
+  const head = verdict.reason === 'scheme'
+    ? `\`${s}\` is a ${verdict.scheme}: URI, not a file I can open.${REF_SCHEME_NOTE[verdict.scheme] ? ` ${REF_SCHEME_NOTE[verdict.scheme]}` : ''}`
+    : `\`${s}\` is a local file path, and on the hosted connector I cannot see your disk.`;
+  const tail = verdict.reason === 'scheme' && !remote ? ' If you meant a file on this machine, pass its real filesystem path.' : '';
+  return `${head} Nothing was rendered and nothing was charged.\n\n${REF_WAYS_OUT}${tail}`;
+}
+
+const refRefusal = (msg) => Object.assign(new Error(msg), { status: 400, _userInput: true });
+
+export async function toRef(srcOrPath) {
+  const remote = isRemote();
+  const v = localRefVerdict(srcOrPath, { remote });
+  if (v.action === 'skip') return null;
+  if (v.action === 'pass') return v.value;
+  if (v.action === 'refuse') throw refRefusal(localRefMessage(srcOrPath, v, { remote }));
+  let buf;
+  try { buf = await readFile(srcOrPath); }
+  catch (e) { throw refRefusal(`I couldn't open \`${String(srcOrPath).trim().slice(0, 120)}\` (${e?.code || 'the read failed'}). Nothing was rendered and nothing was charged.\n\nCheck the path is right, or send the bytes instead: ${REF_WAYS_OUT}`); }
+  const ext = path.extname(srcOrPath).toLowerCase().replace('.', '');
+  const mime = ext === 'png' ? 'image/png' : ext === 'webp' ? 'image/webp' : ext === 'gif' ? 'image/gif' : 'image/jpeg';
+  return `data:${mime};base64,${buf.toString('base64')}`;
+}
+
+export const authState = () => ({ apiBase: API_BASE, hasToken: !!TOKEN, profile: pinnedProfile(), owner: pinnedOwner() });
