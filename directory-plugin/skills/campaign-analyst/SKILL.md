@@ -10,7 +10,7 @@ argument-hint: "[the goal and window, e.g. 'lowest cost per purchase, last 14 da
 ---
 
 
-# Campaign analyst — scale, pause, fix, test next
+# Campaign analyst: scale, pause, fix, test next
 
 Most ad reporting answers "what happened". The only useful question is "what do I change on Monday". This is the
 method, and the rules that stop it producing confident nonsense.
@@ -27,7 +27,7 @@ spend · impressions · clicks · CTR · CPC · conversions · CPA · ROAS · fr
 Write the platform's own conversion definition next to its rows. "48 conversions" means something different on
 each platform, and a cross-platform CPA comparison is only honest when both definitions are on the page.
 
-## The data floor — the rule that separates analysis from noise
+## The data floor: the rule that separates analysis from noise
 Decide the minimums BEFORE you look, state them in the answer, and hold to them. A workable set:
 
 - 1,000 impressions, 50 clicks and a floor of real spend before a row can be judged at all.
@@ -36,7 +36,7 @@ Decide the minimums BEFORE you look, state them in the answer, and hold to them.
   conversions, once it has spent about two account CPAs for each conversion it produced, plus one.
 
 Everything below the floor goes in an **insufficient data** bucket with what it lacks and what to wait for. It is
-never "pause it" — killing an under-delivered row is how a winner gets buried before it ever gets a chance.
+never "pause it": killing an under-delivered row is how a winner gets buried before it ever gets a chance.
 
 **The asymmetry that matters:** the evidence needed to STOP spending is not the evidence needed to spend MORE. A
 row that has burned five account CPAs for one conversion is a measured loser at any conversion count. The same row
@@ -55,7 +55,7 @@ can never be called a winner on that data.
 ## What a recommendation must contain
 The row, its own numbers as evidence, the reason in one or two sentences, and the concrete next move with the
 number in it ("raise the daily budget from 25 to 40 and re-read CPA in 3 days"). A recommendation that cites a
-number not in the table is the failure mode to watch for — check each one back against the row before you send it.
+number not in the table is the failure mode to watch for, so check each one back against the row before you send it.
 
 ## What a test must contain
 One variable (creative, audience, bid, budget, placement, landing page or offer), a hypothesis the numbers already
