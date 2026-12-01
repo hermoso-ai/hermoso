@@ -1,0 +1,271 @@
+# Publishes server.json to the official MCP Registry (GitHub Actions OIDC) and cuts a GitHub Release for each
+# v* tag. The npm package is published separately; this workflow only registers versions npm already serves.
+#   https://modelcontextprotocol.io/registry/github-actions
+name: Publish to MCP Registry
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to publish (must already be live on npm). Blank = use server.json as committed.'
+        required: false
+        type: string
+      dry_run:
+        description: 'Verify everything — npm version, mcpName, OIDC login — but do NOT publish. Leaves the registry untouched.'
+        required: false
+        type: boolean
+        default: false
+      backfill:
+        description: 'Cut a GitHub Release for every v* tag that has none, and publish NOTHING to the registry. See the github-release job.'
+        required: false
+        type: boolean
+        default: false
+
+jobs:
+  publish:
+    if: ${{ !inputs.backfill }}
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write # required for OIDC authentication
+      contents: read
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Resolve the version to publish
+        id: ver
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "push" ]; then
+            VERSION="${GITHUB_REF#refs/tags/v}"
+            echo "Tag push → version $VERSION"
+          elif [ -n "${{ inputs.version }}" ]; then
+            VERSION="${{ inputs.version }}"
+            echo "Manual run → version $VERSION"
+          else
+            VERSION="$(jq -r '.version' server.json)"
+            echo "Manual run → using server.json version $VERSION"
+          fi
+          case "$VERSION" in
+            [0-9]*.[0-9]*.[0-9]*) ;;
+            *) echo "::error::'$VERSION' is not a semver version"; exit 1 ;;
+          esac
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Pin server.json to that version
+        run: |
+          set -euo pipefail
+          V='${{ steps.ver.outputs.version }}'
+          jq --arg v "$V" '.version = $v | .packages |= map(.version = $v)' server.json > server.tmp
+          mv server.tmp server.json
+          jq '{name, version, packages: [.packages[] | {identifier, version}]}' server.json
+
+      - name: Verify the npm package version is live
+        run: |
+          set -euo pipefail
+          V='${{ steps.ver.outputs.version }}'
+          PKG="$(jq -r '.packages[0].identifier' server.json)"
+          echo "Checking https://registry.npmjs.org/$PKG/$V"
+          ok=0
+          for i in $(seq 1 20); do
+            if curl -sfL "https://registry.npmjs.org/$PKG/$V" -o npm-version.json; then ok=1; break; fi
+            echo "npm does not serve $PKG@$V yet (attempt $i/20) — waiting 30s"; sleep 30
+          done
+          if [ "$ok" != 1 ]; then
+            echo "::error::npm has no $PKG@$V after ten minutes. Publish the npm package first, then re-run this workflow."
+            exit 1
+          fi
+          MCP_NAME="$(jq -r '.mcpName // empty' npm-version.json)"
+          WANT="$(jq -r '.name' server.json)"
+          if [ "$MCP_NAME" != "$WANT" ]; then
+            echo "::error::$PKG@$V declares mcpName='$MCP_NAME' but server.json is '$WANT' — the registry will reject this."
+            exit 1
+          fi
+          echo "npm has $PKG@$V and it declares mcpName=$MCP_NAME"
+
+      - name: Install mcp-publisher
+        run: |
+          curl -L "https://github.com/modelcontextprotocol/registry/releases/latest/download/mcp-publisher_$(uname -s | tr '[:upper:]' '[:lower:]')_$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/').tar.gz" | tar xz mcp-publisher
+
+      - name: Authenticate to MCP Registry
+        run: ./mcp-publisher login github-oidc
+
+      - name: Dry run — everything verified, stopping before publish
+        if: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          PKG="$(jq -r '.packages[0].identifier' server.json)"
+          echo "DRY RUN — all checks passed:"
+          echo "  npm has $PKG@${{ steps.ver.outputs.version }} and its mcpName matches server.json"
+          echo "  OIDC login to the MCP registry succeeded"
+          echo "Nothing was published. The registry entry is untouched."
+
+      - name: Publish server to MCP Registry
+        if: ${{ !inputs.dry_run }}
+        run: ./mcp-publisher publish
+
+      - name: Confirm the registry read-back
+        if: ${{ !inputs.dry_run }}
+        run: |
+          set -uo pipefail
+          NAME="$(jq -r '.name' server.json)"
+          V='${{ steps.ver.outputs.version }}'
+          K='io.modelcontextprotocol.registry/official'
+          for i in 1 2 3 4 5 6; do
+            curl -sfL "https://registry.modelcontextprotocol.io/v0.1/servers?search=$NAME" -o reg.json || true
+            if [ -s reg.json ]; then
+              jq -r --arg n "$NAME" --arg k "$K" '
+                [.servers[] | select(.server.name == $n)
+                 | { version: .server.version,
+                     isLatest: ._meta[$k].isLatest,
+                     updatedAt: ._meta[$k].updatedAt }]
+                | sort_by(.updatedAt) | .[-3:] | .[]
+                | "  \(.version)  isLatest=\(.isLatest)  \(.updatedAt)"' reg.json
+              FOUND="$(jq -r --arg n "$NAME" --arg v "$V" --arg k "$K" \
+                '[.servers[] | select(.server.name == $n and .server.version == $v)
+                  | ._meta[$k].isLatest]
+                 | if length == 0 then "absent" else (.[0] | tostring) end' reg.json)"
+              if [ "$FOUND" = "true" ]; then
+                echo "Registry read-back: $NAME @ $V is live and isLatest."
+                exit 0
+              fi
+              echo "attempt $i: $NAME @ $V reads back as '$FOUND' — retrying in 10s"
+            fi
+            sleep 10
+          done
+          echo "::warning::Published, but could not confirm $NAME @ $V in the registry within 60s. Check https://registry.modelcontextprotocol.io/v0.1/servers?search=$NAME"
+
+  github-release:
+    if: ${{ github.event_name == 'push' || inputs.backfill }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '20'
+
+      - name: Cut a GitHub Release for each tag that has none
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BACKFILL: ${{ inputs.backfill }}
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+        run: |
+          set -uo pipefail
+
+          cat > "$RUNNER_TEMP/count-tools.mjs" <<'EOF'
+          import { pathToFileURL } from 'node:url';
+          import { readFileSync } from 'node:fs';
+          const { registerTools } = await import(pathToFileURL(process.cwd() + '/mcp/tools.mjs').href);
+          const seen = new Set();
+          registerTools({ registerTool: (n) => { seen.add(n); return {}; }, registerResource: () => ({}) });
+          let dark = new Set();
+          try {
+            const scope = await import(pathToFileURL(process.cwd() + '/mcp/roster-scope.mjs').href);
+            let flags = null;
+            try { flags = JSON.parse(readFileSync(process.cwd() + '/mcp/prod-gate-flags.json', 'utf8')).flags; } catch {}
+            if (flags && typeof flags === 'object' && typeof scope.darkToolsUnder === 'function') dark = scope.darkToolsUnder(flags);
+            else dark = scope.FLAGGED_OFF_TOOLS || dark;
+          } catch {}
+          process.stdout.write(String([...seen].filter((n) => !dark.has(n)).length));
+          EOF
+
+          if [ "$BACKFILL" = "true" ]; then
+            TAGS="$(git tag -l 'v*' | sed 's/^v//' | sort -V | sed 's/^/v/')"
+            echo "Backfill: sweeping every v* tag ($(echo "$TAGS" | wc -l | tr -d ' ') found)."
+          else
+            TAGS="${REF#refs/tags/}"
+            echo "Tag push: $TAGS"
+          fi
+
+          HIGHEST="$(git tag -l 'v*' | sed 's/^v//' | sort -V | tail -1 | sed 's/^/v/')"
+          FAILED=0
+
+          for TAG in $TAGS; do
+            V="${TAG#v}"
+            echo "── $TAG ──────────────────────────────────────────────"
+
+            if gh release view "$TAG" --json tagName >/dev/null 2>&1; then
+              echo "  already has a Release — nothing to do"
+              continue
+            fi
+
+            SERVED=0
+            TRIES=1; [ "$BACKFILL" = "true" ] || TRIES=20
+            for i in $(seq 1 $TRIES); do
+              if curl -sfL "https://registry.npmjs.org/hermoso/$V" -o "$RUNNER_TEMP/npm.json"; then SERVED=1; break; fi
+              [ "$i" -lt "$TRIES" ] && { echo "  npm does not serve hermoso@$V yet (attempt $i/$TRIES) — waiting 30s"; sleep 30; }
+            done
+            if [ "$SERVED" != "1" ]; then
+              if [ "$BACKFILL" = "true" ]; then
+                echo "::warning::npm does not serve hermoso@$V — skipping $TAG rather than advertising an uninstallable version."
+                continue
+              fi
+              echo "::error::npm does not serve hermoso@$V. Publish the npm package first, then re-run."
+              FAILED=1
+              continue
+            fi
+
+            git checkout --quiet --detach "$TAG" || true
+            COUNT=""
+            if npm ci --omit=dev --ignore-scripts --no-audit --no-fund >/dev/null 2>&1; then
+              COUNT="$(node "$RUNNER_TEMP/count-tools.mjs" 2>/dev/null || true)"
+            fi
+            case "$COUNT" in
+              ''|*[!0-9]*) COUNT=""; echo "::warning::could not derive the tool count at $TAG — the Release will simply omit it." ;;
+              *) echo "  registerTools() registers $COUNT tools at $TAG (derived, not grepped)" ;;
+            esac
+
+            NOTES="$RUNNER_TEMP/notes-$TAG.md"
+            {
+              echo "The Hermoso MCP server, CLI and Claude skills. Drive an AI ad studio from Claude Code, Claude.ai, Cursor, Codex or your own scripts."
+              echo
+              if [ -n "$COUNT" ]; then
+                echo "**$COUNT tools** in this release, counted by running \`registerTools()\` at this tag."
+                echo
+              fi
+              echo '```bash'
+              echo "claude mcp add hermoso -e HERMOSO_TOKEN=hmk_… -- npx -y hermoso@$V mcp"
+              echo '```'
+              echo
+              echo "Or paste \`https://app.hermoso.ai/mcp\` into Claude → Settings → Connectors → Add custom connector."
+              echo
+              echo "- npm: https://www.npmjs.com/package/hermoso/v/$V"
+              echo "- MCP registry: \`io.github.hermoso-ai/hermoso\`"
+              PREV="$(git tag -l 'v*' | sed 's/^v//' | sort -V | sed 's/^/v/' | grep -B1 -x "$TAG" | head -1)"
+              if [ -n "$PREV" ] && [ "$PREV" != "$TAG" ]; then
+                echo "- Changes: https://github.com/${GITHUB_REPOSITORY}/compare/$PREV...$TAG"
+              fi
+              echo
+              echo "\`tools/list\` is always the authoritative set; \`hermoso_capabilities\` (free) returns the live model catalog and exact per-render credit costs."
+            } > "$NOTES"
+
+            if [ -n "$COUNT" ]; then TITLE="Hermoso $TAG — $COUNT tools"; else TITLE="Hermoso $TAG"; fi
+            if [ "$TAG" = "$HIGHEST" ]; then LATEST="--latest=true"; else LATEST="--latest=false"; fi
+
+            if gh release create "$TAG" --verify-tag --title "$TITLE" --notes-file "$NOTES" $LATEST; then
+              echo "  Release cut ($LATEST)"
+            else
+              echo "::error::failed to cut a Release for $TAG"
+              FAILED=1
+            fi
+          done
+
+          echo
+          echo "── read-back ─────────────────────────────────────────"
+          gh release list --limit 20 --json tagName,isLatest,createdAt \
+            --jq '.[] | "  \(.tagName)\tlatest=\(.isLatest)\t\(.createdAt)"' || true
+          gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=100" \
+            --jq '[.[] | .author.login] | unique | "  actors: " + join(", ")' || true
+
+          exit $FAILED
