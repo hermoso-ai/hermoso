@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Security issue
+    url: https://github.com/hermoso-ai/hermoso/blob/main/SECURITY.md
+    about: Report vulnerabilities privately, not in a public issue.
+  - name: Hosted Hermoso
+    url: https://hermoso.ai
+    about: Questions about the hosted service go to hello@hermoso.ai.

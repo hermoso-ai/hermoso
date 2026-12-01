@@ -1,0 +1,66 @@
+{
+  "name": "@hermoso/email",
+  "version": "0.1.0",
+  "description": "Email sequences, outreach and deliverability safety (drip brake, suppression, bounce classification, one-click unsubscribe, send-once) over the user's own sending account: SMTP, SendGrid, Resend, Postmark, Mailgun, Amazon SES, Gmail and Outlook.",
+  "keywords": [
+    "email",
+    "email-sequences",
+    "cold-email",
+    "outreach",
+    "deliverability",
+    "smtp",
+    "sendgrid",
+    "resend",
+    "postmark",
+    "mailgun",
+    "amazon-ses",
+    "unsubscribe",
+    "hermoso",
+    "open-source"
+  ],
+  "homepage": "https://github.com/hermoso-ai/hermoso/tree/main/packages/email#readme",
+  "bugs": {
+    "url": "https://github.com/hermoso-ai/hermoso/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hermoso-ai/hermoso.git",
+    "directory": "packages/email"
+  },
+  "license": "Apache-2.0",
+  "author": "Hermoso <hello@hermoso.ai>",
+  "type": "module",
+  "engines": {
+    "node": ">=22.5"
+  },
+  "main": "./src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./providers": "./src/providers/index.js",
+    "./bounce": "./src/bounce.js",
+    "./brake": "./src/brake.js",
+    "./suppression": "./src/suppression.js",
+    "./compliance": "./src/compliance.js",
+    "./mime": "./src/mime.js",
+    "./sequences": "./src/sequences.js",
+    "./events": "./src/events.js",
+    "./verify": "./src/verify.js"
+  },
+  "files": [
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test \"test/*.test.js\""
+  },
+  "dependencies": {
+    "@hermoso/core": "*"
+  },
+  "devDependencies": {
+    "@hermoso/agent": "*"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

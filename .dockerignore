@@ -1,0 +1,12 @@
+.git
+node_modules
+**/node_modules
+.env
+.env.*
+!.env.example
+data
+coverage
+*.log
+apps/free-tools/dist
+**/.hermoso
+.hermoso-open

@@ -1,0 +1,64 @@
+{
+  "name": "@hermoso/launch",
+  "version": "0.1.0",
+  "description": "The open-source AI app builder: an agent writes a site or web app's full code, runs it with a real backend (accounts, database, uploads, payments, email, realtime), fixes what breaks, and deploys it to Hermoso in one click or to your own Cloudflare or Vercel account.",
+  "keywords": [
+    "ai-app-builder",
+    "ai-website-builder",
+    "coding-agent",
+    "website-builder",
+    "landing-page",
+    "ai-site-generator",
+    "cloudflare-workers",
+    "d1",
+    "vercel",
+    "self-hosted",
+    "auth",
+    "backups",
+    "seo",
+    "hermoso",
+    "open-source"
+  ],
+  "homepage": "https://github.com/hermoso-ai/hermoso/tree/main/packages/launch#readme",
+  "bugs": {
+    "url": "https://github.com/hermoso-ai/hermoso/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hermoso-ai/hermoso.git",
+    "directory": "packages/launch"
+  },
+  "license": "Apache-2.0",
+  "author": "Hermoso <hello@hermoso.ai>",
+  "type": "module",
+  "engines": {
+    "node": ">=22.5"
+  },
+  "main": "./src/index.mjs",
+  "exports": {
+    ".": "./src/index.mjs",
+    "./runtime/*": "./src/runtime/*",
+    "./*": "./src/*"
+  },
+  "bin": {
+    "hermoso-launch": "./bin/hermoso-launch.mjs"
+  },
+  "files": [
+    "src",
+    "bin",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "@hermoso/core": "*"
+  },
+  "devDependencies": {
+    "@hermoso/agent": "*"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

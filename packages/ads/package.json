@@ -1,0 +1,68 @@
+{
+  "name": "@hermoso/ads",
+  "version": "0.1.0",
+  "description": "Open-source ads management for 16 ad platforms (Meta, Google, Microsoft, LinkedIn, TikTok, Reddit, Pinterest, Snapchat, X, ChatGPT Ads, Apple, Amazon, AppLovin, Outbrain, Taboola, The Trade Desk): campaigns, ad groups, ads, creatives, audiences, budgets, reports and targeting with safe defaults.",
+  "keywords": [
+    "ads",
+    "ads-api",
+    "google-ads",
+    "google-ads-api",
+    "meta-ads",
+    "facebook-ads",
+    "meta-marketing-api",
+    "tiktok-ads",
+    "linkedin-ads",
+    "microsoft-ads",
+    "bing-ads",
+    "reddit-ads",
+    "pinterest-ads",
+    "snapchat-ads",
+    "x-ads",
+    "apple-search-ads",
+    "amazon-ads",
+    "ppc",
+    "marketing-automation",
+    "ai-agents",
+    "hermoso",
+    "open-source"
+  ],
+  "homepage": "https://github.com/hermoso-ai/hermoso/tree/main/packages/ads#readme",
+  "bugs": {
+    "url": "https://github.com/hermoso-ai/hermoso/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hermoso-ai/hermoso.git",
+    "directory": "packages/ads"
+  },
+  "license": "Apache-2.0",
+  "author": "Hermoso <hello@hermoso.ai>",
+  "type": "module",
+  "main": "./src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./platforms/*": "./src/platforms/*.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src",
+    "docs",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22.5"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "@hermoso/core": "*"
+  },
+  "devDependencies": {
+    "@hermoso/agent": "*"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

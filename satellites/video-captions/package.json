@@ -1,0 +1,51 @@
+{
+  "name": "@hermoso/video-captions",
+  "version": "0.1.0",
+  "description": "Burn word-by-word captions into any video with platform safe zones and caption styles, plus SRT out, clip stitching, loudness matching and reframing. ffmpeg + libass.",
+  "keywords": [
+    "captions",
+    "subtitles",
+    "burn-in-captions",
+    "srt",
+    "ffmpeg",
+    "libass",
+    "video-editing",
+    "word-by-word-captions",
+    "reels",
+    "tiktok",
+    "shorts",
+    "hermoso",
+    "open-source"
+  ],
+  "homepage": "https://github.com/hermoso-ai/hermoso/tree/main/satellites/video-captions#readme",
+  "bugs": {
+    "url": "https://github.com/hermoso-ai/hermoso/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hermoso-ai/hermoso.git",
+    "directory": "satellites/video-captions"
+  },
+  "license": "Apache-2.0",
+  "author": "Hermoso <hello@hermoso.ai>",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "exports": {
+    ".": "./src/index.mjs",
+    "./*": "./src/*"
+  },
+  "files": [
+    "src",
+    "assets",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

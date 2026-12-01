@@ -1,0 +1,62 @@
+:root {
+  --bg: #fafafa; --surface: #ffffff; --line: #e6e6e6; --text: #111111; --muted: #666666; --accent: #c74800; --accent-ink: #ffffff;
+  --error: #b00020; --radius: 8px;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); line-height: 1.5; }
+a { color: inherit; }
+.wrap { max-width: 1040px; margin: 0 auto; padding: 24px 16px 64px; }
+header.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 24px; }
+header.top a { text-decoration: none; font-weight: 600; }
+h1 { font-size: 30px; line-height: 1.2; margin: 0 0 8px; letter-spacing: -0.01em; }
+h2 { font-size: 18px; margin: 36px 0 12px; }
+.lead { color: var(--muted); margin: 0 0 24px; max-width: 640px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+.card { display: block; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; text-decoration: none; transition: border-color .15s; }
+.card:hover, .card:focus-visible { border-color: var(--text); }
+.card b { display: block; margin-bottom: 4px; }
+.card span { color: var(--muted); font-size: 14px; }
+.tag { display: inline-block; font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 99px; padding: 1px 8px; margin-top: 10px; }
+.tool-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+#tool { display: contents; }
+.form, .output { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; }
+.output:empty::before { content: "Your result appears here."; color: var(--muted); }
+.field { margin-bottom: 16px; }
+.field label { display: block; font-weight: 600; font-size: 14px; margin-bottom: 6px; }
+.field .opt { color: var(--muted); font-weight: 400; }
+.field small { display: block; color: var(--muted); margin-top: 4px; }
+input[type=text], input[type=url], input[type=number], textarea, select {
+  width: 100%; font: inherit; font-size: 16px; padding: 9px 11px; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--text);
+}
+input:focus, textarea:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: transparent; }
+.image-in { display: grid; gap: 8px; }
+.thumb { max-width: 160px; max-height: 160px; border-radius: 6px; border: 1px solid var(--line); }
+.range { display: flex; align-items: center; gap: 10px; }
+.range input { flex: 1; accent-color: var(--accent); }
+.range output { min-width: 36px; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+.actions { display: flex; justify-content: flex-end; }
+button, .button { font: inherit; font-size: 15px; border-radius: 6px; padding: 9px 16px; cursor: pointer; border: 1px solid var(--line); background: #fff; color: var(--text); text-decoration: none; display: inline-block; }
+button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+button:disabled { opacity: .6; cursor: progress; }
+button.ghost { font-size: 13px; padding: 4px 10px; }
+.block { margin-bottom: 16px; display: grid; gap: 8px; justify-items: start; }
+.result { white-space: pre-wrap; word-break: break-word; margin: 0; }
+.note { color: var(--muted); margin: 0 0 12px; }
+.note.warn { color: var(--text); background: #fff6f0; border: 1px solid #f3d2bd; border-radius: 6px; padding: 10px 12px; margin-top: 12px; }
+.error { color: var(--error); margin: 0; }
+.preview { max-width: 100%; height: auto; border-radius: 6px; border: 1px solid var(--line); }
+.table-wrap { overflow-x: auto; margin-bottom: 16px; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+ol { padding-left: 22px; margin: 0; }
+li { margin-bottom: 6px; }
+dl { margin: 0; }
+dt { font-weight: 600; font-size: 13px; color: var(--muted); margin-top: 8px; }
+dd { margin: 2px 0 0; }
+.json ol dl dt:first-child { margin-top: 0; }
+footer { margin-top: 48px; color: var(--muted); font-size: 14px; }
+@media (max-width: 760px) {
+  .tool-layout { grid-template-columns: 1fr; }
+  h1 { font-size: 24px; }
+}

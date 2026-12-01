@@ -1,0 +1,75 @@
+{
+  "name": "@hermoso/ads-mcp",
+  "version": "0.1.0",
+  "description": "MCP server for 16 ad networks: Google Ads, Meta (Facebook/Instagram), TikTok, LinkedIn, Microsoft, Reddit, Pinterest, Snapchat, X, ChatGPT Ads, Apple, Amazon and more. Your credentials, your machine.",
+  "keywords": [
+    "mcp",
+    "mcp-server",
+    "model-context-protocol",
+    "google-ads",
+    "google-ads-mcp",
+    "google-ads-api",
+    "meta-ads",
+    "meta-ads-mcp",
+    "facebook-ads",
+    "facebook-ads-mcp",
+    "meta-marketing-api",
+    "tiktok-ads",
+    "tiktok-ads-mcp",
+    "linkedin-ads",
+    "microsoft-ads",
+    "reddit-ads",
+    "pinterest-ads",
+    "snapchat-ads",
+    "ads-api",
+    "ppc",
+    "claude",
+    "cursor",
+    "chatgpt",
+    "hermoso",
+    "open-source"
+  ],
+  "homepage": "https://github.com/hermoso-ai/hermoso/tree/main/satellites/ads-mcp#readme",
+  "bugs": {
+    "url": "https://github.com/hermoso-ai/hermoso/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hermoso-ai/hermoso.git",
+    "directory": "satellites/ads-mcp"
+  },
+  "license": "Apache-2.0",
+  "author": "Hermoso <hello@hermoso.ai>",
+  "type": "module",
+  "bin": {
+    "hermoso-ads-mcp": "./bin/hermoso-ads-mcp.js"
+  },
+  "main": "./src/server.js",
+  "exports": {
+    ".": "./src/server.js",
+    "./tools": "./src/tools.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "bin",
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22.5"
+  },
+  "scripts": {
+    "start": "node bin/hermoso-ads-mcp.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "@hermoso/ads": "^0.1.0",
+    "@modelcontextprotocol/sdk": "^1.29.0",
+    "zod": "^4.0.0"
+  },
+  "mcpName": "io.github.hermoso-ai/ads-mcp",
+  "publishConfig": {
+    "access": "public"
+  }
+}

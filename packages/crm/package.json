@@ -1,0 +1,57 @@
+{
+  "name": "@hermoso/crm",
+  "version": "0.1.0",
+  "description": "Contacts, deals and pipeline, lead statuses, lead signals and scoring, plus HubSpot, Salesforce, Mailchimp, Klaviyo and HighLevel sync with your own credentials. Includes the conversions hub.",
+  "keywords": [
+    "crm",
+    "contacts",
+    "deals",
+    "pipeline",
+    "hubspot",
+    "salesforce",
+    "mailchimp",
+    "klaviyo",
+    "highlevel",
+    "conversions-api",
+    "lead-scoring",
+    "hermoso",
+    "open-source"
+  ],
+  "homepage": "https://github.com/hermoso-ai/hermoso/tree/main/packages/crm#readme",
+  "bugs": {
+    "url": "https://github.com/hermoso-ai/hermoso/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hermoso-ai/hermoso.git",
+    "directory": "packages/crm"
+  },
+  "license": "Apache-2.0",
+  "author": "Hermoso <hello@hermoso.ai>",
+  "type": "module",
+  "engines": {
+    "node": ">=22.5"
+  },
+  "exports": {
+    ".": "./src/index.js",
+    "./crm": "./src/crm/index.js",
+    "./conversions": "./src/conversions/index.js"
+  },
+  "files": [
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test \"test/**/*.test.js\""
+  },
+  "dependencies": {
+    "@hermoso/core": "*"
+  },
+  "devDependencies": {
+    "@hermoso/agent": "*"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "note": "Public, generic scrub rules. Identity terms, private-module markers and cost patterns live in the PRIVATE denylist outside this repo (see CONTRIBUTING.md). `incident` patterns refuse provenance and debugging stories (what happened in one particular test, run or render): state the rule, not the incident that taught it. They run on every line, so JSDoc blocks and string literals, which survive the comment-stripped export, are covered. `model-id` patterns keep named model ids, and a vendor's prompt syntax for naming an attached reference, inside the bring-your-own-key adapters (packages/core/src/providers/adapters, the openai, google and anthropic providers and their test, docs/providers.md and .env.example). Everywhere else a model is the caller's choice or a capability flag, never a named default, fallback or tuning, and a prompt names a reference with the neutral {ref:<kind>:<n>} token. A model maker's name in prose (a model name followed by a space and a version) is not an id and passes. `allow.ids` lists public ids of third-party objects that the long-id rule would otherwise read as an internal account id (a Facebook text-background preset named in a tool description).",
+  "allow": {
+    "emails": ["hello@hermoso.ai", "security@hermoso.ai", "noreply@hermoso.ai", "git@github.com", "hermoso-dev@users.noreply.github.com"],
+    "emailDomains": ["example.com", "example.org", "example.net", "example.test", "users.noreply.github.com"],
+    "phones": ["+1 415 523 8886"],
+    "ids": ["1881421442117417"]
+  },
+  "vendorNames": {
+    "note": "Bring-your-own-key adapters name the vendor whose public API they call. `supplier`-category terms pass ONLY in a vendor's own adapter file (and its test) and in the neutral providers table and the adapter key list in .env.example, and fail even there within one line of a routing or preference word. Every other category, and every other path, keeps the full denylist. Widening this is a reviewed change.",
+    "paths": ["packages/core/src/providers/adapters/*.*", "docs/providers.md", ".env.example"],
+    "notPaths": ["packages/core/src/providers/adapters/index.*", "packages/core/src/providers/adapters/_*"],
+    "categories": ["supplier"],
+    "routingCues": ["we", "we're", "we've", "us", "our", "ours", "hermoso uses", "hermoso used", "hermoso runs", "hosted service", "route", "routes", "routed", "routing", "default", "defaults", "cheap", "cheaper", "cheapest", "prefer", "prefers", "preferred", "recommended", "recommend", "fallback", "fall back", "falls back", "primary", "behind", "under the hood", "powers", "powered by", "supplier", "suppliers", "upstream", "margin", "cost", "costs", "price", "prices", "pricing", "instead of", "better than", "best"]
+  },
+  "patterns": [
+    { "id": "secret-private-key", "category": "secret", "re": "-----BEGIN ([A-Z]+ )*PRIVATE KEY-----" },
+    { "id": "secret-aws-key-id", "category": "secret", "re": "\\b(AKIA|ASIA)[0-9A-Z]{16}\\b" },
+    { "id": "secret-anthropic", "category": "secret", "re": "\\bsk-ant-[A-Za-z0-9_-]{20,}" },
+    { "id": "secret-openai", "category": "secret", "re": "\\bsk-(proj-|svcacct-)?[A-Za-z0-9_-]{32,}" },
+    { "id": "secret-github", "category": "secret", "re": "\\b(gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{40,})" },
+    { "id": "secret-slack", "category": "secret", "re": "\\bxox[abprs]-[A-Za-z0-9-]{10,}" },
+    { "id": "secret-stripe", "category": "secret", "re": "\\b[rsp]k_(live|test)_[A-Za-z0-9]{16,}" },
+    { "id": "secret-google-api", "category": "secret", "re": "\\bAIza[0-9A-Za-z_-]{35}\\b" },
+    { "id": "secret-hermoso-key", "category": "secret", "re": "\\bhmk_[A-Za-z0-9]{20,}" },
+    { "id": "secret-jwt", "category": "secret", "re": "\\beyJ[A-Za-z0-9_-]{10,}\\.eyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}" },
+    { "id": "secret-assignment", "category": "secret", "flags": "i", "re": "\\b(api[_-]?key|secret|token|password|passwd)[\"']?\\s*[:=]\\s*[\"'][A-Za-z0-9_\\-/+=]{24,}[\"']" },
+    { "id": "secret-url-credentials", "category": "secret", "re": "\\b[a-z][a-z0-9+.-]*://[^/\\s:@]{1,64}:[^/\\s@]{6,}@[A-Za-z0-9.-]+" },
+    { "id": "incident-live", "category": "incident", "flags": "i", "re": "\\b(measured|caught|verified|confirmed|seen|spotted|found|tested|proven)\\s+live\\b" },
+    { "id": "incident-real-render", "category": "incident", "flags": "i", "re": "\\b(a|one)\\s+real\\s+renders?\\b" },
+    { "id": "incident-first-render", "category": "incident", "flags": "i", "re": "\\bfirst\\s+render(?![A-Za-z])" },
+    { "id": "incident-paid-render", "category": "incident", "flags": "i", "re": "\\b(in|on|from)\\s+(a|the)\\s+(paid|test)\\s+(render|run)s?\\b" },
+    { "id": "incident-we-saw", "category": "incident", "flags": "i", "re": "\\bwe\\s+(measured|saw|caught)\\b" },
+    { "id": "model-id-outside-adapters", "category": "model-id", "flags": "i", "re": "(?<![A-Za-z0-9_])(?:(?:seedance|seedream|seededit|veo|kling|wan|hailuo|imagen|sora|vidu|pixverse|hunyuan|ltxv?|gpt|gemini|grok-imagine|qwen-image|minimax-h|happy-horse|ideogram|recraft|dall-e)[-_.]?v?\\d|(?:flux|kling|veo|imagen|gemini|seedance|wan|hailuo)-(?:pro|dev|schnell|kontext|ultra|fast|lite|flash|max|turbo|omni)(?![A-Za-z])|gpt-[i]mage|nano-[b]anana|claude-(?:opus|sonnet|haiku|fable)|eleven_[a-z]+_v\\d)", "exceptPaths": ["packages/core/src/providers/adapters/**", "packages/core/src/providers/openai.mjs", "packages/core/src/providers/google.mjs", "packages/core/src/providers/anthropic.mjs", "packages/core/test/providers.test.mjs", "docs/providers.md", ".env.example"] },
+    { "id": "vendor-reference-syntax", "category": "model-id", "re": "@(?:Image|Video|Element|Audio)(?:\\s?\\d|\\$\\{)", "exceptPaths": ["packages/core/src/providers/adapters/**"] }
+  ]
+}

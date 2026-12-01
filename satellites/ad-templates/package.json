@@ -1,0 +1,54 @@
+{
+  "name": "@hermoso/ad-templates",
+  "version": "0.1.0",
+  "description": "HTML ad templates (chat threads, notes, kinetic type, carousels, mockups and more) rendered to MP4 and PNG with headless Chrome and ffmpeg.",
+  "keywords": [
+    "html-to-video",
+    "video-generation",
+    "ffmpeg",
+    "headless-chrome",
+    "puppeteer",
+    "ad-templates",
+    "video-ads",
+    "motion-graphics",
+    "hermoso",
+    "open-source"
+  ],
+  "homepage": "https://github.com/hermoso-ai/hermoso/tree/main/satellites/ad-templates#readme",
+  "bugs": {
+    "url": "https://github.com/hermoso-ai/hermoso/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hermoso-ai/hermoso.git",
+    "directory": "satellites/ad-templates"
+  },
+  "license": "Apache-2.0",
+  "author": "Hermoso <hello@hermoso.ai>",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "exports": {
+    ".": "./src/index.mjs",
+    "./*": "./src/*"
+  },
+  "files": [
+    "src",
+    "README.md",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "bin": {
+    "ad-templates": "./src/cli.mjs"
+  },
+  "peerDependencies": {
+    "puppeteer-core": ">=22"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

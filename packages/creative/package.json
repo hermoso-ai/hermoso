@@ -1,0 +1,58 @@
+{
+  "name": "@hermoso/creative",
+  "version": "0.1.0",
+  "description": "The open AI ad-creative pipeline: brand drafting, ad planning, recipes per format and purpose, storyboards, UGC casting, stitching, captions, editing timeline, thumbnails and static ads. Models come through @hermoso/core providers.",
+  "keywords": [
+    "ai-ads",
+    "ad-creative",
+    "ai-video",
+    "ugc",
+    "video-ads",
+    "image-ads",
+    "storyboard",
+    "captions",
+    "ad-generator",
+    "marketing-automation",
+    "hermoso",
+    "open-source"
+  ],
+  "homepage": "https://github.com/hermoso-ai/hermoso/tree/main/packages/creative#readme",
+  "bugs": {
+    "url": "https://github.com/hermoso-ai/hermoso/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hermoso-ai/hermoso.git",
+    "directory": "packages/creative"
+  },
+  "license": "Apache-2.0",
+  "author": "Hermoso <hello@hermoso.ai>",
+  "type": "module",
+  "engines": {
+    "node": ">=22.5"
+  },
+  "exports": {
+    ".": "./src/index.mjs",
+    "./*": "./src/*"
+  },
+  "files": [
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "@hermoso/core": "*",
+    "@hermoso/brand-extract": "*",
+    "@hermoso/ad-templates": "*",
+    "@hermoso/video-captions": "*"
+  },
+  "devDependencies": {
+    "@hermoso/agent": "*"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

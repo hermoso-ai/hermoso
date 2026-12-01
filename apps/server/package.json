@@ -1,0 +1,35 @@
+{
+  "name": "@hermoso/server",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The self-host server: the MCP server over HTTP, the agent chat API, webhooks for publishing, email, phone and CRM, the scheduler worker, the free tools and Launch previews, in one process.",
+  "license": "Apache-2.0",
+  "author": "Hermoso <hello@hermoso.ai>",
+  "type": "module",
+  "engines": { "node": ">=22.5" },
+  "main": "./src/server.js",
+  "scripts": {
+    "start": "node src/main.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "@hermoso/agent": "*",
+    "@hermoso/ads": "*",
+    "@hermoso/analytics": "*",
+    "@hermoso/commerce": "*",
+    "@hermoso/core": "*",
+    "@hermoso/creative": "*",
+    "@hermoso/creators": "*",
+    "@hermoso/crm": "*",
+    "@hermoso/email": "*",
+    "@hermoso/free-tools": "*",
+    "@hermoso/launch": "*",
+    "@hermoso/launch-app": "*",
+    "@hermoso/mcp": "*",
+    "@hermoso/phone": "*",
+    "@hermoso/publish": "*",
+    "@hermoso/research": "*",
+    "@hermoso/skills": "*",
+    "@modelcontextprotocol/sdk": "^1.29.0"
+  }
+}

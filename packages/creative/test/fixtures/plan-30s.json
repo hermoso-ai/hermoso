@@ -1,0 +1,26 @@
+{
+  "concept": "A runner finds the bottle that keeps water cold through a whole summer race.",
+  "rationale": "Problem then relief, shown on a real run.",
+  "copy": [{ "headline": "Cold at mile 12", "primary_text": "Ice still clinking at the finish.", "cta": "Shop now" }],
+  "platform_tips": "Post as a 9:16 Reel.",
+  "format": "video",
+  "recipe": "ugc_selfie",
+  "wants_product_photo": true,
+  "featured_product": "Trail Bottle",
+  "video_storyboard": {
+    "hook": "Mile 12 and my water is still ice cold.",
+    "camera_package": "shot on iPhone, natural daylight, handheld selfie energy",
+    "static_description": "a sunny park trail at mid-morning",
+    "energy": "natural",
+    "music": "",
+    "scenes": [
+      { "visual": "SELFIE: she jogs to a stop on the trail, flushed, holding the bottle up beside her face.", "camera": "selfie, arm's length", "voiceover": "Mile twelve, and my water is still ice cold.", "audio_delivery": "on_camera", "seconds": 4, "arc_role": "hook" },
+      { "visual": "Close on her hand unscrewing the cap; ice cubes clink against the steel rim.", "camera": "tripod, close", "voiceover": "I filled it at six this morning.", "audio_delivery": "voiceover", "seconds": 4 },
+      { "visual": "She drinks, eyes closed, then laughs at the camera.", "camera": "selfie, medium", "voiceover": "This is the only bottle that survived my summer.", "audio_delivery": "on_camera", "seconds": 5 },
+      { "visual": "She tucks the bottle into a side pocket of her running vest and starts jogging again.", "camera": "selfie, walking", "voiceover": "Double wall, no sweat on the outside, fits the vest.", "audio_delivery": "on_camera", "seconds": 6 },
+      { "visual": "At a bench she pours the last of the water into a cup; ice tumbles out.", "camera": "tripod, wide", "voiceover": "Still ice at the end.", "audio_delivery": "voiceover", "seconds": 5 },
+      { "visual": "SELFIE: back on the trail, she holds the bottle up and smiles.", "camera": "selfie, arm's length", "voiceover": "Get the Trail Bottle before your next long run.", "audio_delivery": "on_camera", "seconds": 6, "arc_role": "close" }
+    ]
+  },
+  "render_plan": { "duration_seconds": 30, "structure": "single_clip", "audio_mode": "native_speech", "on_camera_talent": true, "next_action": "generate_video" }
+}

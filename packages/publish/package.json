@@ -1,0 +1,65 @@
+{
+  "name": "@hermoso/publish",
+  "version": "0.1.0",
+  "description": "Publish, schedule, read the inbox, broadcast and automate DMs across social channels, with idempotent never-double-post publishing.",
+  "keywords": [
+    "social-media",
+    "scheduler",
+    "publishing",
+    "inbox",
+    "broadcast",
+    "dm-automation",
+    "instagram",
+    "tiktok",
+    "youtube",
+    "linkedin",
+    "x",
+    "threads",
+    "bluesky",
+    "whatsapp",
+    "telegram",
+    "line",
+    "hermoso",
+    "open-source"
+  ],
+  "homepage": "https://github.com/hermoso-ai/hermoso/tree/main/packages/publish#readme",
+  "bugs": {
+    "url": "https://github.com/hermoso-ai/hermoso/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hermoso-ai/hermoso.git",
+    "directory": "packages/publish"
+  },
+  "license": "Apache-2.0",
+  "author": "Hermoso <hello@hermoso.ai>",
+  "type": "module",
+  "engines": {
+    "node": ">=22.5"
+  },
+  "main": "./src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./limits": "./src/limits.js",
+    "./idempotency": "./src/idempotency.js",
+    "./channels": "./src/channels/index.js"
+  },
+  "files": [
+    "src",
+    "docs",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test \"test/*.test.js\""
+  },
+  "dependencies": {
+    "@hermoso/core": "*"
+  },
+  "devDependencies": {
+    "@hermoso/agent": "*"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
