@@ -1,0 +1,41 @@
+name: npm-publish
+
+# Publishes every open @hermoso/* package whose version is not on npm yet, from this public tree (the comment-stripped
+# export). Trigger it with a `packages-v*` tag (for example packages-v0.1.1) after bumping the versions, or by hand.
+# It uses npm trusted publishing (OIDC): no npm token is stored here. Each package needs a trusted publisher entry on
+# npmjs.com for this repository and this workflow file (`npm trust github <package> --repo hermoso-ai/hermoso
+# --file npm-publish.yml --allow-publish`). CLI tags (v*) never start it: the hermoso CLI has its own release.
+
+on:
+  push:
+    tags: ['packages-v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: npm-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - run: npm install -g npm@^11.15.0
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg
+      - run: npm install --no-audit --no-fund
+      - run: node tools/lint.mjs
+      - run: npm test
+        env:
+          HERMOSO_SCRUB_DENYLIST: ${{ secrets.HERMOSO_SCRUB_DENYLIST }}
+      - name: Gate the tarballs and publish
+        env:
+          HERMOSO_SCRUB_DENYLIST: ${{ secrets.HERMOSO_SCRUB_DENYLIST }}
+        run: node tools/npm-release.mjs --publish --provenance --denylist-env HERMOSO_SCRUB_DENYLIST

@@ -54,10 +54,10 @@
     "test": "node --test \"test/*.test.js\""
   },
   "dependencies": {
-    "@hermoso/core": "*"
+    "@hermoso/core": "^0.1.0"
   },
   "devDependencies": {
-    "@hermoso/agent": "*"
+    "@hermoso/agent": "^0.1.0"
   },
   "publishConfig": {
     "access": "public"

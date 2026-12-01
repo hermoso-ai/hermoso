@@ -37,11 +37,11 @@
     "test": "node --test test/*.test.js"
   },
   "dependencies": {
-    "@hermoso/core": "*"
+    "@hermoso/core": "^0.1.0"
   },
   "optionalDependencies": {
-    "@hermoso/research": "*",
-    "@hermoso/skills": "*"
+    "@hermoso/research": "^0.1.0",
+    "@hermoso/skills": "^0.1.0"
   },
   "engines": {
     "node": ">=22.5"

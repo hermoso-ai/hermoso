@@ -44,23 +44,23 @@
     "test": "node --test test/*.test.js"
   },
   "dependencies": {
-    "@hermoso/ads": "*",
-    "@hermoso/agent": "*",
-    "@hermoso/core": "*",
-    "@hermoso/creative": "*",
-    "@hermoso/email": "*",
-    "@hermoso/launch": "*",
-    "@hermoso/publish": "*",
-    "@hermoso/research": "*",
-    "@hermoso/skills": "*",
+    "@hermoso/ads": "^0.1.0",
+    "@hermoso/agent": "^0.1.0",
+    "@hermoso/core": "^0.1.0",
+    "@hermoso/creative": "^0.1.0",
+    "@hermoso/email": "^0.1.0",
+    "@hermoso/launch": "^0.1.0",
+    "@hermoso/publish": "^0.1.0",
+    "@hermoso/research": "^0.1.0",
+    "@hermoso/skills": "^0.1.0",
     "@modelcontextprotocol/sdk": "^1.29.0"
   },
   "optionalDependencies": {
-    "@hermoso/analytics": "*",
-    "@hermoso/commerce": "*",
-    "@hermoso/creators": "*",
-    "@hermoso/crm": "*",
-    "@hermoso/phone": "*"
+    "@hermoso/analytics": "^0.1.0",
+    "@hermoso/commerce": "^0.1.0",
+    "@hermoso/creators": "^0.1.0",
+    "@hermoso/crm": "^0.1.0",
+    "@hermoso/phone": "^0.1.0"
   },
   "engines": {
     "node": ">=22.5"
