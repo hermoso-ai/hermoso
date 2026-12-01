@@ -50,3 +50,25 @@ The public tree is exported without code comments: `tools/scrub/export.mjs` keep
 headers and drops every other comment from `.js`, `.mjs`, `.cjs` and `.ts` files. JSDoc and string literals are
 therefore public text, and the scrub reads them like any other line. Write the rule itself in them, not the story of
 the test, run or render that taught it; the scrub refuses those stories.
+
+## Releasing the packages to npm
+
+The open packages (`packages/*` except `packages/cli`, and `satellites/*`) are published to npm as `@hermoso/*` from
+this public tree, never from a source checkout with comments in it. Packages that depend on each other use a real
+range (`^0.1.0`), not `*`.
+
+1. Bump the `version` of each package that changed, and the ranges that point at it.
+2. Push a tag named `packages-v<version>` (for example `packages-v0.1.1`). The `npm-publish` workflow runs lint and
+   tests, then `node tools/npm-release.mjs --publish --provenance`: it packs every package, refuses a tarball without
+   LICENSE or README, with code comments beyond JSDoc and licence headers, with an absolute path, or that fails the
+   scrub, and publishes each version not on npm yet in dependency order, with npm provenance and no stored token.
+
+From a maintainer's machine, in a fresh clone of github.com/hermoso-ai/hermoso:
+
+```sh
+npm install
+node tools/npm-release.mjs                                   # gates only
+node tools/npm-release.mjs --publish --userconfig <npmrc>    # gates, then publish what is not on npm yet
+```
+
+A re-run after a partial failure skips the versions that are already published.

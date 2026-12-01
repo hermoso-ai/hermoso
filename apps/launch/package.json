@@ -14,7 +14,7 @@
     "test": "node --test test/*.test.mjs"
   },
   "dependencies": {
-    "@hermoso/launch": "*",
-    "@hermoso/core": "*"
+    "@hermoso/launch": "^0.1.0",
+    "@hermoso/core": "^0.1.0"
   }
 }
