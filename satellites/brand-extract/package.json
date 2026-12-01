@@ -1,0 +1,50 @@
+{
+  "name": "@hermoso/brand-extract",
+  "version": "0.1.0",
+  "description": "Turn any website into a brand kit: logo, colours, fonts, product photos and copy. No AI, no API key.",
+  "keywords": [
+    "brand-kit",
+    "branding",
+    "web-scraping",
+    "color-palette",
+    "fonts",
+    "logo",
+    "design-tokens",
+    "hermoso",
+    "open-source"
+  ],
+  "homepage": "https://github.com/hermoso-ai/hermoso/tree/main/satellites/brand-extract#readme",
+  "bugs": {
+    "url": "https://github.com/hermoso-ai/hermoso/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hermoso-ai/hermoso.git",
+    "directory": "satellites/brand-extract"
+  },
+  "license": "Apache-2.0",
+  "author": "Hermoso <hello@hermoso.ai>",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "exports": {
+    ".": "./src/index.mjs",
+    "./*": "./src/*"
+  },
+  "files": [
+    "src",
+    "bin",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "bin": {
+    "brand-extract": "./bin/brand-extract.mjs"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

@@ -1,0 +1,34 @@
+{
+ "faces": [
+  {
+   "script": "Arabic",
+   "file": "Script-Arabic.ttf",
+   "unicodeRange": "U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0898-08FF,U+FB50-FBC2,U+FBD3-FD8F,U+FD92-FDC7,U+FDCF,U+FDF0-FDFF,U+FE70-FE74,U+FE76-FEFC",
+   "glyphs": 1212
+  },
+  {
+   "script": "Hebrew",
+   "file": "Script-Hebrew.ttf",
+   "unicodeRange": "U+0591-05C7,U+05D0-05EA,U+05EF-05F4,U+FB1D-FB36,U+FB38-FB3C,U+FB3E,U+FB40-FB41,U+FB43-FB44,U+FB46-FB4F",
+   "glyphs": 134
+  },
+  {
+   "script": "Devanagari",
+   "file": "Script-Devanagari.ttf",
+   "unicodeRange": "U+0900-097F,U+A8E0-A8FF",
+   "glyphs": 160
+  },
+  {
+   "script": "Bengali",
+   "file": "Script-Bengali.ttf",
+   "unicodeRange": "U+0980-0983,U+0985-098C,U+098F-0990,U+0993-09A8,U+09AA-09B0,U+09B2,U+09B6-09B9,U+09BC-09C4,U+09C7-09C8,U+09CB-09CE,U+09D7,U+09DC-09DD,U+09DF-09E3,U+09E6-09FE",
+   "glyphs": 96
+  },
+  {
+   "script": "Thai",
+   "file": "Script-Thai.ttf",
+   "unicodeRange": "U+0E01-0E3A,U+0E3F-0E5B",
+   "glyphs": 87
+  }
+ ]
+}

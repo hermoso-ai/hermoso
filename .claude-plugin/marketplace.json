@@ -5,7 +5,7 @@
   "plugins": [
     {
       "name": "hermoso",
-      "source": "./",
+      "source": "./packages/cli",
       "description": "Launch and market from your coding agent: put the site you built live with a domain, email and payments, then research ads, make image and video ads, post and schedule, and run campaigns. Requires a Hermoso account (free to start)."
     }
   ]

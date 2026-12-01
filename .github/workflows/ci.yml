@@ -1,18 +1,60 @@
-name: CI
+name: ci
+
 on:
   push:
-    branches: [ main ]
+    branches: [main]
   pull_request:
-  workflow_dispatch:
+
+permissions:
+  contents: read
+
 jobs:
-  build:
+  lint:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
-          node-version: '20'
-      - name: Install dependencies
-        run: npm ci
-      - name: Syntax-check all ES modules
-        run: find . -path ./node_modules -prune -o -name '*.mjs' -print0 | xargs -0 -r -n1 node --check
+          node-version: 22
+      - run: node tools/lint.mjs
+
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm install --no-audit --no-fund
+      # Each package's leak test reads the private denylist from this secret (a base64 CI export). Without it (fork
+      # pull requests) those scans are skipped and say so; the scrub job below still decides.
+      - run: npm test
+        env:
+          HERMOSO_SCRUB_DENYLIST: ${{ secrets.HERMOSO_SCRUB_DENYLIST }}
+
+  scrub:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Scrub files and media metadata
+        env:
+          HERMOSO_SCRUB_DENYLIST: ${{ secrets.HERMOSO_SCRUB_DENYLIST }}
+          IS_FORK: ${{ github.event.pull_request.head.repo.fork }}
+        run: |
+          if [ -n "$HERMOSO_SCRUB_DENYLIST" ]; then
+            node tools/scrub/scrub.mjs --denylist-env HERMOSO_SCRUB_DENYLIST
+          elif [ "$IS_FORK" = "true" ]; then
+            node tools/scrub/scrub.mjs --public-only
+          else
+            echo "The HERMOSO_SCRUB_DENYLIST secret is missing: the scrub cannot tell, which is not a pass."
+            exit 2
+          fi

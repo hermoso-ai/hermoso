@@ -1,0 +1,106 @@
+{
+  "note": "Every file in this repo must match an `allow` glob and no `deny` glob. Adding a path here is a reviewed change. `lines` allows one EXACT line in one file, named by the sha256 of its trimmed text, (a legally required licence credit, or a line of the CLI release that a private term matches by accident); a changed line fails again.",
+  "allow": [
+    "packages/**",
+    "satellites/**",
+    "apps/**",
+    "tools/**",
+    ".github/**",
+    "package.json",
+    "package-lock.json",
+    "README.md",
+    "docs/providers.md",
+    "LICENSE",
+    "NOTICE",
+    "CONTRIBUTING.md",
+    "SECURITY.md",
+    "CODE_OF_CONDUCT.md",
+    "docker-compose.yml",
+    ".dockerignore",
+    ".gitignore",
+    ".gitattributes",
+    ".editorconfig",
+    ".npmrc",
+    ".nvmrc",
+    ".env.example"
+  ],
+  "deny": [
+    "**/.env",
+    "**/.env.*.local",
+    "**/*.pem",
+    "**/*.key",
+    "**/*.p12",
+    "**/id_rsa*",
+    "**/denylist*.json",
+    "**/docs/research/**",
+    "**/docs/handoff*",
+    "**/.claude/**",
+    "**/node_modules/**",
+    "**/*.sqlite",
+    "**/*.db"
+  ],
+  "external": {
+    "note": "Paths the public repository (github.com/hermoso-ai/hermoso) carries that this repo does NOT export: the hosted hermoso CLI and MCP server (packages/cli) and the listing files that must sit at the repository root for the MCP Registry, plugin marketplaces, skills installers, MCP directories and the n8n node. They are published by the CLI release, never by tools/publish.sh: publish.sh keeps every one of them exactly as the public main has it, the export refuses to write one, and the CLI release commits nothing outside them (tools/scrub/public-repo.mjs check-cli-change). Changing this list moves a path between the two publishers, so it is a reviewed change.",
+    "paths": [
+      "packages/cli/**",
+      "skills/**",
+      ".claude-plugin/**",
+      ".cursor-plugin/**",
+      ".agents/skills/*",
+      ".claude/skills/*",
+      ".opencode/skills/*",
+      "gemini-extension.json",
+      "GEMINI.md",
+      "server.json",
+      "registry/**",
+      "glama.json",
+      "Dockerfile",
+      "assets/**",
+      "directory-plugin/**",
+      "directory-plugins/**",
+      "copilot-plugin/**",
+      "integrations/**",
+      ".github/dependabot.yml",
+      ".github/workflows/cli-ci.yml",
+      ".github/workflows/hol-plugin-scanner.yml",
+      ".github/workflows/n8n-publish.yml",
+      ".github/workflows/publish-mcp.yml",
+      ".github/workflows/publish-mcp-scoped.yml"
+    ],
+    "overridesDeny": [
+      ".claude/skills/*"
+    ],
+    "skipCategories": [
+      "billing",
+      "cost",
+      "model-id",
+      "email",
+      "competitor",
+      "operator",
+      "incident"
+    ],
+    "why": "The CLI is the client of the hosted service, so it prices hosted work in credits, names plans and billing, lists the hosted model catalog by id and uses placeholder addresses in examples; its own release gate (a copy check run on every CLI release) covers competitor names, internal environment names and incident wording in it. On these paths the scrub still applies everything else: secrets, owner identity, persona, company, address, account ids, suppliers, copying, routing, abuse and ops terms and markers, phones and the path rules. `.claude/skills/*` are symlinks into skills/ that skills installers read, so they override the `**/.claude/**` deny."
+  },
+  "lines": [
+    {
+      "path": "satellites/ad-templates/NOTICE",
+      "sha256": "b2f42e37944032671d7aa71db0a4302395bc09986df25867b383ccb15adb704d",
+      "why": "MIT attribution line naming the adapted project (legally required credit)"
+    },
+    {
+      "path": "satellites/ad-templates/NOTICE",
+      "sha256": "ffe95d3dbf3622b9116016aebd0c36d921e029e03838a3fad4b667db65c1e497",
+      "why": "copyright line of the MIT licence text (legally required)"
+    },
+    {
+      "path": "packages/cli/bin/hermoso.mjs",
+      "sha256": "5bb4eb6890280ddeacdfd62833a422b3df2b6a7977ed35def5e9121858c4d893",
+      "why": "CLI help text suggesting the next hermoso command, which a private identity term matches by accident (a reworded line fails again)"
+    },
+    {
+      "path": "packages/cli/bin/hermoso.mjs",
+      "sha256": "e0b70ccb4cb83b6a2015fff4ae27f93ed9c0556d80e7efdec237f1e6f842d995",
+      "why": "CLI help text suggesting the next hermoso command, which a private identity term matches by accident (a reworded line fails again)"
+    }
+  ]
+}

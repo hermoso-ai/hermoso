@@ -1,0 +1,20 @@
+{
+  "name": "@hermoso/launch-app",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Chat with an AI agent that writes your site or app, with a live preview, and deploy it (to Hermoso by default, or your own Cloudflare or Vercel account).",
+  "license": "Apache-2.0",
+  "author": "Hermoso <hello@hermoso.ai>",
+  "type": "module",
+  "engines": {
+    "node": ">=22.5"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "@hermoso/launch": "*",
+    "@hermoso/core": "*"
+  }
+}

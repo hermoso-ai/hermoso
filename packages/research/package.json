@@ -1,0 +1,50 @@
+{
+  "name": "@hermoso/research",
+  "version": "0.1.0",
+  "description": "Ad research for AI agents: search the Meta, Google and LinkedIn ad libraries, find competitors, pull a brand's longest-running ads, and tear down their playbook.",
+  "keywords": [
+    "ad-library",
+    "ad-research",
+    "competitor-analysis",
+    "meta-ads",
+    "google-ads",
+    "linkedin-ads",
+    "ai-agents",
+    "mcp",
+    "hermoso",
+    "open-source"
+  ],
+  "homepage": "https://github.com/hermoso-ai/hermoso/tree/main/packages/research#readme",
+  "bugs": {
+    "url": "https://github.com/hermoso-ai/hermoso/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hermoso-ai/hermoso.git",
+    "directory": "packages/research"
+  },
+  "license": "Apache-2.0",
+  "author": "Hermoso <hello@hermoso.ai>",
+  "type": "module",
+  "main": "./src/index.js",
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "files": [
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "@hermoso/core": "*"
+  },
+  "engines": {
+    "node": ">=22.5"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

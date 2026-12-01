@@ -1,0 +1,71 @@
+{
+  "name": "@hermoso/mcp",
+  "version": "0.1.0",
+  "description": "One MCP server (stdio and Streamable HTTP) for every open Hermoso package: ad research, creative, publishing, ads and more, plus the hermoso CLI and agent chat.",
+  "keywords": [
+    "mcp",
+    "mcp-server",
+    "model-context-protocol",
+    "ai-marketing-agent",
+    "ads",
+    "ad-library",
+    "marketing-automation",
+    "cli",
+    "hermoso",
+    "open-source"
+  ],
+  "homepage": "https://github.com/hermoso-ai/hermoso/tree/main/packages/mcp#readme",
+  "bugs": {
+    "url": "https://github.com/hermoso-ai/hermoso/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hermoso-ai/hermoso.git",
+    "directory": "packages/mcp"
+  },
+  "license": "Apache-2.0",
+  "author": "Hermoso <hello@hermoso.ai>",
+  "type": "module",
+  "main": "./src/index.js",
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "bin": {
+    "hermoso": "bin/hermoso.js"
+  },
+  "files": [
+    "src",
+    "bin",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "start": "node bin/hermoso.js mcp",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "@hermoso/ads": "*",
+    "@hermoso/agent": "*",
+    "@hermoso/core": "*",
+    "@hermoso/creative": "*",
+    "@hermoso/email": "*",
+    "@hermoso/launch": "*",
+    "@hermoso/publish": "*",
+    "@hermoso/research": "*",
+    "@hermoso/skills": "*",
+    "@modelcontextprotocol/sdk": "^1.29.0"
+  },
+  "optionalDependencies": {
+    "@hermoso/analytics": "*",
+    "@hermoso/commerce": "*",
+    "@hermoso/creators": "*",
+    "@hermoso/crm": "*",
+    "@hermoso/phone": "*"
+  },
+  "engines": {
+    "node": ">=22.5"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

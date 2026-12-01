@@ -1,0 +1,68 @@
+{
+  "name": "@hermoso/core",
+  "version": "0.1.0",
+  "description": "Shared core for the open-source Hermoso marketing platform: provider adapters (hosted Hermoso by default, or bring your own key for any model maker or aggregator), host hooks, the Hermoso REST client, an encrypted credential store, a durable job queue, blob storage and an SSRF-guarded fetch.",
+  "keywords": [
+    "ai-providers",
+    "openai",
+    "anthropic",
+    "gemini",
+    "job-queue",
+    "sqlite",
+    "s3",
+    "ssrf",
+    "marketing-platform",
+    "hermoso",
+    "open-source"
+  ],
+  "homepage": "https://github.com/hermoso-ai/hermoso/tree/main/packages/core#readme",
+  "bugs": {
+    "url": "https://github.com/hermoso-ai/hermoso/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hermoso-ai/hermoso.git",
+    "directory": "packages/core"
+  },
+  "license": "Apache-2.0",
+  "author": "Hermoso <hello@hermoso.ai>",
+  "type": "module",
+  "engines": {
+    "node": ">=22.5"
+  },
+  "main": "./src/index.mjs",
+  "exports": {
+    ".": "./src/index.mjs",
+    "./hooks": "./src/hooks.mjs",
+    "./providers": "./src/providers/index.mjs",
+    "./hosted": "./src/hosted.mjs",
+    "./connectors": "./src/connectors.mjs",
+    "./jobs": "./src/jobs.mjs",
+    "./storage": "./src/storage.mjs",
+    "./files": "./src/files.mjs",
+    "./http": "./src/http.mjs",
+    "./errors": "./src/errors.mjs"
+  },
+  "files": [
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "optionalDependencies": {
+    "@anthropic-ai/sdk": "^0.100.1"
+  },
+  "peerDependencies": {
+    "better-sqlite3": ">=11"
+  },
+  "peerDependenciesMeta": {
+    "better-sqlite3": {
+      "optional": true
+    }
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

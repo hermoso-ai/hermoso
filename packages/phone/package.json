@@ -1,0 +1,58 @@
+{
+  "name": "@hermoso/phone",
+  "version": "0.1.0",
+  "description": "Calls, SMS, MMS and RCS on your own Twilio or Telnyx account, with signed webhooks, opt-out handling, quiet hours, A2P 10DLC registration, SIP trunks, a browser softphone and AI voice agents on your own account.",
+  "keywords": [
+    "sms",
+    "mms",
+    "rcs",
+    "twilio",
+    "telnyx",
+    "voice-ai",
+    "a2p-10dlc",
+    "softphone",
+    "call-tracking",
+    "ai-voice-agents",
+    "hermoso",
+    "open-source"
+  ],
+  "homepage": "https://github.com/hermoso-ai/hermoso/tree/main/packages/phone#readme",
+  "bugs": {
+    "url": "https://github.com/hermoso-ai/hermoso/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hermoso-ai/hermoso.git",
+    "directory": "packages/phone"
+  },
+  "license": "Apache-2.0",
+  "author": "Hermoso <hello@hermoso.ai>",
+  "type": "module",
+  "main": "./src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./rules": "./src/rules.js",
+    "./webhooks": "./src/webhooks.js",
+    "./voice-agents": "./src/voice-agents.js"
+  },
+  "files": [
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22.5"
+  },
+  "scripts": {
+    "test": "node --test \"test/*.test.js\""
+  },
+  "dependencies": {
+    "@hermoso/core": "*"
+  },
+  "devDependencies": {
+    "@hermoso/agent": "*"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

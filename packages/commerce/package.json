@@ -1,0 +1,58 @@
+{
+  "name": "@hermoso/commerce",
+  "version": "0.1.0",
+  "description": "Shopify abandoned-checkout recovery, orders, discounts and inventory; Google Merchant Center products, inventory, promotions and account settings; Meta product catalogs; WooCommerce catalog and orders; and one normalised product shape across them. Bring your own store tokens.",
+  "keywords": [
+    "shopify",
+    "abandoned-cart",
+    "cart-recovery",
+    "google-merchant-center",
+    "meta-catalog",
+    "woocommerce",
+    "product-feed",
+    "ecommerce",
+    "hermoso",
+    "open-source"
+  ],
+  "homepage": "https://github.com/hermoso-ai/hermoso/tree/main/packages/commerce#readme",
+  "bugs": {
+    "url": "https://github.com/hermoso-ai/hermoso/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hermoso-ai/hermoso.git",
+    "directory": "packages/commerce"
+  },
+  "license": "Apache-2.0",
+  "author": "Hermoso <hello@hermoso.ai>",
+  "type": "module",
+  "engines": {
+    "node": ">=22.5"
+  },
+  "main": "./src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./shopify": "./src/shopify/index.js",
+    "./merchant": "./src/merchant/index.js",
+    "./meta": "./src/meta/index.js",
+    "./woocommerce": "./src/woocommerce/index.js",
+    "./product-catalog": "./src/product-catalog.js"
+  },
+  "files": [
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test \"test/*.test.js\""
+  },
+  "dependencies": {
+    "@hermoso/core": "*"
+  },
+  "devDependencies": {
+    "@hermoso/agent": "*"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

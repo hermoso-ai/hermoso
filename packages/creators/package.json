@@ -1,0 +1,58 @@
+{
+  "name": "@hermoso/creators",
+  "version": "0.1.0",
+  "description": "Creator (influencer) search, a saved creators list, and creator campaigns: briefs, invites, deliverables tracking, earnings, sales attribution and opt-outs.",
+  "keywords": [
+    "creators",
+    "influencers",
+    "influencer-marketing",
+    "creator-campaigns",
+    "ugc",
+    "instagram",
+    "tiktok",
+    "youtube",
+    "hermoso",
+    "open-source"
+  ],
+  "homepage": "https://github.com/hermoso-ai/hermoso/tree/main/packages/creators#readme",
+  "bugs": {
+    "url": "https://github.com/hermoso-ai/hermoso/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hermoso-ai/hermoso.git",
+    "directory": "packages/creators"
+  },
+  "license": "Apache-2.0",
+  "author": "Hermoso <hello@hermoso.ai>",
+  "type": "module",
+  "engines": {
+    "node": ">=22.5"
+  },
+  "main": "./src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./search": "./src/search.js",
+    "./optout": "./src/optout.js",
+    "./saved": "./src/saved.js",
+    "./sources": "./src/sources/index.js",
+    "./campaigns": "./src/campaigns/index.js"
+  },
+  "files": [
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test \"test/*.test.js\""
+  },
+  "dependencies": {
+    "@hermoso/core": "*"
+  },
+  "devDependencies": {
+    "@hermoso/agent": "*"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

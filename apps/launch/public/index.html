@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Launch builder</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="bar">
+  <div class="logo"><img src="/icon.svg" alt="" width="22" height="22"> Launch</div>
+  <div class="project" id="project-name"></div>
+  <div class="actions">
+    <button type="button" id="open-settings">Settings</button>
+    <button type="button" id="undo" disabled>Undo</button>
+    <button type="button" class="primary" id="open-deploy" disabled>Deploy</button>
+  </div>
+</header>
+
+<main class="layout">
+  <section class="chat" aria-label="Chat with the builder">
+    <div class="log" id="log" aria-live="polite">
+      <div class="intro" id="intro">
+        <h1>What do you want to build?</h1>
+        <p>Describe a site or an app. The agent writes all of its code, runs it right here with its accounts, database and email, tests it, fixes what breaks, and keeps going on your follow-ups.</p>
+        <div class="examples">
+          <button type="button" class="example">A booking app for a dog-walking service: people sign up, book a morning or afternoon walk, and see their walks.</button>
+          <button type="button" class="example">A landing page for a bakery in Lisbon with opening hours and a newsletter sign-up.</button>
+          <button type="button" class="example">A team standup board: sign in, post what you did today, see everyone's posts live.</button>
+        </div>
+        <p class="note" id="agent-note"></p>
+      </div>
+    </div>
+    <form class="composer" id="composer">
+      <label for="message" class="sr">Message</label>
+      <textarea id="message" rows="3" placeholder="Describe what to build, or what to change…" required></textarea>
+      <div class="row">
+        <label class="field">Start from
+          <select id="kind">
+            <option value="">Nothing (agent writes everything)</option>
+            <option value="landing">Landing page starter</option>
+            <option value="waitlist">Waitlist starter</option>
+            <option value="app">App with accounts starter</option>
+          </select>
+        </label>
+        <button type="button" id="template">Template only</button>
+        <button type="submit" class="primary" id="send">Send</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="stage">
+    <div class="tabs" role="tablist">
+      <button role="tab" aria-selected="true" data-tab="preview" id="tab-preview">Preview</button>
+      <button role="tab" aria-selected="false" data-tab="code" id="tab-code">Code</button>
+      <span class="url" id="url"></span>
+      <a id="open" href="#" target="_blank" rel="noopener" hidden>Open</a>
+    </div>
+    <div class="panel" id="panel-preview">
+      <iframe id="frame" title="Live preview"></iframe>
+      <div class="empty" id="empty"><p>Your site appears here while it is being built.</p></div>
+    </div>
+    <div class="panel code" id="panel-code" hidden>
+      <ul class="files" id="files"></ul>
+      <div class="editor">
+        <div class="editor-bar"><span id="file-name"></span><button type="button" id="save" disabled>Save</button></div>
+        <textarea id="file-body" spellcheck="false" aria-label="File content"></textarea>
+      </div>
+    </div>
+  </section>
+</main>
+
+<dialog id="deploy">
+  <form method="dialog" id="deploy-form">
+    <h2>Deploy</h2>
+    <fieldset id="targets"></fieldset>
+    <label class="field">Custom domain (optional)
+      <input id="domain" type="text" placeholder="www.example.com" autocomplete="off">
+    </label>
+    <p class="status" id="result" role="status"></p>
+    <div class="row end">
+      <button value="cancel" formnovalidate>Close</button>
+      <button type="button" class="primary" id="deploy-go">Deploy</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="settings">
+  <form method="dialog" id="settings-form">
+    <h2>Your model</h2>
+    <p class="note">The builder runs on your own key. It is stored only on this machine.</p>
+    <label class="field">Provider
+      <select id="set-provider">
+        <option value="anthropic">Anthropic (Claude)</option>
+        <option value="openai">OpenAI</option>
+        <option value="google">Google (Gemini)</option>
+      </select>
+    </label>
+    <label class="field">API key
+      <input id="set-key" type="password" autocomplete="off" placeholder="Paste your key">
+    </label>
+    <label class="field">Model (optional)
+      <input id="set-model" type="text" autocomplete="off" placeholder="Leave empty for the default">
+    </label>
+    <p class="note">No key? Build with your own AI instead: connect the Hermoso MCP server or CLI to Claude, ChatGPT, Cursor or Claude Code and use the launch tools. Deploy works from either.</p>
+    <p class="status" id="set-result" role="status"></p>
+    <div class="row end">
+      <button value="cancel" formnovalidate>Close</button>
+      <button type="button" class="primary" id="set-save">Save</button>
+    </div>
+  </form>
+</dialog>
+<script src="/app.js"></script>
+</body>
+</html>

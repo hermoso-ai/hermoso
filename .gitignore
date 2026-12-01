@@ -1,3 +1,11 @@
 node_modules/
 .env
+.env.*.local
+*.log
+dist/
+coverage/
+data/
+.hermoso-open/
+*.sqlite
+*.sqlite-*
 .DS_Store

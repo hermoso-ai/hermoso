@@ -1,0 +1,67 @@
+{
+  "name": "@hermoso/analytics",
+  "version": "0.1.0",
+  "description": "Reports across connected analytics, search, ad and social platforms (GA4, Search Console, Bing Webmaster, IndexNow, PostHog, Mixpanel, Amplitude, Meta, Google Ads, TikTok, LinkedIn, Pinterest, X, YouTube), one cross-platform metrics shape, post-performance tracking and branded reports.",
+  "keywords": [
+    "analytics",
+    "ga4",
+    "google-analytics",
+    "search-console",
+    "bing-webmaster",
+    "indexnow",
+    "posthog",
+    "mixpanel",
+    "amplitude",
+    "meta-ads",
+    "google-ads",
+    "tiktok-ads",
+    "linkedin-ads",
+    "pinterest",
+    "youtube-analytics",
+    "social-media-analytics",
+    "marketing-reports",
+    "hermoso",
+    "open-source"
+  ],
+  "homepage": "https://github.com/hermoso-ai/hermoso/tree/main/packages/analytics#readme",
+  "bugs": {
+    "url": "https://github.com/hermoso-ai/hermoso/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hermoso-ai/hermoso.git",
+    "directory": "packages/analytics"
+  },
+  "license": "Apache-2.0",
+  "author": "Hermoso <hello@hermoso.ai>",
+  "type": "module",
+  "main": "./src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./sources/*": "./src/sources/*.js",
+    "./normalize": "./src/normalize.js",
+    "./post-performance": "./src/post-performance.js",
+    "./reports": "./src/reports.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22.5"
+  },
+  "scripts": {
+    "test": "node --test \"test/*.test.js\""
+  },
+  "dependencies": {
+    "@hermoso/core": "*"
+  },
+  "devDependencies": {
+    "@hermoso/agent": "*"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

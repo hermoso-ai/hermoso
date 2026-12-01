@@ -217,9 +217,12 @@ jobs:
             fi
 
             git checkout --quiet --detach "$TAG" || true
+            # Since the platform joined this repository (2026-12-01) the package is at packages/cli; a tag from before
+            # that holds it at the root. Count from whichever this tag has.
+            PKG_DIR=packages/cli; [ -f packages/cli/package.json ] || PKG_DIR=.
             COUNT=""
-            if npm ci --omit=dev --ignore-scripts --no-audit --no-fund >/dev/null 2>&1; then
-              COUNT="$(node "$RUNNER_TEMP/count-tools.mjs" 2>/dev/null || true)"
+            if (cd "$PKG_DIR" && npm ci --omit=dev --ignore-scripts --no-audit --no-fund >/dev/null 2>&1); then
+              COUNT="$(cd "$PKG_DIR" && node "$RUNNER_TEMP/count-tools.mjs" 2>/dev/null || true)"
             fi
             case "$COUNT" in
               ''|*[!0-9]*) COUNT=""; echo "::warning::could not derive the tool count at $TAG — the Release will simply omit it." ;;

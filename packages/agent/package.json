@@ -1,0 +1,52 @@
+{
+  "name": "@hermoso/agent",
+  "version": "0.1.0",
+  "description": "The open-source AI marketing agent: an agent loop with tool search, approval gates for spending, publishing and deletes, memory and a brand profile, on any text model.",
+  "keywords": [
+    "ai-marketing-agent",
+    "ai-agents",
+    "marketing-automation",
+    "tool-use",
+    "agent-loop",
+    "mcp",
+    "hermoso",
+    "open-source"
+  ],
+  "homepage": "https://github.com/hermoso-ai/hermoso/tree/main/packages/agent#readme",
+  "bugs": {
+    "url": "https://github.com/hermoso-ai/hermoso/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hermoso-ai/hermoso.git",
+    "directory": "packages/agent"
+  },
+  "license": "Apache-2.0",
+  "author": "Hermoso <hello@hermoso.ai>",
+  "type": "module",
+  "main": "./src/index.js",
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "files": [
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "@hermoso/core": "*"
+  },
+  "optionalDependencies": {
+    "@hermoso/research": "*",
+    "@hermoso/skills": "*"
+  },
+  "engines": {
+    "node": ">=22.5"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

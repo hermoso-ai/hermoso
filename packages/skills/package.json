@@ -1,0 +1,52 @@
+{
+  "name": "@hermoso/skills",
+  "version": "0.1.0",
+  "description": "Marketing skills, playbooks and AI-employee roles for AI agents, as plain Markdown files: hooks, ad research, campaign analysis, copywriting, positioning, scripts and more.",
+  "keywords": [
+    "agent-skills",
+    "skill-md",
+    "marketing-skills",
+    "ai-marketing-agent",
+    "copywriting",
+    "ad-hooks",
+    "playbooks",
+    "hermoso",
+    "open-source"
+  ],
+  "homepage": "https://github.com/hermoso-ai/hermoso/tree/main/packages/skills#readme",
+  "bugs": {
+    "url": "https://github.com/hermoso-ai/hermoso/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hermoso-ai/hermoso.git",
+    "directory": "packages/skills"
+  },
+  "license": "Apache-2.0",
+  "author": "Hermoso <hello@hermoso.ai>",
+  "type": "module",
+  "main": "./src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./skills/*": "./skills/*",
+    "./playbooks/*": "./playbooks/*",
+    "./employees/*": "./employees/*"
+  },
+  "files": [
+    "src",
+    "skills",
+    "playbooks",
+    "employees",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "engines": {
+    "node": ">=22.5"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
