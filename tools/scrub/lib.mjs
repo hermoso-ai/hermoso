@@ -48,7 +48,8 @@ export function compile(publicRules = {}, denylist = {}) {
   for (const t of denylist.terms || []) {
     if (t.h) {
       const map = t.caseSensitive ? hashed.cs : (t.mode === 'word' ? hashed.word : hashed.squash);
-      map.set(t.h, t.category);
+      const shaped = t.mode === 'word' && Number.isInteger(t.n) && t.n > 0 && Number.isInteger(t.w) && t.w >= 0 && typeof t.p === 'string';
+      map.set(t.h, [...(map.get(t.h) || []), shaped ? { category: t.category, n: t.n, w: t.w, p: t.p } : { category: t.category, n: null }]);
       continue;
     }
     const sq = squash(t.term);
@@ -104,6 +105,18 @@ function tokens(line) {
   const camel = camelSplit(line).split(/[^A-Za-z0-9]+/).filter(Boolean);
   return [plain, camel];
 }
+/** Per token sequence of tokens(): the separator text before each token ('' for the first and for a camel split). */
+function gapsBefore(line) {
+  const parts = line.split(/([^A-Za-z0-9]+)/);
+  const plain = []; const camel = [];
+  for (let j = 0; j < parts.length; j += 2) {
+    if (!parts[j]) continue;
+    const gap = plain.length ? parts[j - 1] || '' : '';
+    plain.push(gap);
+    camelSplit(parts[j]).split(' ').filter(Boolean).forEach((_, x) => camel.push(x === 0 ? gap : ''));
+  }
+  return [plain, camel];
+}
 
 /**
  * Scan one text. `path` decides marker exceptions; `kinds` limits what runs (commit messages and binary metadata
@@ -152,17 +165,24 @@ export function scanText(text, rules, { path = '', binary = false, prose = PROSE
       }
       const H = rules.hashed;
       if (H.word.size || H.squash.size || H.cs.size) {
-        for (const seq of tokens(tl)) {
+        const seqs = tokens(tl); const seps = gapsBefore(tl);
+        for (let q = 0; q < seqs.length; q++) {
+          const seq = seqs[q]; const sep = seps[q].length === seq.length ? seps[q] : null;
           for (let i = 0; i < seq.length; i++) {
-            let acc = ''; let accCs = '';
+            let acc = ''; let accCs = ''; let gaps = 0; let marks = '';
             for (let k = 0; k < 5 && i + k < seq.length; k++) {
               acc += seq[i + k].toLowerCase(); accCs += seq[i + k];
+              if (k > 0) {
+                const g = sep ? sep[i + k] : ' ';
+                if (/\s/.test(g)) gaps++;
+                marks += g.replace(/[\s._-]/g, '');
+              }
               const h = sha(H.salt, acc);
               if (binary && acc.length < 5) continue;
-              const c = H.word.get(h) || H.squash.get(h);
-              if (c) hit(ln, 'term', c, '[hashed]');
-              const hc = H.cs.get(sha(H.salt, accCs));
-              if (hc) hit(ln, 'term', hc, '[hashed]');
+              const fits = (e) => e.n == null || (k + 1 <= e.n && k + 1 >= e.n - e.w && gaps <= e.w && [...marks].every((c) => e.p.includes(c)));
+              for (const e of [...(H.word.get(h) || []), ...(H.squash.get(h) || []), ...(H.cs.get(sha(H.salt, accCs)) || [])]) {
+                if (fits(e)) hit(ln, 'term', e.category, '[hashed]');
+              }
             }
           }
         }
@@ -302,7 +322,10 @@ export function identityOk(name, email) {
 const hashTerms = (salt, list) => (list || []).flatMap((t) => {
   const sq = squash(t.term); if (!sq) return [];
   const mode = t.mode || (sq.length >= 7 ? 'squash' : 'word');
-  return [{ h: sha(salt, t.caseSensitive ? t.term.replace(/[^A-Za-z0-9]/g, '') : sq), category: t.category, mode, ...(t.caseSensitive ? { caseSensitive: true } : {}) }];
+  const n = String(t.term).split(/[^A-Za-z0-9]+/).filter(Boolean).length || 1;
+  const w = Math.max(0, String(t.term).trim().split(/\s+/).filter((x) => /[A-Za-z0-9]/.test(x)).length - 1);
+  const p = [...new Set(String(t.term).replace(/[A-Za-z0-9\s._-]/g, ''))].sort().join('');
+  return [{ h: sha(salt, t.caseSensitive ? t.term.replace(/[^A-Za-z0-9]/g, '') : sq), category: t.category, mode, n, w, p, ...(t.caseSensitive ? { caseSensitive: true } : {}) }];
 });
 export function exportForCi(denylist) {
   const salt = crypto.randomBytes(16).toString('hex');

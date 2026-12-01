@@ -332,6 +332,31 @@ test('vendor exception: the hashed CI export honours it the same way', () => {
   assert.match(bad.stdout, /packages\/a\/x\.mjs:1 +\[supplier\/term\]/);
 });
 
+test('hashed export: a one-word word-mode term never matches across separate words, as in plain mode', async () => {
+  const { compile, scanText, exportForCi } = await import('./lib.mjs');
+  const A = rnd('zqleft').replace(/[^a-z]/gi, 'q'); const B = rnd('zqright').replace(/[^a-z]/gi, 'q');
+  const deny = { terms: [
+    { term: `${A}${B}`, category: 'abuse', mode: 'word' },
+    { term: `${B} ${A}`, category: 'owner', mode: 'word' },
+    { term: `${A}X${B}`, category: 'supplier', mode: 'word', caseSensitive: true },
+    { term: `${B}-${A}`, category: 'cost', mode: 'word' },
+  ] };
+  for (const [name, d] of [['plain', deny], ['hashed', exportForCi(deny)]]) {
+    const r = compile({}, d);
+    const cats = (text) => [...new Set(scanText(text, r, { path: 'packages/a/x.mjs' }).map((f) => f.category))].sort();
+    assert.deepEqual(cats(`// the ${A} ${B} line\n`), [], `${name}: two separate words spelled a one-word term`);
+    assert.deepEqual(cats(`// ${A}X ${B}\n`), [], `${name}: two separate words spelled a one-word case-sensitive term`);
+    assert.deepEqual(cats(`// ${A}${B}\n`), ['abuse'], `${name}: the one-word term itself`);
+    assert.deepEqual(cats(`// ${A}X${B}\n`), ['supplier'], `${name}: the case-sensitive term itself`);
+    assert.deepEqual(cats(`// ${B} ${A}\n`), ['owner'], `${name}: a two-word term as two words`);
+    assert.deepEqual(cats(`// ${B}${A}\n`), ['owner'], `${name}: a two-word term written as one`);
+    assert.deepEqual(cats(`// ${B}-${A}\n`), ['cost', 'owner'], `${name}: a hyphenated term as written`);
+    assert.deepEqual(cats(`// ${A}-${B} zq\n`), [], `${name}: no term in a line that only shares its words`);
+    assert.ok(!cats(`// the ${B} ${A}\n`).includes('cost'), `${name}: a hyphenated term is not two separate words`);
+    assert.deepEqual(cats(`deps(${B}?(${A}))\n`), [], `${name}: punctuation the term does not hold does not join its words`);
+  }
+});
+
 test('a package-guard scope adds its terms and patterns, survives the hashed CI export, and a missing scope is an error', async () => {
   const { compile, scanText, withScope, exportForCi } = await import('./lib.mjs');
   const WORD = rnd('zqscoped');
