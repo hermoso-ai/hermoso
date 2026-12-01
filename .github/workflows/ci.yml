@@ -29,6 +29,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node }}
+      # The creative pipeline tests and the ad-templates render tests run ffmpeg and ffprobe for real; the runner
+      # image ships Chrome but not ffmpeg.
+      - name: Install ffmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg && ffmpeg -version | head -1
       - run: npm install --no-audit --no-fund
       # Each package's leak test reads the private denylist from this secret (a base64 CI export). Without it (fork
       # pull requests) those scans are skipped and say so; the scrub job below still decides.

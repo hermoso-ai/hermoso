@@ -6,7 +6,7 @@ import {
 } from '../../src/crm/adapters/mailchimp.js';
 import { fakeFetch } from './fake-fetch.js';
 
-const KEY = ['0123456789abcdef0123456789abcdef', 'us8'].join('-'); // a fake key assembled at runtime
+const KEY = ['0123456789abcdef0123456789abcdef', 'us8'].join('-');
 const HASH = '55502f40dc8b7c769880b10874abc9d0';
 
 test('the subscriber hash is the md5 of the lower-cased email', () => {
