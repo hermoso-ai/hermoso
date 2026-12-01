@@ -228,7 +228,7 @@ jobs:
 
             NOTES="$RUNNER_TEMP/notes-$TAG.md"
             {
-              echo "The Hermoso MCP server, CLI and Claude skills. Drive an AI ad studio from Claude Code, Claude.ai, Cursor, Codex or your own scripts."
+              echo "The Hermoso MCP server, CLI and skills: an AI marketing agent and AI ad generator you run from Claude Code, Claude.ai, ChatGPT, Cursor, Codex or your own scripts."
               echo
               if [ -n "$COUNT" ]; then
                 echo "**$COUNT tools** in this release, counted by running \`registerTools()\` at this tag."
@@ -238,7 +238,7 @@ jobs:
               echo "claude mcp add hermoso -e HERMOSO_TOKEN=hmk_… -- npx -y hermoso@$V mcp"
               echo '```'
               echo
-              echo "Or paste \`https://app.hermoso.ai/mcp\` into Claude → Settings → Connectors → Add custom connector."
+              echo "Or paste \`https://app.hermoso.ai/mcp\` into Claude → Customize → Connectors → Add custom connector."
               echo
               echo "- npm: https://www.npmjs.com/package/hermoso/v/$V"
               echo "- MCP registry: \`io.github.hermoso-ai/hermoso\`"
