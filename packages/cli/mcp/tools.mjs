@@ -4133,6 +4133,19 @@ function buildTools(rawServer, opts = {}, sink = null) {
     }
     return out;
   };
+  const QUERY_WORDS_MEMO_MAX = 256;
+  const queryWordsFor = (query, ctx) => {
+    const V = queryVocabFor(ctx);
+    const key = String(query ?? '');
+    const memo = V._words || (V._words = new Map());
+    let words = memo.get(key);
+    if (!words) {
+      words = splitQueryWords(key, ctx).flatMap((r) => (r.includes('_') ? [r, ...r.split('_').filter((p) => p.length >= 2)] : [r])).map(expandQueryWord).filter(Boolean);
+      if (memo.size >= QUERY_WORDS_MEMO_MAX) memo.clear();
+      memo.set(key, words);
+    }
+    return words;
+  };
   const _squashIdx = new WeakMap();
   const squashedIdentifiers = (h) => {
     let set = _squashIdx.get(h); if (set) return set;
@@ -4159,7 +4172,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     const tokenWeight = tokenWeightFor(ctx);
     let score = 0, _cov = 0, _nh = 0, _nd = 0, _nw = 0;
     if (q) {
-      const words = splitQueryWords(query, ctx).flatMap((r) => (r.includes('_') ? [r, ...r.split('_').filter((p) => p.length >= 2)] : [r])).map(expandQueryWord).filter(Boolean);
+      const words = queryWordsFor(query, ctx);
       const _sqIds = squashedIdentifiers(h);
       const _fieldHits = q.split(/[\s,]+/).map((r) => r.toLowerCase().replace(/[^a-z0-9]/g, '')).filter((r) => r.length >= 6 && _sqIds.has(r)).length;
       if (_fieldHits) score += 4 * _fieldHits;
