@@ -130,7 +130,7 @@ test('CLI: help, tools search, call with and without --yes, skills', async () =>
   try {
     let c = io();
     assert.equal(await cli(['--help'], c.io), 0);
-    assert.match(c.o.text, /hermoso mcp/);
+    assert.match(c.o.text, /hermoso-mcp mcp/);
     c = io();
     assert.equal(await cli(['tools', 'publish', 'post', '--data', dir], c.io), 0);
     assert.match(c.o.text.split('\n')[0], /^post_to_x/);
@@ -171,6 +171,6 @@ test('CLI chat: the agent asks inline before a gated call', async () => {
 test('npx @hermoso/mcp resolves one command: the package declares a single bin', async () => {
   const { readFileSync } = await import('node:fs');
   const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
-  assert.deepEqual(Object.keys(pkg.bin), ['hermoso']);
-  assert.equal(pkg.bin.hermoso, 'bin/hermoso.js');
+  assert.deepEqual(Object.keys(pkg.bin), ['hermoso-mcp']);
+  assert.equal(pkg.bin['hermoso-mcp'], 'bin/hermoso.js');
 });

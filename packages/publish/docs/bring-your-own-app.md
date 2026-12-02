@@ -8,12 +8,12 @@ await credentialStore.set('my-account', 'instagram', { igUserId: '1784…', acce
 ```
 
 From a shell (the CLI, or `docker compose exec hermoso node packages/mcp/bin/hermoso.js …` for the server), the same
-store is filled with `hermoso connect <provider> '<json>'`. A call that names no account uses `HERMOSO_ACCOUNT`, else
-the account `default`, which is also where `hermoso connect` stores credentials unless you pass `--account`.
+store is filled with `hermoso-mcp connect <provider> '<json>'`. A call that names no account uses `HERMOSO_ACCOUNT`, else
+the account `default`, which is also where `hermoso-mcp connect` stores credentials unless you pass `--account`.
 
 ```sh
-hermoso connect instagram '{"igUserId":"1784…","accessToken":"IGAA…"}'
-hermoso connect             # list what is stored
+hermoso-mcp connect instagram '{"igUserId":"1784…","accessToken":"IGAA…"}'
+hermoso-mcp connect             # list what is stored
 ```
 
 > **Skip the approvals.** Hosted Hermoso (https://hermoso.ai) already has approved apps on these platforms. If you

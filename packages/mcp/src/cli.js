@@ -3,29 +3,29 @@ import { createInterface } from 'node:readline/promises';
 import { buildRoster, defaultDataDir } from './roster.js';
 import { VERSION } from './transports.js';
 
-const HELP = `hermoso ${VERSION} — open-source AI marketing agent and MCP server
+const HELP = `hermoso-mcp ${VERSION} — open-source AI marketing agent and MCP server
 
 Usage:
-  hermoso mcp [--http] [--port N] [--host H] [--lean]   Serve MCP (stdio by default; --http for Streamable HTTP)
-  hermoso chat [message]                                Talk to the agent (interactive when no message)
-  hermoso tools [query]                                 List tools, or search them
-  hermoso call <tool> [json] [--yes]                    Run one tool (--yes approves publishing, spending, deleting)
-  hermoso brand [domain] [--describe "text"]            Show the brand profile, or draft it
-  hermoso skills [name]                                 List skills, playbooks and employees, or read one
-  hermoso connect [provider [json]] [--remove]          Store credentials for a channel or ad platform (encrypted on
-                                                        this machine); with no provider, list what is stored
+  hermoso-mcp mcp [--http] [--port N] [--host H] [--lean]   Serve MCP (stdio by default; --http for Streamable HTTP)
+  hermoso-mcp chat [message]                                Talk to the agent (interactive when no message)
+  hermoso-mcp tools [query]                                 List tools, or search them
+  hermoso-mcp call <tool> [json] [--yes]                    Run one tool (--yes approves publishing, spending, deleting)
+  hermoso-mcp brand [domain] [--describe "text"]            Show the brand profile, or draft it
+  hermoso-mcp skills [name]                                 List skills, playbooks and employees, or read one
+  hermoso-mcp connect [provider [json]] [--remove]          Store credentials for a channel or ad platform (encrypted on
+                                                            this machine); with no provider, list what is stored
 
 Options:
   --data <dir>     where brand, memory and conversations are kept (default ~/.hermoso)
-  --employee <n>   chat as an AI employee (see: hermoso skills)
+  --employee <n>   chat as an AI employee (see: hermoso-mcp skills)
   --account <id>   the workspace credentials belong to (default HERMOSO_ACCOUNT, else "default")
   -h, --help       show this help
   -v, --version    print the version
 
 Models: HERMOSO_API_KEY uses the hosted Hermoso API (the default); or configure your own provider keys
 through @hermoso/core. MCP over HTTP beyond localhost needs MCP_TOKEN.
-Accounts: ad platforms also read their environment variables (META_ACCESS_TOKEN, ...: hermoso call list_ad_platforms).
-Publishing channels read stored credentials: hermoso connect bluesky '{"identifier":"me.bsky.social","appPassword":"..."}'.`;
+Accounts: ad platforms also read their environment variables (META_ACCESS_TOKEN, ...: hermoso-mcp call list_ad_platforms).
+Publishing channels read stored credentials: hermoso-mcp connect bluesky '{"identifier":"me.bsky.social","appPassword":"..."}'.`;
 
 export function parseArgs(argv) {
   const flags = {}; const rest = [];
@@ -79,7 +79,7 @@ export async function main(argv = process.argv.slice(2), io = {}) {
 
     if (cmd === 'call') {
       const [name, json] = args;
-      if (!name) { err.write('Usage: hermoso call <tool> [json] [--yes]\n'); return 1; }
+      if (!name) { err.write('Usage: hermoso-mcp call <tool> [json] [--yes]\n'); return 1; }
       let input = {};
       if (json) { try { input = JSON.parse(json); } catch { err.write('The arguments must be a JSON object.\n'); return 1; } }
       const roster = await buildRoster(rosterOpts);
@@ -102,7 +102,7 @@ export async function main(argv = process.argv.slice(2), io = {}) {
         print(JSON.stringify(p, null, 2));
       } else {
         const p = await brand.get();
-        print(p ? JSON.stringify(p, null, 2) : 'No brand yet. Draft one: hermoso brand example.com');
+        print(p ? JSON.stringify(p, null, 2) : 'No brand yet. Draft one: hermoso-mcp brand example.com');
       }
       return 0;
     }
@@ -113,7 +113,7 @@ export async function main(argv = process.argv.slice(2), io = {}) {
       const [provider, json] = args;
       if (!provider) {
         const stored = await core.credentialStore.list(account);
-        print(stored.length ? `Stored for account "${account}": ${stored.join(', ')}` : `Nothing stored for account "${account}" yet. Usage: hermoso connect <provider> '<json>'`);
+        print(stored.length ? `Stored for account "${account}": ${stored.join(', ')}` : `Nothing stored for account "${account}" yet. Usage: hermoso-mcp connect <provider> '<json>'`);
         return 0;
       }
       if (flags.remove) {
@@ -123,7 +123,7 @@ export async function main(argv = process.argv.slice(2), io = {}) {
       let value;
       try { value = JSON.parse(json || ''); } catch { value = null; }
       if (!value || typeof value !== 'object' || Array.isArray(value)) {
-        err.write('Give the credentials as a JSON object, e.g. hermoso connect bluesky \'{"identifier":"me.bsky.social","appPassword":"..."}\'.\nThe fields per channel: packages/publish/docs/bring-your-own-app.md; per ad platform: hermoso call list_ad_platforms.\n');
+        err.write('Give the credentials as a JSON object, e.g. hermoso-mcp connect bluesky \'{"identifier":"me.bsky.social","appPassword":"..."}\'.\nThe fields per channel: packages/publish/docs/bring-your-own-app.md; per ad platform: hermoso-mcp call list_ad_platforms.\n');
         return 1;
       }
       await core.credentialStore.set(account, provider, value);

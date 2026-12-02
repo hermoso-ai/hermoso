@@ -1,6 +1,6 @@
 {
   "name": "@hermoso/skills",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Marketing skills, playbooks and AI-employee roles for AI agents, as plain Markdown files: hooks, ad research, campaign analysis, copywriting, positioning, scripts and more.",
   "keywords": [
     "agent-skills",
