@@ -37,8 +37,8 @@ const out = await renderTemplate('imessage-chat', {
       { from: 'me', product: { image: `${examples}/bottle.jpg`, title: 'Trail Bottle', domain: 'example.com' } },
     ],
   },
-  endCard: { headline: 'Cold all day.', cta: 'Shop now', domain: 'example.com', color: '#0b6e4f', logo: `${examples}/logo.png` },
-}, { outDir: './out', brand: { name: 'Example' } });
+  endCard: { headline: 'Cold all day.', cta: 'Shop now', domain: 'example.com', color: '#0b6e4f' },
+}, { outDir: './out', brand: { name: 'Example', logo: `${examples}/logo.png` } });
 
 console.log(out.video, out.durationSeconds); // ./out/template-imsg-….mp4  12.5
 ```
@@ -52,7 +52,7 @@ its licence.
 |---|---|
 | `outDir` | where the outputs (and localized pictures) go; a temp dir by default |
 | `chromePath` | Chrome binary; `findChrome()` by default |
-| `brand` | `{ name, domain, logo, colors, fonts }` for end cards and custom designs |
+| `brand` | `{ name, domain, logo, colors, fonts }` for end cards and custom designs; an end card uses `brand.logo` unless `config.endCard.logo` is set |
 | `language` | the ad's language, so the words a template draws itself ("Delivered", "now", "Accept") follow it |
 | `fitCopy` | `async (text, { maxChars }) => shorter`: rewrites a line that still overflows its box (plug in any text model) |
 | `beats` | a beat grid from `measureTrackBeats(file)`, so a motion film cuts on the music |

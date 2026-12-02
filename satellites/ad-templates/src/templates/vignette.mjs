@@ -21,7 +21,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { mkdtemp, readFile, rm, copyFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { fitTextToBox, noWidow, remoteDataURI, endCardPalette, endCardWanted, logoPlateInPage } from './preflight.mjs';
+import { fitTextToBox, noWidow, remoteDataURI, endCardPalette, endCardWanted, endCardConfig, logoPlateInPage } from './preflight.mjs';
 import { imageSizeOfUri, photoPlacement, photoTooSmall, PHOTO_TOO_SMALL_TEXT, PHOTO_FRAMED_NOTE } from '../lib/photo-fit.mjs';
 import { symbolSafeChrome } from './symbol-fonts.mjs';
 import { shootFrame, frameFile, framePattern } from './frame-step.mjs';
@@ -327,7 +327,7 @@ export async function renderVignetteAd({ config = {}, brand = {}, chromePath, ge
   if (linesArr.length < 2) throw Object.assign(new Error('vignette needs 2–4 short copy `lines` (≤40 chars each).'), { status: 400 });
 
   const hexes = (Array.isArray(config.palette) ? config.palette : []).map(normHex).filter(Boolean);
-  const ec = { name: brand.name, domain: brand.domain, ...(config.endCard || {}) };
+  const ec = endCardConfig(config, brand);
   const wantEnd = endCardWanted(config);
   const primary = hexes[0] || normHex(ec.color) || '#C8A24B';
   const accent = luma(primary) < 96 ? mixHex(primary, '#FFFFFF', 0.45) : primary;

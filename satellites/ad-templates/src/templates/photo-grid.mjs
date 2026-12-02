@@ -20,7 +20,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { mkdtemp, readFile, rm, copyFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { fitTextToBox, noWidow, dedupeUrls, remoteDataURI, endCardPalette, endCardWanted, logoPlateInPage } from './preflight.mjs';
+import { fitTextToBox, noWidow, dedupeUrls, remoteDataURI, endCardPalette, endCardWanted, endCardConfig, logoPlateInPage } from './preflight.mjs';
 import { keepPhotosSharp } from '../lib/photo-fit.mjs';
 import { symbolSafeChrome } from './symbol-fonts.mjs';
 import { shootFrame, frameFile, framePattern } from './frame-step.mjs';
@@ -327,7 +327,7 @@ export async function renderPhotoGridAd({ config = {}, brand = {}, chromePath, g
   const titleText = String(config.title || '').replace(/\s+/g, ' ').trim().slice(0, 42);
 
   const hexes = (Array.isArray(config.palette) ? config.palette : []).map(normHex).filter(Boolean);
-  const ec = { name: brand.name, domain: brand.domain, ...(config.endCard || {}) };
+  const ec = endCardConfig(config, brand);
   const wantEnd = endCardWanted(config);
   const primary = hexes[0] || normHex(ec.color) || '#4F46E5';
   const [pr, pg, pb] = rgbOf(primary);

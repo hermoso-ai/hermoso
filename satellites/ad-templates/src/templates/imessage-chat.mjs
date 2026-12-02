@@ -18,7 +18,7 @@ import { promisify } from 'node:util';
 import { mkdtemp, readFile, rm, copyFile } from 'node:fs/promises';
 import { stepFrames, framePattern } from './frame-step.mjs';
 import { tmpdir } from 'node:os';
-import { noWidow, remoteDataURI, endCardPalette, endCardWanted, logoPlateInPage } from './preflight.mjs';
+import { noWidow, remoteDataURI, endCardPalette, endCardWanted, endCardConfig, logoPlateInPage } from './preflight.mjs';
 import { keepPhotosSharp } from '../lib/photo-fit.mjs';
 import { chromeWords } from '../lib/template-chrome-words.mjs';
 import { symbolSafeChrome } from './symbol-fonts.mjs';
@@ -501,7 +501,7 @@ export async function renderImessageChatAd({ config = {}, brand = {}, chromePath
   const productUris = new Map();
   for (const m of msgs) if (m.kind === 'attachment') productUris.set(m.id, await dataURI(m.product.image, genDir));
 
-  const ec = { name: brand.name, domain: brand.domain, ...(config.endCard || {}) };
+  const ec = endCardConfig(config, brand);
 
   const wantEnd = endCardWanted(config);
   const logoUri = await dataURI(ec.logo, genDir);

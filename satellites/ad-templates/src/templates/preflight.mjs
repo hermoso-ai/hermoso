@@ -269,3 +269,16 @@ export function endCardWanted(config) {
   const ec = config && config.endCard;
   return !!(ec && typeof ec === 'object' && !Array.isArray(ec) && ec.off !== true);
 }
+
+/**
+ * The end-card fields a template draws: config.endCard over the brand's name, domain and logo.
+ * @param {object} config  the template config (its endCard, when present)
+ * @param {object} [brand] { name, domain, logo }
+ * @returns {object}
+ */
+export function endCardConfig(config, brand) {
+  const b = brand && typeof brand === 'object' ? brand : {};
+  const ec = { name: b.name, domain: b.domain, ...((config && config.endCard) || {}) };
+  if (typeof ec.logo !== 'string' && typeof b.logo === 'string' && b.logo) ec.logo = b.logo;
+  return ec;
+}

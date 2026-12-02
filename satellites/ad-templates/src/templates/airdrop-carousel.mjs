@@ -17,7 +17,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { mkdtemp, readFile, rm, copyFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { noWidow, dedupeUrls, remoteDataURI, endCardPalette, endCardWanted, logoPlateInPage } from './preflight.mjs';
+import { noWidow, dedupeUrls, remoteDataURI, endCardPalette, endCardWanted, endCardConfig, logoPlateInPage } from './preflight.mjs';
 import { keepPhotosSharp } from '../lib/photo-fit.mjs';
 import { chromeWords, fillChrome } from '../lib/template-chrome-words.mjs';
 import { symbolSafeChrome } from './symbol-fonts.mjs';
@@ -330,7 +330,7 @@ export async function renderAirdropCarouselAd({ config = {}, brand = {}, chromeP
     ? (line.includes(brandName) ? esc(line).replace(esc(brandName), `<b>${esc(brandName)}</b>`) : esc(line))
     : esc(fillChrome(cw.share, { n })).replace('{name}', `<b>${esc(brandName)}</b>`);
 
-  const ec = { name: brand.name, domain: brand.domain, ...(config.endCard || {}) };
+  const ec = endCardConfig(config, brand);
 
   const wantEnd = endCardWanted(config);
   const logoUri = await dataURI(ec.logo, genDir);

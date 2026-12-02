@@ -19,7 +19,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { mkdtemp, readFile, rm, copyFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { noWidow, remoteDataURI, endCardPalette, endCardWanted, logoPlateInPage } from './preflight.mjs';
+import { noWidow, remoteDataURI, endCardPalette, endCardWanted, endCardConfig, logoPlateInPage } from './preflight.mjs';
 import { keepPhotosSharp } from '../lib/photo-fit.mjs';
 import { chromeWords } from '../lib/template-chrome-words.mjs';
 import { symbolSafeChrome } from './symbol-fonts.mjs';
@@ -531,7 +531,7 @@ export async function renderChatgptChatAd({ config = {}, brand = {}, chromePath,
   const { S, cues, total } = buildSchedule(question, wordCount, !!productUri);
   if (total > 28) throw Object.assign(new Error(`That chat runs ~${Math.round(total)}s — shorten the question/answer to keep it under ~25s.`), { status: 400 });
 
-  const ec = { name: brand.name, domain: brand.domain, ...(config.endCard || {}) };
+  const ec = endCardConfig(config, brand);
 
   const wantEnd = endCardWanted(config);
   const logoUri = await dataURI(ec.logo, genDir);

@@ -26,7 +26,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { mkdtemp, readFile, rm, copyFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { fitTextToBox, noWidow, remoteDataURI, endCardPalette, endCardWanted, logoPlateInPage } from './preflight.mjs';
+import { fitTextToBox, noWidow, remoteDataURI, endCardPalette, endCardWanted, endCardConfig, logoPlateInPage } from './preflight.mjs';
 import { keepPhotosSharp } from '../lib/photo-fit.mjs';
 import { chromeWords } from '../lib/template-chrome-words.mjs';
 import { symbolSafeChrome } from './symbol-fonts.mjs';
@@ -464,7 +464,7 @@ export async function renderAppUiTourAd({ config = {}, brand = {}, chromePath, g
   if (beatsIn.length < 2) throw Object.assign(new Error('app-ui-tour needs 2–6 beats, each with a `screenImage` (local /generated/… path or data URI) + short caption.'), { status: 400 });
 
   const hexes = (Array.isArray(config.palette) ? config.palette : []).map(normHex).filter(Boolean);
-  const ec = { name: brand.name, domain: brand.domain, ...(config.endCard || {}) };
+  const ec = endCardConfig(config, brand);
   const wantEnd = endCardWanted(config);
   const primary = hexes[0] || normHex(ec.color) || '#4F46E5';
   const [pr, pg, pb] = rgbOf(primary);

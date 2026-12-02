@@ -19,7 +19,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { mkdtemp, readFile, rm, copyFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { completePhrase, dedupeUrls, distributeImages, fitTextToBox, remoteDataURI, endCardPalette, endCardWanted, logoPlateInPage } from './preflight.mjs';
+import { completePhrase, dedupeUrls, distributeImages, fitTextToBox, remoteDataURI, endCardPalette, endCardWanted, endCardConfig, logoPlateInPage } from './preflight.mjs';
 import { imageSizeOfUri, photoTooSmall, PHOTO_TOO_SMALL_TEXT, PHOTO_MAX_UPSCALE } from '../lib/photo-fit.mjs';
 import { symbolSafeChrome } from './symbol-fonts.mjs';
 import { shootFrame, frameFile, framePattern } from './frame-step.mjs';
@@ -339,7 +339,7 @@ export async function renderValuePropAd({ config = {}, brand = {}, chromePath, g
   if (!imgUris.length) throw Object.assign(new Error('The value-prop ad needs at least one product image (/generated/… or data URI).'), { status: 400 });
 
   const hexes = (Array.isArray(config.palette) ? config.palette : []).map(normHex).filter(Boolean);
-  const ec = { name: brand.name, domain: brand.domain, ...(config.endCard || {}) };
+  const ec = endCardConfig(config, brand);
   const wantEnd = endCardWanted(config);
   const primary = hexes[0] || normHex(ec.color) || '#EDE9E0';
   const darks = hexes.filter((h) => luma(h) < 90);
