@@ -208,7 +208,7 @@ export async function renderTemplate(id, config = {}, opts = {}) {
 export {
   DANGLING_TAIL, endsDangling, NEVER_END_TAIL, popNeverEndTail, noWidow, completePhrase, dedupeUrls, distributeImages,
   validateSlots, slotsSummary, applyPath, preflightCopy, fitInPage, fitTextToBox, remoteDataURI, imageDataURI,
-  logoPlateInPage, endCardPalette, endCardWanted, setAssetHosts, assetHostAllowed,
+  logoPlateInPage, endCardPalette, endCardWanted, endCardConfig, setAssetHosts, assetHostAllowed,
 } from './templates/preflight.mjs';
 export { resolveFont, resolveFontStack, resolveFontLive, resolveFontStackLive, GOOGLE_FONTS } from './templates/font-map.mjs';
 export { CARD_KINDS, normalizeCard, cardHtml } from './templates/overlays/cards.mjs';

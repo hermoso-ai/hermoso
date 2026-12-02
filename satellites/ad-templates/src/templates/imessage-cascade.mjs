@@ -18,7 +18,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { mkdtemp, readFile, rm, copyFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { noWidow, remoteDataURI, endCardPalette, endCardWanted, logoPlateInPage } from './preflight.mjs';
+import { noWidow, remoteDataURI, endCardPalette, endCardWanted, endCardConfig, logoPlateInPage } from './preflight.mjs';
 import { chromeWords } from '../lib/template-chrome-words.mjs';
 import { symbolSafeChrome } from './symbol-fonts.mjs';
 import { shootFrame, frameFile, framePattern } from './frame-step.mjs';
@@ -301,7 +301,7 @@ export async function renderImessageCascadeAd({ config = {}, brand = {}, chromeP
   if (bgUri) bgCss = `background-image: url('${bgUri}'); filter: blur(30px) brightness(0.50) saturate(1.12);`;
   else bgCss = 'background: linear-gradient(176deg, #2b2d42 0%, #232338 34%, #1a1824 66%, #0e0e16 100%);';
 
-  const ec = { name: brand.name, domain: brand.domain, ...(config.endCard || {}) };
+  const ec = endCardConfig(config, brand);
 
   const wantEnd = endCardWanted(config);
   const logoUri = await dataURI(ec.logo, genDir);

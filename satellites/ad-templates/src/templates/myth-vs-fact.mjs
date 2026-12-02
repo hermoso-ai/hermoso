@@ -20,7 +20,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { mkdtemp, rm, copyFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { fitTextToBox, noWidow, endCardPalette, endCardWanted, imageDataURI, logoPlateInPage } from './preflight.mjs';
+import { fitTextToBox, noWidow, endCardPalette, endCardWanted, endCardConfig, imageDataURI, logoPlateInPage } from './preflight.mjs';
 import { symbolSafeChrome } from './symbol-fonts.mjs';
 import { shootFrame, frameFile, framePattern } from './frame-step.mjs';
 
@@ -382,9 +382,9 @@ export async function renderMythVsFactAd({ config = {}, brand = {}, chromePath, 
   const theme = buildTheme(config.palette, config.endCard?.color);
   const fontStack = parseFontStack(config.fontStack);
 
-  const ec = { name: brand.name, domain: brand.domain, ...(config.endCard || {}) };
+  const ec = endCardConfig(config, brand);
   const wantEnd = endCardWanted(config);
-  ec.logoUri = wantEnd ? await imageDataURI(typeof config.endCard?.logo === 'string' ? config.endCard.logo : '', genDir) : null;
+  ec.logoUri = wantEnd ? await imageDataURI(typeof ec.logo === 'string' ? ec.logo : '', genDir) : null;
   const brandTag = wantEnd ? String(ec.name || '').replace(/\s+/g, ' ').trim().slice(0, 28) : '';
 
   const pageDur = r2(beats[beats.length - 1].end);

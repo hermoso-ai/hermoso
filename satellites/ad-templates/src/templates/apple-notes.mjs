@@ -17,7 +17,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { mkdtemp, readFile, writeFile, rm, copyFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { noWidow, remoteDataURI, endCardPalette, endCardWanted, logoPlateInPage } from './preflight.mjs';
+import { noWidow, remoteDataURI, endCardPalette, endCardWanted, endCardConfig, logoPlateInPage } from './preflight.mjs';
 import { chromeWords } from '../lib/template-chrome-words.mjs';
 import { symbolSafeChrome } from './symbol-fonts.mjs';
 import { stepFrames, framePattern } from './frame-step.mjs';
@@ -423,7 +423,7 @@ export async function renderAppleNotesAd({ config = {}, brand = {}, chromePath, 
   const { segs, cues, total } = buildTimeline(title, lines);
   if (total > 24) throw Object.assign(new Error(`That note runs ~${Math.round(total)}s of typing — keep it under ~20s (fewer/shorter lines).`), { status: 400 });
 
-  const ec = { name: brand.name, domain: brand.domain, ...(config.endCard || {}) };
+  const ec = endCardConfig(config, brand);
 
   const wantEnd = endCardWanted(config);
   const logoUri = await dataURI(ec.logo, genDir);

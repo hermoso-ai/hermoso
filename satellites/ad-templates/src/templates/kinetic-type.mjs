@@ -13,7 +13,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { mkdtemp, readFile, rm, copyFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { fitTextToBox, noWidow, dedupeUrls, remoteDataURI, endCardWanted, endCardPalette, logoPlateInPage } from './preflight.mjs';
+import { fitTextToBox, noWidow, dedupeUrls, remoteDataURI, endCardWanted, endCardConfig, endCardPalette, logoPlateInPage } from './preflight.mjs';
 import { imageSizeOfUri, photoPlacement, photoTooSmall, PHOTO_TOO_SMALL_TEXT, PHOTO_FRAMED_NOTE } from '../lib/photo-fit.mjs';
 import { symbolSafeChrome } from './symbol-fonts.mjs';
 import { shootFrame, frameFile, framePattern } from './frame-step.mjs';
@@ -313,7 +313,7 @@ export async function renderKineticTypeAd({ config = {}, brand = {}, chromePath,
   }
   if (small.length && !imgUris.length) throw Object.assign(new Error(PHOTO_TOO_SMALL_TEXT(small.reduce((a, d) => (Math.max(d.w, d.h) > Math.max(a.w, a.h) ? d : a)))), { status: 400, _userInput: true, _authored: true });
 
-  const ec = { name: brand.name, domain: brand.domain, ...(config.endCard || {}) };
+  const ec = endCardConfig(config, brand);
 
   const wantEnd = endCardWanted(config);
   const hexes = (Array.isArray(config.palette) ? config.palette : []).map(normHex).filter(Boolean);
