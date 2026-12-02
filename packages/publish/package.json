@@ -1,6 +1,6 @@
 {
   "name": "@hermoso/publish",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Publish, schedule, read the inbox, broadcast and automate DMs across social channels, with idempotent never-double-post publishing.",
   "keywords": [
     "social-media",

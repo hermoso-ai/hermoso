@@ -1,7 +1,7 @@
 {
   "name": "@hermoso/mcp",
-  "version": "0.1.0",
-  "description": "One MCP server (stdio and Streamable HTTP) for every open Hermoso package: ad research, creative, publishing, ads and more, plus the hermoso CLI and agent chat.",
+  "version": "0.1.1",
+  "description": "One MCP server (stdio and Streamable HTTP) for every open Hermoso package: ad research, creative, publishing, ads and more, plus the hermoso-mcp CLI and agent chat.",
   "keywords": [
     "mcp",
     "mcp-server",
@@ -31,7 +31,7 @@
     ".": "./src/index.js"
   },
   "bin": {
-    "hermoso": "bin/hermoso.js"
+    "hermoso-mcp": "bin/hermoso.js"
   },
   "files": [
     "src",

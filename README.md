@@ -37,7 +37,7 @@ cp .env.example .env && docker compose up -d --build   # then open http://localh
 | **Creators** | Find creators, keep a list, run creator campaigns: briefs, invites, deliverables, earnings, attribution | [`@hermoso/creators`](packages/creators) |
 | **Launch** | The open-source Lovable alternative: an AI writes a site or app's full code, Launch runs it with a real backend (accounts, database, uploads, payments, email), checks it and deploys it | [`@hermoso/launch`](packages/launch) |
 | **The agent** | One agent over every tool above, with tool search, memory, a brand profile and approval gates before anything publishes, sends, spends or deletes | [`@hermoso/agent`](packages/agent) |
-| **MCP and CLI** | Every tool above as one MCP server (stdio or HTTP) and the `hermoso` command line | [`@hermoso/mcp`](packages/mcp) |
+| **MCP and CLI** | Every tool above as one MCP server (stdio or HTTP) and the `hermoso-mcp` command line | [`@hermoso/mcp`](packages/mcp) |
 | **Skills** | Marketing playbooks and roles as plain Markdown your agent can load | [`@hermoso/skills`](packages/skills) |
 
 Standalone packages that also work on their own:
@@ -72,7 +72,7 @@ npm start                     # http://localhost:3000
 
 Video work needs `ffmpeg` and `ffprobe` on your `PATH`, and template ads need Chrome or Chromium.
 
-The MCP server and the `hermoso` CLI run straight from the checkout too:
+The MCP server and the `hermoso-mcp` CLI run straight from the checkout too:
 
 ```sh
 node packages/mcp/bin/hermoso.js mcp                  # the MCP server over stdio

@@ -14,6 +14,6 @@ getEntry('hook-writing').body;         // the playbook text
 employeeInstructions('copywriter');    // role + its playbooks, ready to use as agent instructions
 ```
 
-`getTools()` exposes `list_skills` and `get_skill` to `@hermoso/agent` and `@hermoso/mcp`. With the CLI: `hermoso skills`, `hermoso chat --employee copywriter`.
+`getTools()` exposes `list_skills` and `get_skill` to `@hermoso/agent` and `@hermoso/mcp`. With the CLI: `hermoso-mcp skills`, `hermoso-mcp chat --employee copywriter`.
 
 Apache-2.0
