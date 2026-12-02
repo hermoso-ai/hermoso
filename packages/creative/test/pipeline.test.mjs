@@ -2,7 +2,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, rm, stat, readFile } from 'node:fs/promises';
-import { execFile } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import { promisify } from 'node:util';
 import os from 'node:os';
 import path from 'node:path';
@@ -14,6 +14,9 @@ import {
 
 const run = promisify(execFile);
 let dir, files;
+
+const hasFfmpeg = (() => { try { execFileSync('ffmpeg', ['-version'], { stdio: 'ignore' }); execFileSync('ffprobe', ['-version'], { stdio: 'ignore' }); return true; } catch { return false; } })();
+const needsFfmpeg = !hasFfmpeg && !process.env.CI && 'ffmpeg is not installed';
 
 async function ff(args) { await run('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', ...args]); }
 async function probe(file) {
@@ -29,6 +32,7 @@ before(async () => {
     image: path.join(dir, 'still.png'),
     audio: path.join(dir, 'voice.mp3'),
   };
+  if (!hasFfmpeg) return;
   await ff(['-f', 'lavfi', '-i', 'testsrc=size=320x568:rate=24:duration=10', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=10',
     '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-shortest', files.video]);
   await ff(['-f', 'lavfi', '-i', 'testsrc=size=320x568', '-frames:v', '1', files.image]);
@@ -107,7 +111,7 @@ test('caption cues spread each act script across its measured span', () => {
   assert.equal(cues[2].text, 'six seven');
 });
 
-test('a 15s video ad renders as two acts, stitched, voiced, levelled and captioned', { timeout: 180_000 }, async () => {
+test('a 15s video ad renders as two acts, stitched, voiced, levelled and captioned', { skip: needsFfmpeg, timeout: 180_000 }, async () => {
   const { providers, calls } = mockProviders({ files, videoCaps: SHORT_CLIPS });
   const rec = recordingHooks();
   const out = await renderAd({ plan: videoPlan(), captions: true, resolution: { width: 320, height: 568 }, productImages: ['https://example.test/bag.png'] },
@@ -134,7 +138,7 @@ test('a 15s video ad renders as two acts, stitched, voiced, levelled and caption
   assert.equal(reserve.units.clips, 2);
 });
 
-test('a brief is planned by the writing model and rendered', { timeout: 180_000 }, async () => {
+test('a brief is planned by the writing model and rendered', { skip: needsFfmpeg, timeout: 180_000 }, async () => {
   const { providers, calls } = mockProviders({ files, videoCaps: SHORT_CLIPS, textReplies: [videoPlan({ render_plan: { duration_seconds: 8, structure: 'single_clip', audio_mode: 'sound_design_only', on_camera_talent: false, next_action: 'generate_video' }, video_storyboard: { ...videoPlan().video_storyboard, scenes: videoPlan().video_storyboard.scenes.map((s) => ({ ...s, voiceover: '', seconds: 8 / 3 })) } })] });
   const out = await renderAd({ brand: { name: 'Acme Oats', description: 'oat milk' }, ask: 'an 8 second product film' }, { providers, tmpDir: dir });
   assert.ok(calls.text.length >= 1, 'the planner asked the writing model');
@@ -156,7 +160,7 @@ test('an image ad paints at the plan canvas with the product as a reference', as
   assertUnitsOnly(rec.events);
 });
 
-test('a UGC ad casts a creator first and picks a face-capable model', { timeout: 180_000 }, async () => {
+test('a UGC ad casts a creator first and picks a face-capable model', { skip: needsFfmpeg, timeout: 180_000 }, async () => {
   const { providers, calls } = mockProviders({ files, videoCaps: SHORT_CLIPS });
   const plan = videoPlan({
     recipe: 'ugc_selfie',
@@ -184,7 +188,7 @@ test('a UGC ad casts a creator first and picks a face-capable model', { timeout:
   assert.equal(out2.creator.source, 'saved');
 });
 
-test('a user-picked model that cannot take a face is switched, and the switch is said', { timeout: 180_000 }, async () => {
+test('a user-picked model that cannot take a face is switched, and the switch is said', { skip: needsFfmpeg, timeout: 180_000 }, async () => {
   const { providers } = mockProviders({ files, videoCaps: SHORT_CLIPS });
   const plan = videoPlan({ render_plan: { duration_seconds: 6, structure: 'single_clip', audio_mode: 'native_speech', on_camera_talent: true, next_action: 'generate_video' } });
   plan.video_storyboard.scenes = [{ visual: 'A man talks to camera.', voiceover: 'Hear me out.', seconds: 6 }];
@@ -202,7 +206,7 @@ test('a failed generation releases its hold', async () => {
   assertUnitsOnly(rec.events);
 });
 
-test('a video clone watches the original, keeps its length and its words as data', { timeout: 180_000 }, async () => {
+test('a video clone watches the original, keeps its length and its words as data', { skip: needsFfmpeg, timeout: 180_000 }, async () => {
   const { providers, calls } = mockProviders({ files, videoCaps: SHORT_CLIPS });
   let seen = null;
   setDeps({ planner: { planAd: async (args) => { seen = args; return videoPlan({ render_plan: { duration_seconds: args.durationSeconds, structure: 'single_clip', audio_mode: 'sound_design_only', on_camera_talent: false, next_action: 'generate_video' } }); } } });
@@ -222,7 +226,7 @@ test('a video clone watches the original, keeps its length and its words as data
   } finally { resetDeps(); }
 });
 
-test('a static clone uses the original as the layout reference', async () => {
+test('a static clone uses the original as the layout reference', { skip: needsFfmpeg }, async () => {
   const { providers, calls } = mockProviders({ files });
   setDeps({ planner: { planAd: async (args) => ({ format: 'image', recipe: 'social_ad', image_concept: { prompt: `Clone: ${args.ask.slice(0, 40)}` } }) } });
   try {
@@ -232,7 +236,7 @@ test('a static clone uses the original as the layout reference', async () => {
   } finally { resetDeps(); }
 });
 
-test('the multiplier edits the original per variant and lays its sound back', { timeout: 180_000 }, async () => {
+test('the multiplier edits the original per variant and lays its sound back', { skip: needsFfmpeg, timeout: 180_000 }, async () => {
   const caps = { default: 'video-a', models: [{ id: 'video-a', durations: [5, 10] }, { id: 'video-edit-a', durations: [5, 10], videoEdit: true }] };
   const { providers, calls } = mockProviders({ files, videoCaps: caps });
   const out = await multiplyAd({ source: files.video, variants: [{ label: 'Older host', instruction: 'Make the host a woman in her 60s.' }] }, { providers, tmpDir: dir });
