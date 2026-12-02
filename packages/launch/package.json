@@ -41,7 +41,7 @@
     "./*": "./src/*"
   },
   "bin": {
-    "hermoso-launch": "./bin/hermoso-launch.mjs"
+    "hermoso-launch": "bin/hermoso-launch.mjs"
   },
   "files": [
     "src",

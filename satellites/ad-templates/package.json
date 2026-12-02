@@ -43,7 +43,7 @@
     "test": "node --test test/*.test.mjs"
   },
   "bin": {
-    "ad-templates": "./src/cli.mjs"
+    "ad-templates": "src/cli.mjs"
   },
   "peerDependencies": {
     "puppeteer-core": ">=22"

@@ -42,7 +42,7 @@
   "author": "Hermoso <hello@hermoso.ai>",
   "type": "module",
   "bin": {
-    "hermoso-ads-mcp": "./bin/hermoso-ads-mcp.js"
+    "hermoso-ads-mcp": "bin/hermoso-ads-mcp.js"
   },
   "main": "./src/server.js",
   "exports": {
