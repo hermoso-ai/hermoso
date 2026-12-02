@@ -210,6 +210,10 @@ with no support commitment.
 
 Report security issues privately, as described in [SECURITY.md](SECURITY.md).
 
+## Listed on
+
+<a href="https://www.opensourcealternatives.to"><img src="https://www.opensourcealternatives.to/badge-osa.svg" alt="As seen on Open Source Alternatives"></a>
+
 ## License
 
 Apache-2.0. Copyright Hermoso. See [LICENSE](LICENSE) and [NOTICE](NOTICE). The hosted-service client in
