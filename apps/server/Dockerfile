@@ -25,7 +25,8 @@ RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund \
  && mkdir -p /data && chown -R node:node /data
 
 USER node
-VOLUME ["/data"]
+# No VOLUME instruction: Railway refuses one. docker compose and `docker run -v hermoso-data:/data` mount the data
+# volume; a named volume starts as a copy of /data above, so it is owned by node.
 EXPOSE 3000 5173 8787
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
 ENTRYPOINT ["/usr/bin/tini", "--"]

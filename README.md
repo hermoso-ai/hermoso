@@ -21,6 +21,8 @@ git clone https://github.com/hermoso-ai/hermoso.git && cd hermoso
 cp .env.example .env && docker compose up -d --build   # then open http://localhost:3000/health
 ```
 
+Or run the published image: `docker run -d -p 3000:3000 -v hermoso-data:/data ghcr.io/hermoso-ai/hermoso`.
+
 ## What is in it
 
 | Area | What you get | Package |
@@ -51,7 +53,15 @@ Standalone packages that also work on their own:
 
 ### Docker
 
-ffmpeg and Chromium are included in the image.
+ffmpeg and Chromium are included in the image. The published image (linux/amd64 and linux/arm64) needs no checkout:
+
+```sh
+docker run -d --name hermoso -p 3000:3000 -v hermoso-data:/data ghcr.io/hermoso-ai/hermoso
+docker logs hermoso           # prints the access token for /mcp and /api on first start
+```
+
+Add `-e HERMOSO_API_KEY=...` or your own model keys with `-e`, and `-e HERMOSO_SERVER_TOKEN=...` to choose the token.
+Tags are `latest` and each version (for example `ghcr.io/hermoso-ai/hermoso:0.1.0`). To build from source instead:
 
 ```sh
 git clone https://github.com/hermoso-ai/hermoso.git
