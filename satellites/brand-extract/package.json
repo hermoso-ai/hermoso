@@ -42,7 +42,7 @@
     "test": "node --test test/*.test.mjs"
   },
   "bin": {
-    "brand-extract": "./bin/brand-extract.mjs"
+    "brand-extract": "bin/brand-extract.mjs"
   },
   "publishConfig": {
     "access": "public"

@@ -104,6 +104,10 @@ for (const name of order) {
   const manifest = fs.readFileSync(path.join(out, 'package.json'), 'utf8');
   if (/"_(resolved|from|where|id)"/.test(manifest)) problems.push(`${name}: package.json carries install metadata`);
   if (ABS_PATH.test(manifest)) problems.push(`${name}: package.json holds an absolute path`);
+  for (const [bin, target] of Object.entries(typeof pkgs.get(name).pkg.bin === 'object' ? pkgs.get(name).pkg.bin : {})) {
+    if (target.startsWith('./')) problems.push(`${name}: bin ${bin} is "${target}"; write it without "./" (npm rewrites it on publish)`);
+    if (!files.includes(target.replace(/^\.\//, ''))) problems.push(`${name}: bin ${bin} points at ${target}, which is not in the tarball`);
+  }
   for (const f of files) {
     const abs = path.join(out, f);
     const text = fs.readFileSync(abs);
