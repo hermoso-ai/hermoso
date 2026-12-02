@@ -27,20 +27,24 @@ usual install locations, then a browser downloaded with `npx @puppeteer/browsers
 ```js
 import { listTemplates, renderTemplate } from '@hermoso/ad-templates';
 
+const examples = 'https://raw.githubusercontent.com/hermoso-ai/hermoso/main/satellites/ad-templates/examples';
 const out = await renderTemplate('imessage-chat', {
   thread: {
     contactName: 'Maya',
     messages: [
       { from: 'them', text: 'ok what is that bottle you keep carrying' },
       { from: 'me', text: 'it keeps ice for 24h, look' },
-      { from: 'me', product: { image: 'https://example.com/bottle.jpg', title: 'Trail Bottle', domain: 'example.com' } },
+      { from: 'me', product: { image: `${examples}/bottle.jpg`, title: 'Trail Bottle', domain: 'example.com' } },
     ],
   },
-  endCard: { headline: 'Cold all day.', cta: 'Shop now', domain: 'example.com', color: '#0b6e4f' },
-}, { outDir: './out', brand: { name: 'Example', logo: 'https://example.com/logo.png' } });
+  endCard: { headline: 'Cold all day.', cta: 'Shop now', domain: 'example.com', color: '#0b6e4f', logo: `${examples}/logo.png` },
+}, { outDir: './out', brand: { name: 'Example' } });
 
-console.log(out.video, out.durationSeconds); // ./out/template-imsg-….mp4  14.2
+console.log(out.video, out.durationSeconds); // ./out/template-imsg-….mp4  12.5
 ```
+
+The two pictures are sample images in this repository ([`examples/`](examples)), made for this example and covered by
+its licence.
 
 `renderTemplate(id, config, options)`:
 

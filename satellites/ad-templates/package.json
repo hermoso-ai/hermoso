@@ -1,6 +1,6 @@
 {
   "name": "@hermoso/ad-templates",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "HTML ad templates (chat threads, notes, kinetic type, carousels, mockups and more) rendered to MP4 and PNG with headless Chrome and ffmpeg.",
   "keywords": [
     "html-to-video",
