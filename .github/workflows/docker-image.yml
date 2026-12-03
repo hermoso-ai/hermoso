@@ -71,7 +71,7 @@ jobs:
           annotations: |
             org.opencontainers.image.description=The open-source AI marketing platform: the self-host server (MCP, agent API, scheduler, free tools).
             org.opencontainers.image.licenses=Apache-2.0
-      - uses: docker/build-push-action@v6
+      - uses: docker/build-push-action@v7
         with:
           context: .
           file: apps/server/Dockerfile
