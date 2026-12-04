@@ -5,7 +5,7 @@
     "email": "hello@hermoso.ai"
   },
   "metadata": {
-    "description": "Hermoso plugins for Cursor: the full Hermoso marketing plugin, and focused plugins for ad research, social scheduling, ads reporting, AI ad generation, creator campaigns and launching a business."
+    "description": "Hermoso plugins for Cursor: the full Hermoso marketing plugin, and focused plugins for ad research, social scheduling, ads management, ads reporting, AI ad generation, creator campaigns and launching a business."
   },
   "plugins": [
     {
@@ -22,6 +22,11 @@
       "name": "hermoso-social-scheduler",
       "source": "./directory-plugins/social-scheduler",
       "description": "Publish and schedule your own posts to your own connected accounts (Facebook, Instagram, Threads, X, LinkedIn, Pinterest, Bluesky, Telegram, YouTube and TikTok, plus Google Business Profile, WordPress, Webflow, Wix, a Shopify blog, Slack, Discord and Whop where connected), see what is queued, and see which posts performed. Each post and change is shown as a preview and runs only after you approve it. When you ask Hermoso to fit one caption to each channel, that version is written by an AI model run by Hermoso AI. Requires a Hermoso account (free to start)."
+    },
+    {
+      "name": "hermoso-ads-manager",
+      "source": "./directory-plugins/ads-manager",
+      "description": "Build and manage the campaigns on your own Meta, Google Ads and TikTok ad accounts from Cursor: campaigns, ad sets and ad groups, ads, keywords and budgets. Everything is created paused, and switching a campaign on, changing a budget, editing or deleting is shown to you as a preview and runs only after you approve it. It manages your own campaigns; it does not serve or sell advertising. Requires a Hermoso account (free to start)."
     },
     {
       "name": "hermoso-ads-reporting",
