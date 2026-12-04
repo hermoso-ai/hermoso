@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "hermoso-ai-ad-generator": {
+      "type": "http",
+      "url": "https://app.hermoso.ai/mcp/create"
+    }
+  }
+}

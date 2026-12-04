@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "hermoso-launch": {
+      "type": "http",
+      "url": "https://app.hermoso.ai/mcp/launch"
+    }
+  }
+}

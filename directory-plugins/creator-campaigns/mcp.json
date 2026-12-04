@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "hermoso-creator-campaigns": {
+      "type": "http",
+      "url": "https://app.hermoso.ai/mcp?tools=directory-creators"
+    }
+  }
+}
