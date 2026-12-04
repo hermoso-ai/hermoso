@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "hermoso-ads-reporting": {
+      "type": "http",
+      "url": "https://app.hermoso.ai/mcp?tools=directory-reports"
+    }
+  }
+}

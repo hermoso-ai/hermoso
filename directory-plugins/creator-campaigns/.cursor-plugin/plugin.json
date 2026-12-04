@@ -1,0 +1,27 @@
+{
+  "name": "hermoso-creator-campaigns",
+  "displayName": "Hermoso Creator Campaigns",
+  "version": "1.0.0",
+  "description": "Run creator campaigns: find creators whose organic posts do well in your niche, keep a shortlist with an outreach status, create and edit campaigns, invite creators with personal links, review the creators who join and the posts they submit, and report views, spend and earnings. Requires a Hermoso account (free to start).",
+  "author": {
+    "name": "Hermoso AI",
+    "email": "hello@hermoso.ai"
+  },
+  "homepage": "https://hermoso.ai",
+  "repository": "https://github.com/hermoso-ai/hermoso",
+  "license": "MIT",
+  "keywords": [
+    "creators",
+    "influencer-marketing",
+    "ugc",
+    "creator-campaigns",
+    "tiktok",
+    "instagram",
+    "youtube",
+    "marketing"
+  ],
+  "category": "marketing",
+  "logo": "logo.png",
+  "skills": "./skills/",
+  "mcpServers": "./mcp.json"
+}

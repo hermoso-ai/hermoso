@@ -1,0 +1,28 @@
+{
+  "name": "hermoso-ai-ad-generator",
+  "displayName": "Hermoso AI Ad Generator",
+  "version": "1.0.0",
+  "description": "Make on-brand image and video ads from your website or product: draft your brand once, plan an ad, render finished image and video ads, product photos and thumbnails, or clone the structure of an ad that is already working. Research the ads competitors run in the Meta ad library for ideas. Renders use Hermoso credits and every result comes back as a URL. Requires a Hermoso account (free to start).",
+  "author": {
+    "name": "Hermoso AI",
+    "email": "hello@hermoso.ai"
+  },
+  "homepage": "https://hermoso.ai",
+  "repository": "https://github.com/hermoso-ai/hermoso",
+  "license": "MIT",
+  "keywords": [
+    "ai-ad-generator",
+    "ad-creative",
+    "image-ads",
+    "video-ads",
+    "ugc-ads",
+    "product-photos",
+    "thumbnails",
+    "advertising",
+    "marketing"
+  ],
+  "category": "marketing",
+  "logo": "logo.png",
+  "rules": "./rules/",
+  "mcpServers": "./mcp.json"
+}

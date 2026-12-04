@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "hermoso-social-scheduler": {
+      "type": "http",
+      "url": "https://app.hermoso.ai/mcp/scheduler-plugin"
+    }
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "name": "hermoso-launch",
+  "displayName": "Hermoso Launch Your Business",
+  "version": "1.0.0",
+  "description": "Put the website you built live on Hermoso hosting, connect your domain, set up DNS and email forwarding, take payments on the site through Stripe, and see visits, sign-ups and payments. Hermoso hosts your files exactly as given. Every publish and change is previewed and runs only after you approve it. Requires a Hermoso account (free to start).",
+  "author": {
+    "name": "Hermoso AI",
+    "email": "hello@hermoso.ai"
+  },
+  "homepage": "https://hermoso.ai",
+  "repository": "https://github.com/hermoso-ai/hermoso",
+  "license": "MIT",
+  "keywords": [
+    "website",
+    "hosting",
+    "landing-page",
+    "custom-domain",
+    "dns",
+    "email-forwarding",
+    "payments",
+    "small-business",
+    "launch",
+    "marketing"
+  ],
+  "category": "marketing",
+  "logo": ".claude-plugin/icon.png",
+  "skills": "./skills/",
+  "mcpServers": "./mcp.json"
+}
