@@ -6,7 +6,7 @@ with a domain, email and payments, research the ads already winning in your mark
 with your real product in them, publish to your own social channels, and run the ad campaigns behind them. It all
 works over [MCP](https://modelcontextprotocol.io) tools, a CLI, or installable skills.
 
-**Start free: 160+ free credits, no card. No markup on models.** Sign up at [app.hermoso.ai](https://app.hermoso.ai); plans at [hermoso.ai/pricing](https://hermoso.ai/pricing).
+**Start free, no card: 30 credits at signup, up to 165 as you set up. No markup on models.** Sign up at [app.hermoso.ai](https://app.hermoso.ai); plans at [hermoso.ai/pricing](https://hermoso.ai/pricing).
 
 - [What it does](#what-it-does)
 - [Quick start](#quick-start)
@@ -98,8 +98,8 @@ and it carries on. No key needed.
 
 ```text
 Set up Hermoso for me so I can research ads, find creators, generate images and videos, and publish from here.
-1. Sign me in from your command line: run `npx -y hermoso@0.1.709 auth login --device --no-wait`. It prints a link and a code. Send me both, wait until I say I approved, then run `npx -y hermoso@0.1.709 auth login --device --resume`.
-2. Add an MCP server of type stdio (a command), not a URL. Command: `npx -y hermoso@0.1.709 mcp`. It uses the sign-in from step 1, so it needs no key.
+1. Sign me in from your command line: run `npx -y hermoso@0.1.711 auth login --device --no-wait`. It prints a link and a code. Send me both, wait until I say I approved, then run `npx -y hermoso@0.1.711 auth login --device --resume`.
+2. Add an MCP server of type stdio (a command), not a URL. Command: `npx -y hermoso@0.1.711 mcp`. It uses the sign-in from step 1, so it needs no key.
 3. Then run one real tool call: list my brands.
 ```
 
@@ -110,8 +110,8 @@ line; each agent's own is in the app under MCP & CLI):
 Set up Hermoso for me. It is an AI marketing tool (hermoso.ai) that researches ads, makes image and video ads and posts to my social accounts.
 1. Install it by running: claude plugin marketplace add hermoso-ai/hermoso && claude plugin install hermoso@hermoso
    If the new skills only load after a restart, tell me, and use npx meanwhile.
-2. Sign me in by running: npx -y hermoso@0.1.709 auth login
-   It opens my browser and I will approve the connection there. If this machine has no browser, run npx -y hermoso@0.1.709 auth login --device --no-wait instead: send me the link and the code it prints, and once I say I approved, run npx -y hermoso@0.1.709 auth login --device --resume.
+2. Sign me in by running: npx -y hermoso@0.1.711 auth login
+   It opens my browser and I will approve the connection there. If this machine has no browser, run npx -y hermoso@0.1.711 auth login --device --no-wait instead: send me the link and the code it prints, and once I say I approved, run npx -y hermoso@0.1.711 auth login --device --resume.
 3. Once I am signed in, do one small task to show it works: tell me my Hermoso credit balance and which profile is saved.
 4. Then set up my brand from my website and make my first ad.
 ```
@@ -139,13 +139,13 @@ claude plugin marketplace add hermoso-ai/hermoso && claude plugin install hermos
 **Cursor:**
 
 ```bash
-npx skills add hermoso-ai/hermoso -a cursor && npx -y hermoso@0.1.709 auth login
+npx skills add hermoso-ai/hermoso -a cursor && npx -y hermoso@0.1.711 auth login
 ```
 
-Or add the MCP server to Cursor's `mcp.json` after `npx -y hermoso@0.1.709 auth login`:
+Or add the MCP server to Cursor's `mcp.json` after `npx -y hermoso@0.1.711 auth login`:
 
 ```json
-{ "mcpServers": { "hermoso": { "command": "npx", "args": ["-y", "hermoso@0.1.709", "mcp"] } } }
+{ "mcpServers": { "hermoso": { "command": "npx", "args": ["-y", "hermoso@0.1.711", "mcp"] } } }
 ```
 
 </details>
@@ -160,7 +160,7 @@ Hermoso in one line. Every install brings the same eleven skills (`hermoso-resea
 `hermoso-launch-app`, `hermoso-article-everywhere`, `hermoso-approval-checkpoints`, `hermoso-lock-presenter`,
 `hermoso-setup-check`), and the skills drive the `hermoso` CLI through `npx`. No tool list is loaded into your
 session: a CLI command costs nothing until it runs, and it reaches every tool. The first time, your agent runs
-`npx -y hermoso@0.1.709 auth login`, which opens a browser to sign in.
+`npx -y hermoso@0.1.711 auth login`, which opens a browser to sign in.
 
 **Claude Code:**
 
@@ -188,13 +188,13 @@ gemini extensions install https://github.com/hermoso-ai/hermoso
 - **grok.com and the Grok apps** take the hosted connector: open **grok.com/connectors** (Connect Apps) → **Custom** → **Add a custom connector**,
   paste `https://app.hermoso.ai/mcp` as the Server URL and sign in with your Hermoso account.
 - **Grok Bot**: send it the one line from [Quick start](#quick-start). It signs in from its own cloud computer with
-  `npx -y hermoso@0.1.709 auth login --device` (a link and a short code you approve on your phone), then runs the stdio server
-  `npx -y hermoso@0.1.709 mcp`. No key.
+  `npx -y hermoso@0.1.711 auth login --device` (a link and a short code you approve on your phone), then runs the stdio server
+  `npx -y hermoso@0.1.711 mcp`. No key.
 - **Grok Build**, xAI's terminal agent, runs a local MCP server. Sign in once, then add it:
 
   ```bash
-  npx -y hermoso@0.1.709 auth login
-  grok mcp add hermoso -- npx -y hermoso@0.1.709 mcp
+  npx -y hermoso@0.1.711 auth login
+  grok mcp add hermoso -- npx -y hermoso@0.1.711 mcp
   ```
 
 **Cursor, OpenCode, GitHub Copilot, Windsurf and about 75 more agents**, through the open skills installer:
@@ -211,7 +211,7 @@ It asks which agents to install into; `-a opencode` (or `cursor`, `github-copilo
 [Quick start](#quick-start)). The ChatGPT desktop app and ChatGPT workspace admins can also read this repo's
 `.claude-plugin/marketplace.json`, which installs the skills.
 
-Rather install the CLI by hand? `npm install -g hermoso@0.1.709` puts the same `hermoso` command on your PATH, and the
+Rather install the CLI by hand? `npm install -g hermoso@0.1.711` puts the same `hermoso` command on your PATH, and the
 skills use it when it is there. On a server, a CI job or an agent gateway that calls Hermoso many times a day, install
 it once like this and call `hermoso` directly: `npx` asks the npm registry about the package on every run, and a busy
 machine can be rate-limited by npm. If the CLI ever says an HTTP error "did not come from Hermoso", something on your
@@ -222,15 +222,15 @@ side (a proxy, a firewall or the gateway) refused the request before it reached 
 You need a Hermoso account. Sign up at [app.hermoso.ai](https://app.hermoso.ai) (the free tier is included, and plans
 and credits are the same ones the web Studio uses), or ask your agent to [sign you up on a paid plan](#your-agent-can-sign-itself-up-when-you-ask-it-to).
 
-- **Browser:** `npx -y hermoso@0.1.709 auth login` opens your browser and you approve the connection there. Your agent
+- **Browser:** `npx -y hermoso@0.1.711 auth login` opens your browser and you approve the connection there. Your agent
   also runs it by itself the first time it needs Hermoso.
 - **No browser on the machine** (a server, an SSH session): the same command notices and shows a link and a short
   code instead. Open the link on your phone and approve. `--device` asks for it directly; an agent that relays the
-  link over chat runs `npx -y hermoso@0.1.709 auth login --device --no-wait` (prints the link and exits), then
-  `npx -y hermoso@0.1.709 auth login --device --resume` once you have approved.
+  link over chat runs `npx -y hermoso@0.1.711 auth login --device --no-wait` (prints the link and exits), then
+  `npx -y hermoso@0.1.711 auth login --device --resume` once you have approved.
 - **A key, only if nothing can open a link:** create one in the app under **MCP & CLI** → **Terminal & API keys**
   (https://app.hermoso.ai/?tab=api-keys). Either set it as the `HERMOSO_TOKEN` environment variable (nothing is
-  stored) or pipe it in with `npx -y hermoso@0.1.709 auth login --token -`, which reads the key from stdin (or asks
+  stored) or pipe it in with `npx -y hermoso@0.1.711 auth login --token -`, which reads the key from stdin (or asks
   for it without showing it), so it never lands in your shell history.
 
 Once you are signed in, your agent works **with your profile's context**: the brand details, products, logos and
@@ -268,7 +268,7 @@ Pick by **what your client can do**:
 | Your client | Use | Why |
 | --- | --- | --- |
 | **Runs in a browser**: Claude.ai, ChatGPT, Claude Desktop | the hosted connector `https://app.hermoso.ai/mcp` | It cannot start a local process, so a URL is the shape it has. Nothing to install, no key to paste, and the full toolset arrives with your saved brand context. The hosted connector is the right choice for these clients. |
-| **Can run a shell**: Claude Code, Codex, Gemini CLI, Cursor, Cline, OpenClaw, Hermes, your own scripts | the one-command install above, or the CLI itself (`npm install -g hermoso@0.1.709`) | A tool manifest is loaded into every session whether or not a tool is called. A shell command costs nothing until it runs, and it reaches **every** tool rather than the default roster. |
+| **Can run a shell**: Claude Code, Codex, Gemini CLI, Cursor, Cline, OpenClaw, Hermes, your own scripts | the one-command install above, or the CLI itself (`npm install -g hermoso@0.1.711`) | A tool manifest is loaded into every session whether or not a tool is called. A shell command costs nothing until it runs, and it reaches **every** tool rather than the default roster. |
 
 ### Focused connectors
 
@@ -306,25 +306,25 @@ browser (`--no-browser` prints the link on a headless machine).
 
 `hermoso mcp` runs a stdio MCP server exposing the full toolset, for a client that wants Hermoso's tools in its own
 list. It is optional in a coding agent: it costs context in every session, so add it when a session settles into
-one area and makes many calls there. The published `hermoso` package means no clone: `npx -y hermoso@0.1.709 mcp`
+one area and makes many calls there. The published `hermoso` package means no clone: `npx -y hermoso@0.1.711 mcp`
 fetches and runs it. Sign in once with the CLI and no key goes into any client config, because `hermoso mcp` reads
 the sign-in `hermoso auth login` stored:
 
 ```bash
-npm install -g hermoso@0.1.709 && hermoso auth login && claude mcp add hermoso -- npx -y hermoso@0.1.709 mcp
+npm install -g hermoso@0.1.711 && hermoso auth login && claude mcp add hermoso -- npx -y hermoso@0.1.711 mcp
 ```
 
 On a machine with no browser, skip the sign-in and pass the key to the client instead:
 
 ```bash
-claude mcp add hermoso -e HERMOSO_TOKEN=hmk_… -- npx -y hermoso@0.1.709 mcp
+claude mcp add hermoso -e HERMOSO_TOKEN=hmk_… -- npx -y hermoso@0.1.711 mcp
 ```
 
 Cursor / Codex: sign in the same way, then add to `mcp.json` (Codex uses the TOML equivalent). Drop the `env`
 block entirely if you signed in above; it is there for CI, where the process cannot read your home directory:
 
 ```json
-{ "mcpServers": { "hermoso": { "command": "npx", "args": ["-y", "hermoso@0.1.709", "mcp"],
+{ "mcpServers": { "hermoso": { "command": "npx", "args": ["-y", "hermoso@0.1.711", "mcp"],
   "env": { "HERMOSO_API_BASE": "https://app.hermoso.ai", "HERMOSO_TOKEN": "<your token>" } } } }
 ```
 
@@ -337,7 +337,7 @@ management on in a single free call when you need it.
 large tool manifest.
 
 ```bash
-npm install -g hermoso@0.1.709                             # installs `hermoso`
+npm install -g hermoso@0.1.711                             # installs `hermoso`
 hermoso capabilities                               # valid model ids + costs (run first)
 hermoso create --brand "YourBrand" --product "your best-selling product" --format image
 hermoso generate image --prompt "…" --ref ./product.png --wait

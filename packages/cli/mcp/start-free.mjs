@@ -9,11 +9,18 @@ export function noMarkupPlanNames(billing = {}) {
     .map((p) => p.name);
 }
 
-export function startFreeLine(billing = {}, rewards = {}) {
+export function freeCreditFigures(billing = {}, rewards = {}) {
   const plans = Array.isArray(billing.plans) ? billing.plans : [];
   const free = plans.find((p) => p && (p.id === 'free' || Number(p.priceUsd) === 0));
-  const total = Number(free?.credits || 0) + Object.values(rewards || {}).reduce((a, v) => a + (Number(v) || 0), 0);
-  return `Start free: ${freeCreditsFloor(total)} free credits, no card.${noMarkupPlanNames(billing).length ? ' No markup on models.' : ''}`;
+  const atSignup = Math.max(0, Number(free?.credits || 0));
+  const total = atSignup + Object.values(rewards || {}).reduce((a, v) => a + (Number(v) || 0), 0);
+  return { atSignup, total };
 }
 
-export const START_FREE_LINE = 'Start free: 160+ free credits, no card. No markup on models.';
+export function startFreeLine(billing = {}, rewards = {}) {
+  const { atSignup, total } = freeCreditFigures(billing, rewards);
+  const fmt = (v) => Number(v).toLocaleString('en-US');
+  return `Start free, no card: ${fmt(atSignup)} credits at signup, up to ${fmt(total)} as you set up.${noMarkupPlanNames(billing).length ? ' No markup on models.' : ''}`;
+}
+
+export const START_FREE_LINE = 'Start free, no card: 30 credits at signup, up to 165 as you set up. No markup on models.';
