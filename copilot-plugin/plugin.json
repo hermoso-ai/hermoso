@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "hermoso",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Launch work that starts from your repository: audit and fix Open Graph and Twitter card tags, make social preview images and favicons and wire them in, write launch posts and an X thread from a release or changelog, write App Store and Google Play listing copy from the app's source, and write ad copy whose every claim points to a file. Reading the repo and drafting are done by Copilot and cost nothing. The optional Hermoso steps (image generation, ad research, posting to X) are priced first and run only after you agree to the price.",
   "author": { "name": "Hermoso AI", "email": "hello@hermoso.ai", "url": "https://hermoso.ai" },
   "homepage": "https://hermoso.ai/docs/mcp/",
