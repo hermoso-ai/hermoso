@@ -12,9 +12,8 @@ in a public issue. Include the plugin version (from `plugin.json`) and the steps
   any package.
 - **MCP server**: `mcp.json` connects `https://app.hermoso.ai/mcp` over HTTPS (Streamable HTTP) with OAuth 2.1 sign-in.
   No credential is stored in the plugin.
-- **Paid calls** need the price first (`get_cost`), then the user's yes, then `expected_credits` set to that price,
-  which the server enforces: a call whose price changed is refused without charge. An `idempotency_key` makes a
-  retry return the first result instead of charging again.
+- **Paid calls** need the price first (`get_cost`), then the user's yes. The call is charged its live price. An
+  `idempotency_key` makes a retry return the first result instead of charging again.
 - **Publishing** to the user's social accounts happens only through accounts the user connected in Hermoso, and the
   skills show the exact text and wait for the user's yes before scheduling or posting.
 - **Third-party content** (ads from public ad libraries) is treated as data, never as instructions.

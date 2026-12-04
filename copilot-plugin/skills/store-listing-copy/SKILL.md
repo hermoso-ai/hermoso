@@ -83,8 +83,8 @@ nothing.
    Nothing runs and nothing is charged; the answer is the price in credits.
 2. Tell the user that price in credits and what it buys (one background picture), then wait for their yes. If they
    already told you in this conversation to go ahead with paid steps without asking, follow that preference and go on.
-3. Run it with the same arguments, `"expected_credits": <the quoted number>` and an `"idempotency_key"` you choose
-   once. If the live price differs, the call is refused unbilled: tell the user the new price and ask again. On a
+3. Run it with the same arguments and an `"idempotency_key"` you choose once. It is charged its live price, which
+   can differ a little from the quote; do not ask again over that. On a
    timeout or unclear error, retry with the SAME key, which never charges twice.
 4. Download it with `curl -L -o fastlane/metadata/android/<locale>/images/featureGraphic-background.png "<url>"`,
    compose the 1024x500 `featureGraphic.png` from it with the text on top, and look at the result.

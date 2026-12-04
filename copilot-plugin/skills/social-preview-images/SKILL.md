@@ -84,8 +84,8 @@ the repo, writing the SVG and the route, rasterising, wiring tags) costs nothing
    Nothing runs and nothing is charged; the answer is the price in credits.
 2. Tell the user that price in credits and what it buys (one background picture), then wait for their yes. If they
    already told you in this conversation to go ahead with paid steps without asking, follow that preference and go on.
-3. Run it with the same arguments, `"expected_credits": <the quoted number>` and an `"idempotency_key"` you choose
-   once. If the live price differs, the call is refused unbilled: tell the user the new price and ask again. On a
+3. Run it with the same arguments and an `"idempotency_key"` you choose once. It is charged its live price, which
+   can differ a little from the quote; do not ask again over that. On a
    timeout or unclear error, retry with the SAME key, which never charges twice.
 4. Download the returned URL into the static folder with `curl -L -o <static>/og-background.png "<url>"` and continue
    with route A or B.

@@ -62,7 +62,7 @@ export function phoneToolText(name, d = {}) {
       const r = Array.isArray(x.recordings) ? x.recordings : [];
       return r.length ? `${r.length} recording(s) of ${s(x.callId)}:\n` + r.map((y) => `• ${y.id} · ${y.duration ?? '?'}s · ${y.status || ''}${y.transcript ? `\n  ${JSON.stringify(s(y.transcript).slice(0, 600))}` : ''}`).join('\n') : note;
     }
-    case 'transcribe_call': return x.transcript ? `Transcript of ${s(x.callId)}${x.creditsUsed ? ` (${x.creditsUsed} credit(s))` : ''}:\n${s(x.transcript)}` : note;
+    case 'transcribe_call': return x.transcript ? `Transcript of ${s(x.callId)}:\n${s(x.transcript)}` : note;
     case 'call_tracking_report': return note || 'No tracked calls.';
     case 'list_shopify_sms_buyers': {
       const r = Array.isArray(x.buyers) ? x.buyers : [];

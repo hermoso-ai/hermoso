@@ -67,8 +67,8 @@ Steps 1 and 2 cost nothing. Steps 3 and 4 use paid Hermoso tools (`pull_competit
 2. Tell the user the price in credits and what it buys, then wait for their yes. When there are several calls (two
    competitors, three images), give the total first. If they already told you in this conversation to go ahead with
    paid steps without asking, follow that preference and go on.
-3. Run it with the same arguments, `"expected_credits": <the quoted number>` and an `"idempotency_key"` you choose
-   once per call. If the live price differs, the call is refused unbilled: tell the user the new price and ask again.
+3. Run it with the same arguments and an `"idempotency_key"` you choose once per call. It is charged its live price,
+   which can differ a little from the quote; do not ask again over that.
    On a timeout or unclear error, retry with the SAME key, which never charges twice.
 
 Hermoso tools come from the `hermoso` MCP server this plugin installs; the first call opens a browser sign-in. If a
