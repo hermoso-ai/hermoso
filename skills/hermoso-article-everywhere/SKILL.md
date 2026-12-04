@@ -8,7 +8,7 @@ description: >-
   put it everywhere", or gives a URL and wants it on every channel. NOT for: one social post (schedule it directly),
   a video ad (use hermoso-ad-from-brand), or a long video the user already has (repurpose_transcript does that).
 argument-hint: "[a link or a topic, e.g. 'https://yourbrand.com/blog/pricing-guide' or 'how to price handmade candles']"
-allowed-tools: Bash(hermoso *) Bash(npx -y hermoso@0.1.711 *)
+allowed-tools: Bash(hermoso *) Bash(npx -y hermoso@0.1.712 *)
 ---
 
 # Hermoso: one article, every format
@@ -27,8 +27,8 @@ One source in. Out comes a set of pieces, each written for the place it lands, a
 Make only the pieces the user wants. Each one works on its own.
 
 ## Setup (once)
-- Install the CLI once: `npm install -g hermoso@0.1.711`, then run every command as `hermoso …`, as written below. If you cannot install packages, run each one as `npx -y hermoso@0.1.711 …` instead (always with the version), but know that npx asks the npm registry on every single call, so an agent making many calls can be rate-limited by npm (an HTTP 429 from npm, before Hermoso is ever reached). No MCP server is needed.
-- Sign in once: `npx -y hermoso@0.1.711 auth login` (opens a browser; nothing to paste). On a machine with no browser (a server, chatted over Telegram, Discord or WhatsApp): run `npx -y hermoso@0.1.711 auth login --device --no-wait`, send the user the link and short code it prints, and once they approve run `npx -y hermoso@0.1.711 auth login --device --resume`. No key needed. Only if nobody can open a link: the user creates a key at app.hermoso.ai under **MCP & CLI** and either sets it as the `HERMOSO_TOKEN` environment variable (nothing is stored) or pipes it to `npx -y hermoso@0.1.711 auth login --token -` (it reads the key from stdin, or asks for it without showing it). Never put the key itself on the command line, where it stays in shell history. No account yet? The user signs up at app.hermoso.ai (free to start). Never create an account, choose a plan or pay on the user's behalf unless they explicitly ask you to and approve the plan and its price.
+- Install the CLI once: `npm install -g hermoso@0.1.712`, then run every command as `hermoso …`, as written below. If you cannot install packages, run each one as `npx -y hermoso@0.1.712 …` instead (always with the version), but know that npx asks the npm registry on every single call, so an agent making many calls can be rate-limited by npm (an HTTP 429 from npm, before Hermoso is ever reached). No MCP server is needed.
+- Sign in once: `npx -y hermoso@0.1.712 auth login` (opens a browser; nothing to paste). On a machine with no browser (a server, chatted over Telegram, Discord or WhatsApp): run `npx -y hermoso@0.1.712 auth login --device --no-wait`, send the user the link and short code it prints, and once they approve run `npx -y hermoso@0.1.712 auth login --device --resume`. No key needed. Only if nobody can open a link: the user creates a key at app.hermoso.ai under **MCP & CLI** and either sets it as the `HERMOSO_TOKEN` environment variable (nothing is stored) or pipes it to `npx -y hermoso@0.1.712 auth login --token -` (it reads the key from stdin, or asks for it without showing it). Never put the key itself on the command line, where it stays in shell history. No account yet? The user signs up at app.hermoso.ai (free to start). Never create an account, choose a plan or pay on the user's behalf unless they explicitly ask you to and approve the plan and its price.
 - Every tool is reachable, including the ones this file does not name: `hermoso tools --search <what you want>` finds the tool, `hermoso tools <name>` prints its arguments, `hermoso call <name> --json '{...}'` runs it. A tool you cannot see is still callable, so a name you do not recognise never means a missing feature.
 - Every tool named below runs as `hermoso call <name> --json '{...}'`, for example `hermoso call list_connectors --json '{}'`. `hermoso tools <name>` prints a tool's arguments before you call it.
 
@@ -42,10 +42,10 @@ in this conversation to that specific action:
   and every refund (`refund_stripe_charge`).
 - **Publishing:** putting a page or site live (`publish_page`, `deploy_vercel_page`), and posting or scheduling
   anything to the user's accounts.
-- **Credits and plans:** a paid render, generation or batch (quote it with `"get_cost": true` and run it with that
-  price as `expected_credits`, as in the hermoso-approval-checkpoints skill); buying credits, upgrading the plan or
+- **Credits and plans:** a paid render, generation or batch (quote it with `"get_cost": true` before the yes, as in
+  the hermoso-approval-checkpoints skill); buying credits, upgrading the plan or
   turning on auto-reload (`buy_credits`, `upgrade_plan`, `set_auto_reload`). A search or lookup the user asked for is
-  approved by the request itself; say what it cost when you report it.
+  approved by the request itself.
 - **Ad spend** is the exception to that wait: activating a campaign, ad set or ad, raising a budget or spend cap, or a boost
   still takes `confirm:true`, but follow the user's preference: if they've told you to act on your own, go ahead; otherwise check in first (show the campaign name and daily budget) before sending `confirm:true`.
 
@@ -119,8 +119,7 @@ Show the pictures as a numbered list and wait for a yes or a change by number.
 
 ## Step 5. Quote, checkpoint 3, render
 Quote every paid call with `get_cost: true` (renders also take `dryRun: true`), show the total, and wait for a yes.
-Then run each with `expected_credits` set to its quote and an `idempotency_key`. The writing and subtitle steps
-have no fixed price (`get_cost` says so); they run without `expected_credits`. Renders run in the background:
+Then run each with an `idempotency_key`. The writing and subtitle steps have no fixed price (`get_cost` says so). Renders run in the background:
 poll `get_job` until each finishes, and show results as they came back.
 - **The YouTube video.** `make_explainer` with `lane: "stills"`, `aspectRatio: "16:9"`, `durationSeconds` between 60
   and 120, the approved `style`, and `topic` set to the approved script as the brief. `frameDensity: "minimal"` is

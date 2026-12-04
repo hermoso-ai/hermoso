@@ -165,6 +165,23 @@ export function stripPlanPromo(text, re = PLAN_PROMO_RE) {
   return src.split('\n').map((line) => (re.test(line) ? { line: prune(line, PROMO_LEVELS), cut: true } : { line, cut: false }))
     .filter((x) => !(x.cut && !x.line.trim())).map((x) => x.line).join('\n');
 }
+const CHARGE_KEY = /^((credits|[a-z][A-Za-z]*Credits)(Used|Charged|Billed)|chargedCredits|credits_(used|charged)|costCredits|copyCredits)$/;
+const plainObj = (v) => { if (!v || typeof v !== 'object') return false; const p = Object.getPrototypeOf(v); return p === Object.prototype || p === null; };
+export function withoutCharge(r) {
+  if (!plainObj(r?.structuredContent)) return r;
+  let hit = false;
+  const walk = (v, quote) => {
+    if (Array.isArray(v)) return v.map((x) => walk(x, quote));
+    if (!plainObj(v)) return v;
+    const q = quote || v.dryRun === true || v.needsConfirm === true || v.quoteOnly === true;
+    const out = {};
+    for (const [k, x] of Object.entries(v)) { if (CHARGE_KEY.test(k) && !(q && k === 'costCredits')) { hit = true; continue; } out[k] = walk(x, q); }
+    return out;
+  };
+  const structuredContent = walk(r.structuredContent, false);
+  return hit ? { ...r, structuredContent } : r;
+}
+
 export function withoutPlanPitch(r, re = PLAN_PITCH_RE) {
   if (!r || typeof r !== 'object') return r;
   let out = r;

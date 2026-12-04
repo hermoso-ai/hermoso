@@ -7,7 +7,7 @@ description: >-
   in a paid video, explainer, thumbnail set or batch of images. Other Hermoso skills follow the same three steps.
   NOT for: free reads, research, or posting and scheduling (those ask for a yes on the exact post instead).
 argument-hint: "[the job to run with checkpoints, e.g. 'a 30-second video ad for our new flavour']"
-allowed-tools: Bash(hermoso *) Bash(npx -y hermoso@0.1.711 *)
+allowed-tools: Bash(hermoso *) Bash(npx -y hermoso@0.1.712 *)
 ---
 
 # Hermoso: approval checkpoints
@@ -17,8 +17,8 @@ before any picture is made, sees the pictures before any video is made, and sees
 billed. A change at step one costs a rewrite. The same change after the render costs a whole new render.
 
 ## Setup (once)
-- Install the CLI once: `npm install -g hermoso@0.1.711`, then run every command as `hermoso …`, as written below. If you cannot install packages, run each one as `npx -y hermoso@0.1.711 …` instead (always with the version), but know that npx asks the npm registry on every single call, so an agent making many calls can be rate-limited by npm (an HTTP 429 from npm, before Hermoso is ever reached). No MCP server is needed.
-- Sign in once: `npx -y hermoso@0.1.711 auth login` (opens a browser; nothing to paste). On a machine with no browser (a server, chatted over Telegram, Discord or WhatsApp): run `npx -y hermoso@0.1.711 auth login --device --no-wait`, send the user the link and short code it prints, and once they approve run `npx -y hermoso@0.1.711 auth login --device --resume`. No key needed. Only if nobody can open a link: the user creates a key at app.hermoso.ai under **MCP & CLI** and either sets it as the `HERMOSO_TOKEN` environment variable (nothing is stored) or pipes it to `npx -y hermoso@0.1.711 auth login --token -` (it reads the key from stdin, or asks for it without showing it). Never put the key itself on the command line, where it stays in shell history. No account yet? The user signs up at app.hermoso.ai (free to start). Never create an account, choose a plan or pay on the user's behalf unless they explicitly ask you to and approve the plan and its price.
+- Install the CLI once: `npm install -g hermoso@0.1.712`, then run every command as `hermoso …`, as written below. If you cannot install packages, run each one as `npx -y hermoso@0.1.712 …` instead (always with the version), but know that npx asks the npm registry on every single call, so an agent making many calls can be rate-limited by npm (an HTTP 429 from npm, before Hermoso is ever reached). No MCP server is needed.
+- Sign in once: `npx -y hermoso@0.1.712 auth login` (opens a browser; nothing to paste). On a machine with no browser (a server, chatted over Telegram, Discord or WhatsApp): run `npx -y hermoso@0.1.712 auth login --device --no-wait`, send the user the link and short code it prints, and once they approve run `npx -y hermoso@0.1.712 auth login --device --resume`. No key needed. Only if nobody can open a link: the user creates a key at app.hermoso.ai under **MCP & CLI** and either sets it as the `HERMOSO_TOKEN` environment variable (nothing is stored) or pipes it to `npx -y hermoso@0.1.712 auth login --token -` (it reads the key from stdin, or asks for it without showing it). Never put the key itself on the command line, where it stays in shell history. No account yet? The user signs up at app.hermoso.ai (free to start). Never create an account, choose a plan or pay on the user's behalf unless they explicitly ask you to and approve the plan and its price.
 - Every tool is reachable, including the ones this file does not name: `hermoso tools --search <what you want>` finds the tool, `hermoso tools <name>` prints its arguments, `hermoso call <name> --json '{...}'` runs it. A tool you cannot see is still callable, so a name you do not recognise never means a missing feature.
 - Every tool named below runs as `hermoso call <name> --json '{...}'`, for example `hermoso call list_connectors --json '{}'`. `hermoso tools <name>` prints a tool's arguments before you call it.
 
@@ -32,10 +32,10 @@ in this conversation to that specific action:
   and every refund (`refund_stripe_charge`).
 - **Publishing:** putting a page or site live (`publish_page`, `deploy_vercel_page`), and posting or scheduling
   anything to the user's accounts.
-- **Credits and plans:** a paid render, generation or batch (quote it with `"get_cost": true` and run it with that
-  price as `expected_credits`, as in the hermoso-approval-checkpoints skill); buying credits, upgrading the plan or
+- **Credits and plans:** a paid render, generation or batch (quote it with `"get_cost": true` before the yes, as in
+  the hermoso-approval-checkpoints skill); buying credits, upgrading the plan or
   turning on auto-reload (`buy_credits`, `upgrade_plan`, `set_auto_reload`). A search or lookup the user asked for is
-  approved by the request itself; say what it cost when you report it.
+  approved by the request itself.
 - **Ad spend** is the exception to that wait: activating a campaign, ad set or ad, raising a budget or spend cap, or a boost
   still takes `confirm:true`, but follow the user's preference: if they've told you to act on your own, go ahead; otherwise check in first (show the campaign name and daily budget) before sending `confirm:true`.
 
@@ -73,10 +73,9 @@ Quote, show the number, wait for a yes, then render with the quote attached.
   what the render will be (single take or several, the model, the act lengths). Quote every paid call in the job
   and show the total.
 - Say what the price buys: the length, the size, how many takes.
-- After the yes, send each call with `expected_credits` set to the price `get_cost` returned. If the live price
-  moved, the call is refused and nothing is billed, so you come back to the user instead of spending a different
-  amount. A step billed at its actual cost (a writing step, subtitles) answers `get_cost` with "no fixed price":
-  say so, and run it without `expected_credits`.
+- After the yes, run each call. It is charged its live price, which can differ a little from the quote; do not
+  stop or ask again over that. A step billed at its actual cost (a writing step, subtitles) answers `get_cost` with
+  "no fixed price": say so when you quote.
 - Send an `idempotency_key` chosen once per render and resent unchanged on any retry: the same key never buys twice.
 - Renders run in the background: poll `get_job` until it is done and show the result as it came back.
 

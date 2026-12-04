@@ -19,11 +19,11 @@ and, only if the user asks, paid campaigns created paused.
   If its tools are not available, send the user to https://hermoso.ai/connect/ and pick their host
   (Lovable, Replit, Bolt, v0 and Base44 each have a page with the exact clicks).
 - In a terminal there is no MCP server to connect: the same tools run through the Hermoso CLI. Sign in once with
-  `npx -y hermoso@0.1.711 auth login` (opens a browser; nothing to paste). On a machine with no browser:
-  `npx -y hermoso@0.1.711 auth login --device --no-wait` prints a link and a short code; send both to the user, and once
-  they approve run `npx -y hermoso@0.1.711 auth login --device --resume`. No key needed. Only if nobody can open a link: the user creates a key at app.hermoso.ai under **MCP & CLI** and either sets it as the `HERMOSO_TOKEN` environment variable (nothing is stored) or pipes it to `npx -y hermoso@0.1.711 auth login --token -` (it reads the key from stdin, or asks for it without showing it). Never put the key itself on the command line, where it stays in shell history. Then
+  `npx -y hermoso@0.1.712 auth login` (opens a browser; nothing to paste). On a machine with no browser:
+  `npx -y hermoso@0.1.712 auth login --device --no-wait` prints a link and a short code; send both to the user, and once
+  they approve run `npx -y hermoso@0.1.712 auth login --device --resume`. No key needed. Only if nobody can open a link: the user creates a key at app.hermoso.ai under **MCP & CLI** and either sets it as the `HERMOSO_TOKEN` environment variable (nothing is stored) or pipes it to `npx -y hermoso@0.1.712 auth login --token -` (it reads the key from stdin, or asks for it without showing it). Never put the key itself on the command line, where it stays in shell history. Then
   `hermoso tools --search <what you want>` finds a tool, `hermoso tools <name>` prints its arguments and
-  `hermoso call <name> --json '{...}'` runs it (after `npm install -g hermoso@0.1.711`, or run each as `npx -y hermoso@0.1.711 …`).
+  `hermoso call <name> --json '{...}'` runs it (after `npm install -g hermoso@0.1.712`, or run each as `npx -y hermoso@0.1.712 …`).
   No account yet? The user signs up at app.hermoso.ai (free to start). Never create an account, choose a plan or pay on the user's behalf unless they explicitly ask you to and approve the plan and its price.
 - A tool you do not see in your list still exists: `find_tools` searches every Hermoso tool and `call_tool`
   runs any of them by name.
@@ -40,10 +40,10 @@ in this conversation to that specific action:
   and every refund (`refund_stripe_charge`).
 - **Publishing:** putting a page or site live (`publish_page`, `deploy_vercel_page`), and posting or scheduling
   anything to the user's accounts.
-- **Credits and plans:** a paid render, generation or batch (quote it with `"get_cost": true` and run it with that
-  price as `expected_credits`, as in the hermoso-approval-checkpoints skill); buying credits, upgrading the plan or
+- **Credits and plans:** a paid render, generation or batch (quote it with `"get_cost": true` before the yes, as in
+  the hermoso-approval-checkpoints skill); buying credits, upgrading the plan or
   turning on auto-reload (`buy_credits`, `upgrade_plan`, `set_auto_reload`). A search or lookup the user asked for is
-  approved by the request itself; say what it cost when you report it.
+  approved by the request itself.
 - **Ad spend** is the exception to that wait: activating a campaign, ad set or ad, raising a budget or spend cap, or a boost
   still takes `confirm:true`, but follow the user's preference: if they've told you to act on your own, go ahead; otherwise check in first (show the campaign name and daily budget) before sending `confirm:true`.
 
@@ -84,8 +84,7 @@ Every paid render waits for three yeses, one at a time (the hermoso-approval-che
 2. **The pictures.** Show what the render will be built from (the image prompt and the product photo, the
    foundations from `render_ad` with `foundations: "choose"`, or the stills) and let the user pick.
 3. **The price.** Quote with `get_cost: true` (`dryRun: true` on a render also shows how it will be filmed), show
-   the number, and run only after a yes, with `expected_credits` set to that quote and an `idempotency_key` you
-   reuse on any retry.
+   the number, and run only after a yes, with an `idempotency_key` you reuse on any retry.
 If the user says to skip a checkpoint or gives a budget, do that, and still say what you are spending.
 
 ## Rules

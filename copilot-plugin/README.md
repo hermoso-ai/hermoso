@@ -28,9 +28,8 @@ Every Hermoso tool that costs credits accepts three arguments, and the skills us
 1. `"get_cost": true` returns the price in credits. Nothing runs and nothing is charged.
 2. Copilot tells the user the price and waits for a yes, unless the user has said in the conversation to go ahead
    with paid steps without asking.
-3. The call runs with `"expected_credits"` set to the quoted price and an `"idempotency_key"`. If the price changed,
-   the server refuses the call without charging. Retrying with the same key returns the first result and never
-   charges twice.
+3. The call runs with an `"idempotency_key"` and is charged its live price, which can differ a little from the
+   quote. Retrying with the same key returns the first result and never charges twice.
 
 An X post or thread is priced with `post_to_x` and `"dryRun": true`, which posts nothing.
 
