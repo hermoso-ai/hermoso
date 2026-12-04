@@ -88,7 +88,7 @@ errors mean. When the job is one platform, load that skill too.
 - Show the exact caption and the exact target account before publishing, and get a yes. Never rewrite or truncate what the user wrote: a channel that cannot take it refuses and says so.
 
 ### 4. Paid campaigns
-- Fourteen ad platforms: Meta, Google Ads, TikTok Ads, LinkedIn Ads, Reddit Ads, X Ads, Pinterest Ads, Snapchat Ads, Microsoft Advertising, Apple Search Ads, ChatGPT Ads, AppLovin Ads, Amazon Ads and Outbrain. Find the tool with `hermoso tools --group ads --search <platform>`.
+- Campaigns on every supported ad platform, from Meta, Google Ads and TikTok Ads to Amazon Ads, ChatGPT Ads and The Trade Desk. Never tell the user a platform is unsupported from memory: search for its tools with `hermoso tools --group ads --search <platform>`, and `hermoso call list_connectors` says which are connected.
 - Campaigns are created **paused** and read back from the platform. Report what the platform returned, never what you sent. Activating one spends real money, so it is confirm-gated and the user has to say yes.
 - `check_ad_policy` before you spend, and `score_ad` on the creative, so a rejection costs nothing.
 
@@ -120,7 +120,7 @@ Work that must happen even when no agent runs belongs on Hermoso's side: autopil
 the market radar (`set_competitor_watch`) and alerts to Slack, Discord or a signed webhook (`set_alert_events`).
 
 ## Notes
-- Publishing, scheduling, campaign management and analytics cost no credits. The Free plan includes up to 10 posts on 3 channels; every paid plan posts without a limit and runs autopilot. Every paid plan includes Autopilot plus unlimited posting and scheduling; upgrade_plan lists the plans on sale with their live prices and monthly credits. A post over the Free allowance is refused with the count, the reset date and the upgrade link: relay it, do not retry it. Credits are spent on running a model and on research. State a render's or a fix's exact cost before you run it, from a live quote (`dryRun: true` on render_ad, generate_video, edit_image, fix_beat or post_edit), never from memory. A fix is an edit, not a full re-render.
+- Publishing, scheduling, campaign management and analytics cost no credits, with one exception: posting to X and reading X data bill credits per call, because X charges per request. The Free plan includes up to 10 posts on 3 channels; every paid plan posts without a limit and runs autopilot. Every paid plan includes Autopilot plus unlimited posting and scheduling; upgrade_plan lists the plans on sale with their live prices and monthly credits. A post over the Free allowance is refused with the count and the upgrade link: relay it as given (it carries no reset date), do not retry it. Credits are spent on running a model and on research. State a render's or a fix's exact cost before you run it, from a live quote (`dryRun: true` on render_ad, generate_video, edit_image, fix_beat or post_edit), never from memory. A fix is an edit, not a full re-render.
 - Text baked into an AI video frame comes out garbled, so `render_ad` composites it in post. Captions, end cards and brand lockups are **opt-in**: leave them off unless the user asked for them.
 - One real product photo is enough. `--ref` on an image render, or `list_product_photos` / `set_product_image` to manage the brand's own.
 - `get_brand` shows what the active profile already knows, and omitting `brand` on a create call uses it.

@@ -29,7 +29,7 @@ preview, and a code works once and expires after 10 minutes.
   business does not overwrite an old one.
 
 ## Step 1. Get the files right before publishing
-- Write the site as plain web files: `index.html` plus any CSS, JavaScript, images and fonts (up to 100 files).
+- Write the site as plain web files: `index.html` plus any CSS, JavaScript, images and fonts (up to 100 files on a paid plan, 50 on Free).
 - Never put a key, password or token in a page file. Every file is public.
 - A sign-up form marked `data-hermoso-lead` sends its sign-ups to the brand's lead list.
 - A file the user already has (a logo, a photo, a PDF) goes through `upload_file` first; the site file then points at

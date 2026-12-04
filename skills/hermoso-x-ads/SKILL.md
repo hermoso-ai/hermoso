@@ -47,8 +47,10 @@ schedule: stop and report what is waiting for a yes.
 1. `list_connectors` shows whether X Ads is connected. If not, the user connects it in Hermoso under Connectors
    (https://app.hermoso.ai/?tab=connectors).
 2. `list_x_ads_accounts` lists the ad accounts with the permission level held on each. X grants access per ad
-   account: the customer adds Hermoso's X user under Account access at business.x.com, then it appears here. Check the
-   level before attempting a write. Pass the account as `adAccountId` to every other tool.
+   account. X Ads is authorised per customer: whoever connects it with their own X login ticks
+   the ad accounts this brand may use. An ad account the user expects but cannot see means the X user who connected has no access to
+   it: they get access at business.x.com (the ad account, then Account access) or reconnect X Ads as another X user.
+   Check the level before attempting a write. Pass the account as `adAccountId` to every other tool.
 3. `list_x_ads_funding_instruments` shows the payment methods, their credit limit and whether each can fund a
    campaign. It also answers "why is my campaign not delivering" when a card was cancelled. Hermoso cannot add a
    payment method: that is done at ads.x.com.
@@ -92,7 +94,9 @@ schedule: stop and report what is waiting for a yes.
 
 ## When it fails
 - Not connected: send the user to Connectors to connect X Ads.
-- No ad accounts listed: the user must grant access at business.x.com first. Say so.
+- No ad accounts listed: none is ticked for this brand, or the X user who connected has no ad account access. The
+  person who connected X Ads ticks one under Connectors, X Ads; if the picker is empty too, that X user needs access at business.x.com
+  (the ad account, then Account access), or X Ads can be reconnected as another X user. Say so.
 - Campaign create refused for no funding instrument: the ad account needs a payment method at ads.x.com.
 - An objective or field refused by name: pick a valid value with the user. Do not retry unchanged.
 - "Bid is too close to Budget": lower `bidAmount` with `update_x_ads_line_item`.

@@ -65,7 +65,8 @@ schedule: stop and report what is waiting for a yes.
 ## Rules Hermoso enforces
 - Text up to 4096 characters. Once a photo or video is attached the text is a caption and the limit is 1024. Hermoso
   refuses a longer one, never cuts it.
-- A video or file up to 50 MB.
+- A photo up to 10 MB; a video or any other file up to 50 MB. Hermoso uploads the file itself, so these are
+  Telegram's upload limits.
 - In `HTML` mode a literal <, > or & in the copy must be written as an entity.
 - `delete_telegram_message` is permanent and only works within 48 hours of sending. Call without `confirm` first,
   show the user the sentence it returns, then repeat with `confirm:true`. Telegram cannot read a message back, so

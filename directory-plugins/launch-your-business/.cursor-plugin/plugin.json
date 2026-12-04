@@ -1,7 +1,7 @@
 {
   "name": "hermoso-launch",
   "displayName": "Hermoso Launch Your Business",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Put the website you built live on Hermoso hosting, connect your domain, set up DNS and email forwarding, take payments on the site through Stripe, and see visits, sign-ups and payments. Hermoso hosts your files exactly as given. Every publish and change is previewed and runs only after you approve it. Requires a Hermoso account (free to start).",
   "author": {
     "name": "Hermoso AI",

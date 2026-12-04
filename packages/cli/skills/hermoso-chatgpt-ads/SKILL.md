@@ -58,8 +58,9 @@ schedule: stop and report what is waiting for a yes.
    promise of impressions).
 
 ## Build a campaign, in this order
-1. The creative is a text and image card and nothing else: a title of 3 to 50 characters, body copy of 100 maximum,
-   one landing page and one still image. There is no video on this channel, so never offer one. If the brand only has
+1. The creative is a text and image card: a title of 3 to 50 characters, body copy of 100 maximum, one landing
+   page, and either one still image or 4 to 6 exactly square images (`imageUrls`) on an account OpenAI has enabled for
+   ads with multiple images. There is no video on this channel, so never offer one. If the brand only has
    a video, pull a frame from it. Make an image with `generate_image`, or pass a public link (`upload_file` makes one).
 2. Geo: `openai_ads_geo_search` (with `query`) returns location ids for `locationIds`; `countries` takes two-letter
    codes. OpenAI opens new markets without notice, so search a market rather than assuming it is not served.
