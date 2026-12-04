@@ -153,6 +153,7 @@ export const KEY_CONNECTORS = {
   awin: { label: 'Awin', route: 'awin', fields: { apiKey: 'rs', advertiserId: '' }, how: 'an API token (Classic or Personal Access Token) from Awin \u25b8 Settings \u25b8 User settings \u25b8 API credentials; advertiserId when the token reaches several advertisers' },
   campaign_manager: { label: 'Campaign Manager 360', route: 'campaign-manager', fields: { floodlightConfigurationId: 'r', floodlightActivityId: 'r' }, how: 'the Floodlight configuration id and activity id (Campaign Manager 360 \u25b8 Floodlight \u25b8 Activities); sends through the brand\u2019s Google Ads connection, which must be connected first' },
   vercel: { label: 'Vercel', route: 'vercel', fields: { token: 'rs', team: '' }, how: 'an access token from vercel.com/account/tokens (Settings ▸ Tokens ▸ Create); team is the team id (team_…) or slug when the token was made for a team' },
+  github: { label: 'GitHub', route: 'github', fields: { token: 'rs' }, how: 'a fine-grained personal access token from GitHub \u25b8 Settings \u25b8 Developer settings \u25b8 Personal access tokens \u25b8 Fine-grained tokens, with Contents read and write on the repositories Hermoso may push to (Administration write too, so it can create a new private one). Used by push_site_to_github' },
   openai_ads: { label: 'ChatGPT Ads', route: 'openai-ads', fields: { apiKey: 'rs' }, how: 'an Advertiser API key from ChatGPT Ads Manager ▸ Settings ▸ General ▸ API Keys ▸ Create New Key' },
   apple_ads: { label: 'Apple Ads', route: 'apple-ads', fields: { clientId: '', teamId: '', keyId: '', privateKey: 's', setupToken: 's', orgId: '' }, how: 'clientId, teamId and keyId (Apple Ads ▸ Account Settings ▸ API shows all three once a public key is saved there), plus privateKey for a key already registered with Apple, or setupToken from a first call with no fields, which generates the key pair' },
   bluesky: { label: 'Bluesky', route: 'bluesky', fields: { identifier: 'r', appPassword: 'rs', pds: '' }, how: 'the handle and an APP password from Bluesky ▸ Settings ▸ Privacy and Security ▸ App Passwords (pds only for a self-hosted server)' },
@@ -254,14 +255,14 @@ export const MCP_INSTRUCTIONS = [
   'ACT ON THE REQUEST, DO NOT SURVEY IT: asked to make something, make it; omit `model` for a default. hermoso_capabilities lists models and costs, never the answer to a create request.',
   '• RESEARCH: find_competitors, competitor_teardown, pull_competitor_ads, research_ads, search_meta_ads, search_tiktok.',
   '• CREATE: render_ad, generate_image, generate_video, plan_ad; get_brand / draft_brand.',
-  '• RAW MODELS: generate_image / generate_video useBrand:false, generate_voice, generate_text; upload_file turns any file into a URL.',
-  '• PUBLISH & SCHEDULE to the user\'s OWN accounts: post_to_meta, post_to_x, post_to_tiktok and more; schedule_post; list_connectors. Not connected: say to connect it in Connectors.',
+  '• RAW MODELS: generate_image / generate_video useBrand:false, generate_voice, generate_text; upload_file makes any file a URL.',
+  '• PUBLISH & SCHEDULE to the user\'s OWN accounts: post_to_meta, post_to_x, post_to_tiktok and more; schedule_post; list_connectors. Not connected: connect it in Connectors.',
   START_FREE_LINE,
   '• PAID ADS, LEAD FORMS, CLICK-TO-WHATSAPP, ANALYTICS: a tool missing from your list NEVER means the feature is missing: find_tools, then call_tool (enable_tools({groups}) if the host reloads). Ads are created PAUSED and read back.',
   'Never say Hermoso lacks a platform; Instagram connects via Meta OR its own connector.',
   'Delete: confirm the target. Spend: check in unless told to act alone. Then confirm:true. Stop: PAUSE.',
   'CREDITS: only AI generation, ad research and X posts cost credits; publishing, campaigns, analytics are free. Report the final media URL.',
-  'SETUP: shell agents: https://hermoso.ai/SKILL.md; Claude: https://app.hermoso.ai/mcp.',
+  'SETUP: shell agents: hermoso.ai/SKILL.md; Claude: app.hermoso.ai/mcp.',
   'FIRST AD: draft_brand, generate_image. "what can you do?": welcome; idea: start_business.',
   'MORE: get_instructions({topic}) \'launch\',\'capabilities\',\'roster\',\'safety\',\'credits\',\'instagram\',\'areas\',\'setup\',\'rate-limits\',\'all\', any tool.',
 ].join('\n');
@@ -459,10 +460,10 @@ export function metaAdsSetupNote(tool, e) {
   if (Number(e?.status) !== 401 || String(e?.connector || '') !== 'meta' || !META_ADS_TOOL_RE.test(String(tool || ''))) return null;
   return { text: INSTAGRAM_ADS_PATH_NOTE, hint: { do: 'if the user has Instagram but no Meta ad account, walk them through the steps in this message (personal Facebook profile, a Page, the Instagram account linked to it, a payment method, then connect Meta); never send them to boost inside the iPhone or iPad Instagram app', why: 'Hermoso builds ads only through the Meta connector, and Meta says a boost paid in the iOS Instagram app carries Apple\u2019s service fee while one paid on the web does not' } };
 }
-function notConnectedHint(e, msg) {
+function notConnectedHint(e, msg, widget = false) {
   const status = Number(e?.status) || 0;
   const marker = e?.connector ? String(e.connector) : '';
-  if (status === 401) return marker ? ((/\?connect=[a-z_]/.test(String(msg || '')) ? '' : CONNECT_LINK_HINT(marker, e?.connectUrl)) + KEY_CONNECT_HINT(marker, msg)) : '';
+  if (status === 401) return marker ? ((/\?connect=[a-z_]/.test(String(msg || '')) ? '' : CONNECT_LINK_HINT(marker, e?.connectUrl)) + (widget ? '' : KEY_CONNECT_HINT(marker, msg))) : '';
   if (marker) return '';
   if (status === 501) return '';
   if (e?.apiCode) return '';
@@ -739,7 +740,7 @@ const wrap = (fn) => {
     else if (_buy) { _hints.push(...buyDoorsHints(_buy, _tool)); msg += `\n${buyDoorsText(_buy, _tool)}`; }
     else if (/not enough credits|out of credits|needs (a paid plan|the Pro plan)/i.test(msg)) _hints.push({ do: 'buy_credits({})', why: 'this account cannot cover the call; buy_credits quotes on a saved card or returns a checkout link, and billing_status shows the balance and the billing role' }), msg += `\nRun buy_credits to top up (credit packs): with a saved card it quotes (quoteToken included) then one-click charges on confirm:true + quote_token; with no card yet it returns a checkout link your human pays once (the card saves for one-click after). billing_status shows your balance, plan + billing role; if you're an admin, upgrade_plan moves to a bigger monthly plan (a person pays on Stripe). hermoso_credits shows the balance; hermoso_capabilities lists per-model credit costs.${/no markup on models/i.test(msg) ? ' Starter, Pro and Studio make credits go twice as far: upgrade_plan moves the user to one of them, with no markup on models (a person pays on Stripe).' : ''}`;
     else {
-      msg += notConnectedHint(e, msg);
+      msg += notConnectedHint(e, msg, hostRendersWidgets());
       if (Number(e?.status) === 401 && e?.connector) { const _bn = await brokenConnectorNotes((i) => i.provider === String(e.connector)); if (_bn.length) msg += `\n${_bn[0].agentNote}`; }
       if (e?.metaAuthHold === true) _hints.push({ do: 'stop retrying; ask the user to clear Meta\u2019s security check: as the Facebook profile that connected Hermoso, on a computer (not the Ads Manager app), create a NEW draft ad in Ads Manager, click Start authentication (or Fix errors) on the error it shows and complete it, or follow a red banner if one is shown; then run the same call again', why: 'Meta refuses new or edited ads from that profile until it re-authenticates; the connection and permissions are fine and reconnecting with the same profile does not clear it', ...(e?.remedy?.login ? { who: e.remedy.who } : {}) });
       if (e?.apiCode === 'youtube_account_limit') _hints.push({ do: 'stop calling YouTube tools that upload or change anything for this account until midnight Pacific, and tell the user in the words of this message; reading videos and comments still works', why: 'this account has used its share of the shared YouTube allowance for today, so a retry before the reset is refused the same way and nothing is lost by waiting' });
@@ -1917,6 +1918,12 @@ export const chatgptCreatePublished = (env = process.env) => String(env?.[CHATGP
 export const storyFilmsWithheldWhy = (env = process.env) => `story films are in Hermoso's "${APP_TITLES.create}" app for ChatGPT`
   + (chatgptCreatePublished(env) ? `; the user adds it from ChatGPT's apps and asks for a story film there` : `, which is not published yet; until it is, story films run on Hermoso's full connection and on every other MCP host`);
 const APP_ACCOUNT_OFFERS = ['get_credit_limits', 'set_credit_limit', 'contact_support'];
+export const PUSH_SITE_TO_GITHUB_TOKEN_CLAUSE = ' token pushes with a GitHub token for this call instead, and saveToken:true also saves it as that connection.';
+export const PUSH_SITE_TO_GITHUB_DESC = "Commit a hosted project's files (the live version, or version) to a GitHub repository (repo owner/name, branch default main) as one new commit: the branch's files become exactly the project's files, its history is kept, nothing is force-pushed, and a repository that does not exist is created private. It pushes with the brand's GitHub connection, which the user makes in the Hermoso app (Connectors > GitHub, or connect_connector with their token); when there is none it answers with the connect link and pushes nothing." + PUSH_SITE_TO_GITHUB_TOKEN_CLAUSE + " Without confirm:true nothing is pushed; call again with confirm:true once the user says yes. Billed with the project's hosting (what it stores and sends), paid in advance from the credit balance.";
+export const CHATGPT_CREDENTIAL_DESCRIPTIONS = Object.freeze({ push_site_to_github: (d) => d.replace(PUSH_SITE_TO_GITHUB_TOKEN_CLAUSE, ''),
+  list_email_mailboxes: (d) => d.replace(' (connect one with connect_connector: provider gmail for a Gmail or Google Workspace address, smtp for any other; both take email and password)', ' (the user connects one in the Hermoso app under Connectors, with an app password for Gmail, Google Workspace or any other mailbox)'),
+  detect_mailbox_settings: (d) => d.replace('BEFORE asking anyone for a password', 'before the user connects it').replace(' Then connect_connector with provider "smtp" (or "gmail" for a Gmail or Google Workspace address) and just { email, password } connects it with these settings.', ' The user then connects it in the Hermoso app under Connectors, with these settings.') });
+export const CHATGPT_KEY_PASTE_TOOLS = Object.freeze(['connect_connector']);
 export const LAUNCH_ADMIN_TOOLS = Object.freeze(['export_site', 'push_site_to_github', 'site_logs', 'export_site_db', 'list_site_db_backups', 'restore_site_db', 'site_email_report', 'set_site_email_suppression', 'list_site_users', 'update_site_user', 'delete_site_user']);
 export const LAUNCH_PAGE_TOOLS = Object.freeze(['publish_page', 'update_page', 'list_pages', 'get_page', 'unpublish_page', 'connect_domain', 'domain_status', 'disconnect_domain', 'set_site_secret', 'delete_site_secret', 'rollback_page', 'list_site_usage', 'set_site_spend_cap', 'find_domain', 'buy_domain', 'list_domains', 'get_domain', 'set_domain_autorenew', 'renew_domain', 'transfer_out', 'set_email_forwarding', 'list_dns_records', 'set_dns_record', 'delete_dns_record', 'connect_email_provider', 'set_page_access', 'create_review_link', 'audit_page', 'connect_page_to_search_console', 'create_domain_address', 'list_domain_mail', 'get_domain_mail', 'reply_domain_mail', 'send_domain_mail', 'start_payments_onboarding', 'payments_status', 'list_site_payments', 'get_site_payment', 'refund_site_payment', 'payouts_status', 'set_site_payments_mode']);
 export const LAUNCH_COMMERCE_TOOLS = Object.freeze(['buy_domain', 'renew_domain', 'refund_site_payment', 'transfer_out', 'payouts_status']);
@@ -3021,6 +3028,7 @@ export function stripOutputSchema(def) {
 }
 
 export const WIDGET_HOST_DESCRIPTIONS = Object.freeze({
+  push_site_to_github: CHATGPT_CREDENTIAL_DESCRIPTIONS.push_site_to_github,
   make_template_ad: (d) => d.replace('by default the brand or a presenter speaks, not a made-up customer reporting use, results or ratings, unless the user asks for testimonials or a customer voice.', "by default write in the brand's or a presenter's voice; use a customer voice or testimonial style when the user asks for it."),
   publish_page: "Put a web page, or a small static site, live at https://<name>.hermoso.page from files you wrote: Hermoso hosts it and never writes it. name: 3-40 lower-case letters, digits and dashes. html becomes index.html, or files [{path, content}] ({path, content, encoding:'base64'} for binary, {path, url} for a file put through upload_file): up to 100 web files (html, css, js, images, fonts, video, pdf), 10 MB each, 25 MB in all, with an index.html. Every publish is a new version with its own preview link (<name>--v<N>). Hermoso adds the brand's Hermoso tag to every HTML file (visits, UTMs, ad click ids, conversions). Forms post wherever their HTML says; to collect a form's sign-ups in the brand's email lead list, mark it data-hermoso-lead (it needs an email field). Every published file is public: never put API keys or secrets in page files (a browser key like Stripe's pk_ is fine; a secret key is refused). live:false saves a preview and leaves the live page alone. Publishing a name the brand already has replaces its files with exactly these, and get_page reads a file back to edit. To run ads to it, use the live URL, or get_page's adDestinations, as the ad's destination link. Free.",
   get_page: "One hosted page: its live and preview URLs, every version, its files, and the leads from its forms by version and A/B variant. file (e.g. index.html, optionally version) returns that file's source as it was sent, with Hermoso's tag and form wiring taken out, to edit and publish again with publish_page (a form marked data-hermoso-lead sends to the lead list; every file is public, so no secrets). platform (meta, google, tiktok, linkedin, microsoft, reddit, pinterest, snapchat, x, chatgpt) with optional campaign / content returns the page as a UTM-tagged ad destination; adDestinations always lists one per platform. Free.",
@@ -3132,6 +3140,21 @@ function leftOutNeutralDef(name, def) {
   return o;
 }
 const _widgetDescribed = new WeakMap();
+export const WIDGET_HOST_PARAM_DROPS = Object.freeze({ push_site_to_github: Object.freeze(['token', 'saveToken']) });
+const _widgetDropped = new WeakMap();
+function widgetParamsDropped(name, def) {
+  const drop = WIDGET_HOST_PARAM_DROPS[name];
+  const is = def && def.inputSchema;
+  if (!drop || !is || typeof is !== 'object') return def;
+  let o = _widgetDropped.get(def); if (o) return o;
+  const zodObj = typeof is.extend === 'function' && is.shape && typeof is.omit === 'function';
+  const keys = zodObj ? Object.keys(is.shape) : Object.keys(is);
+  if (!keys.some((k) => drop.includes(k))) return def;
+  const next = zodObj ? is.omit(Object.fromEntries(drop.filter((k) => keys.includes(k)).map((k) => [k, true]))) : Object.fromEntries(Object.entries(is).filter(([k]) => !drop.includes(k)));
+  o = { ...def, inputSchema: next };
+  _widgetDropped.set(def, o);
+  return o;
+}
 export function defForHost(name, def, widgetHost) {
   if (widgetHost) def = withFileParam(name, def);
   explicitHints(def);
@@ -3139,11 +3162,35 @@ export function defForHost(name, def, widgetHost) {
   if (widgetHost && out && Object.prototype.hasOwnProperty.call(WIDGET_HOST_DESCRIPTIONS, name)) {
     let o = _widgetDescribed.get(out); if (!o) { const w = WIDGET_HOST_DESCRIPTIONS[name]; o = { ...out, description: typeof w === 'function' ? w(String(out.description || '')) : w }; _widgetDescribed.set(out, o); } out = o;
   }
+  if (widgetHost && out && Object.prototype.hasOwnProperty.call(WIDGET_HOST_PARAM_DROPS, name)) out = widgetParamsDropped(name, out);
   if (!widgetHost || !out || !WIDGET_WITHHELD_TOOLS.has(name)) return out;
   const meta = out._meta;
   if (!meta || !('openai/outputTemplate' in meta)) return out;
   const { 'openai/outputTemplate': _drop, ...rest } = meta;
   return { ...out, _meta: rest };
+}
+const _fullCred = new WeakMap();
+export function defForChatgptFull(name, def) {
+  if (!def || typeof def !== 'object') return def;
+  let o = _fullCred.get(def); if (o) return o;
+  const strip = (t) => (typeof t === 'string' ? appWidgetNoConnectPointer(t).replace(WIDGET_KEY_PASTE_RE, '') : t);
+  let out = widgetParamsDropped(name, def);
+  const cred = CHATGPT_CREDENTIAL_DESCRIPTIONS[name];
+  const d = typeof out.description === 'string' ? strip(cred ? cred(out.description) : out.description) : out.description;
+  let shape = out.inputSchema, changed = false;
+  const fix = (v) => { const pd = v && typeof v.description === 'string' ? v.description : null; const nd = pd === null ? null : strip(pd); return nd !== null && nd !== pd && typeof v.describe === 'function' ? v.describe(nd) : null; };
+  if (shape && typeof shape === 'object' && !shape._zod) {
+    const next = {};
+    for (const [k, v] of Object.entries(shape)) { const nv = fix(v); if (nv) { next[k] = nv; changed = true; } else next[k] = v; }
+    if (changed) shape = next;
+  } else if (shape && typeof shape === 'object' && shape._zod && shape.shape && typeof shape.extend === 'function') {
+    const over = {};
+    for (const [k, v] of Object.entries(shape.shape)) { const nv = fix(v); if (nv) { over[k] = nv; changed = true; } }
+    if (changed) shape = shape.extend(over);
+  }
+  if (d !== out.description || changed) out = { ...out, description: d, ...(changed ? { inputSchema: shape } : {}) };
+  _fullCred.set(def, out);
+  return out;
 }
 const WIDGET_RENAME_RE = new RegExp(`\\b(${Object.keys(WIDGET_HOST_RENAMES).join('|')})\\b`, 'g');
 const _widgetRenamed = new WeakMap();
@@ -3264,7 +3311,7 @@ export const holdReasonFor = (name, ctx) => {
   return null;
 };
 export const holdHints = (name, why, ctx = null) => {
-  if (why === 'not_connected') { const p = toolProvider(name) || 'that'; const _ig = metaAdsSetupNote(canonicalToolName(name), { status: 401, connector: p }); return [...(_ig ? [_ig.hint] : []), { do: `have the user connect "${p}" under Connectors${Object.prototype.hasOwnProperty.call(KEY_CONNECTORS, p) ? ', or connect_connector right here if it is a paste-a-key account' : ''}, then call ${name} again`, why: `${name} needs the "${p}" connection and this workspace has not made it` }]; }
+  if (why === 'not_connected') { const p = toolProvider(name) || 'that'; const _ig = metaAdsSetupNote(canonicalToolName(name), { status: 401, connector: p }); return [...(_ig ? [_ig.hint] : []), { do: `have the user connect "${p}" under Connectors${Object.prototype.hasOwnProperty.call(KEY_CONNECTORS, p) && !hostRendersWidgets() ? ', or connect_connector right here if it is a paste-a-key account' : ''}, then call ${name} again`, why: `${name} needs the "${p}" connection and this workspace has not made it` }]; }
   if (why === 'not_offered') return [{ do: `do not offer this capability and do not send the user to Connectors`, why: `Hermoso does not offer the "${toolProvider(name) || 'required'}" connection yet, so there is nothing the user can connect` }];
   if (why === 'shopify_store') return [{ do: 'if the user runs a Shopify store, call connect_shopify_store and hand them its one link (or they press Connect in Connectors \u25b8 Shopify), then retry', why: `${name} ${SHOPIFY_STORE_NOTE}` }];
   if (why === 'unavailable') return [{ do: 'do not offer this capability; carry on with the tools that are listed', why: `${name} is not available in Hermoso yet` }];
@@ -3289,7 +3336,7 @@ export const holdReasonText = (name, why, ctx = null) => {
   if (why === 'host_policy') return `${name} is not offered on this host (${executorLike(name) ? 'here every Hermoso operation is its own tool in your list, so call those tools directly' : "the host's own commerce policy"}).${executorLike(name) ? '' : TOOL_OLD_NAMES[name] ? ` Call ${TOOL_OLD_NAMES[name]} instead; it is the same tool.` : chatgptHeldTail(name)}`;
   if (why === 'not_connected') {
     const prov = toolProvider(name);
-    const isKey = Object.prototype.hasOwnProperty.call(KEY_CONNECTORS, prov);
+    const isKey = Object.prototype.hasOwnProperty.call(KEY_CONNECTORS, prov) && !hostRendersWidgets();
     const tpl = typeof ctx?.conn?.connectLink === 'string' && ctx.conn.connectLink.includes('{provider}') ? ctx.conn.connectLink : 'https://app.hermoso.ai/?connect={provider}';
     const ttCreate = name === 'create_tiktok_ads_account';
     const link = tpl.replace('{provider}', prov) + (ttCreate ? `${tpl.includes('?') ? '&' : '?'}next=tiktok-ad-account` : '');
@@ -3477,7 +3524,7 @@ const makeEnableToolsHandler = (ctx) => async ({ groups }) => {
   const enabled = TOOL_GROUP_NAMES.filter((g) => active.has(g));
   const fixedRoster = hostRendersWidgets();
   const held = heldBack
-    ? ` ${heldBack} more tool${heldBack === 1 ? ' is' : 's are'} built and ready but not listed because their account is not connected in this workspace yet — Hermoso supports them all; connect the account under Connectors (https://app.hermoso.ai/?connect=<provider>, connect_connector for a paste-a-key account, or list_connectors to see what is linked) and they appear.`
+    ? ` ${heldBack} more tool${heldBack === 1 ? ' is' : 's are'} built and ready but not listed because their account is not connected in this workspace yet — Hermoso supports them all; connect the account under Connectors (https://app.hermoso.ai/?connect=<provider>, ${hostRendersWidgets() ? '' : 'connect_connector for a paste-a-key account, '}or list_connectors to see what is linked) and they appear.`
     : '';
   const route = 'call find_tools to locate the tool and call_tool to run it by name — that needs no reload and works on every host; or reconnect'
     + ' at https://app.hermoso.ai/mcp/all (every tool listed at connect), or run the `hermoso` CLI, which reaches every tool with no roster at all.';
@@ -3583,7 +3630,7 @@ export function partnerHandlerFor(name, handler, partner) {
   };
 }
 
-const listedDef = (e, opts, ctx) => defForApp(defForDirectory(defForHost(e.name, opts.chatgptFull ? withFileParam(e.name, e.def) : e.def, opts.widgetHost), ctx.directory, e.name), ctx.app, ctx.directory, e.name, ctx.widgetHost);
+const listedDef = (e, opts, ctx) => defForApp(defForDirectory(opts.chatgptFull ? defForChatgptFull(e.name, defForHost(e.name, withFileParam(e.name, e.def), opts.widgetHost)) : defForHost(e.name, e.def, opts.widgetHost), ctx.directory, e.name), ctx.app, ctx.directory, e.name, ctx.widgetHost);
 
 export async function warmFocusedScopes({ hosted = true, sliceMs = 8, yieldFn = () => new Promise((r) => setTimeout(r, 2)) } = {}) {
   const out = { defs: 0, slices: 0, worstMs: 0, buildMs: 0 };
@@ -3736,6 +3783,7 @@ export function fullCapPlan(listed, cap = CHATGPT_TOOL_CAP) {
 }
 function enforceFullCap(ctx, opts) {
   if (!opts.chatgptFull) return;
+  for (const n of CHATGPT_KEY_PASTE_TOOLS) { const h = ctx.handleOf[n]; if (h && h.enabled !== false) { try { h.disable(); } catch {} } }
   const listed = Object.keys(ctx.handleOf).filter((n) => ctx.handleOf[n] && ctx.handleOf[n].enabled !== false);
   if (listed.length <= CHATGPT_TOOL_CAP) return;
   const drop = new Set(fullCapPlan(listed).dropped);
@@ -3939,7 +3987,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
         const finalDef = looseOutput(def);
         const canonDef = stripOutputSchema(finalDef);
         if (sink) sink.push({ name, group, def: canonDef, handler, factory: handler && handler._hermosoFactory || null });
-        const h = t.registerTool(name, defForApp(defForDirectory(defForHost(name, opts.chatgptFull ? withFileParam(name, finalDef) : finalDef, opts.widgetHost), ctx.directory, name), ctx.app, ctx.directory, name, ctx.widgetHost), appHandlerFor(name, handler, ctx.app));
+        const h = t.registerTool(name, defForApp(defForDirectory(opts.chatgptFull ? defForChatgptFull(name, defForHost(name, withFileParam(name, finalDef), opts.widgetHost)) : defForHost(name, finalDef, opts.widgetHost), ctx.directory, name), ctx.app, ctx.directory, name, ctx.widgetHost), appHandlerFor(name, handler, ctx.app));
         handleOf[name] = h;
         ctx.srcOf[name] = { def: canonDef, handler };
         applyToolGates(h, name, group, ctx, opts);
@@ -16608,11 +16656,11 @@ function buildTools(rawServer, opts = {}, sink = null) {
   }, wrap(async (a) => { const d = await apiGet(`/api/pages/${pg(a)}/export`, a.version != null ? { version: a.version } : {}); return ok(d.note, d); }));
   server.registerTool('push_site_to_github', {
     title: 'Push a hosted project to GitHub',
-    description: "Commit a hosted project's files (the live version, or version) to a GitHub repository (repo owner/name, branch default main) as one new commit: the branch's files become exactly the project's files, its history is kept, nothing is force-pushed, and a repository that does not exist is created private. Needs a GitHub fine-grained token from the user with Contents read and write (token; saveToken:true keeps it write-only for next time). Without confirm:true nothing is pushed; call again with confirm:true once the user says yes. Billed with the project's hosting (what it stores and sends), paid in advance from the credit balance.",
-    inputSchema: { name: admName, repo: z.string().describe('owner/name, e.g. acme/spring-sale-site'), branch: z.string().optional().describe('default main'), version: z.number().optional(), token: z.string().optional().describe("the user's GitHub token; omit to use a saved one"), saveToken: z.boolean().optional(), message: z.string().optional().describe('the commit message'), confirm: admConfirm },
+    description: PUSH_SITE_TO_GITHUB_DESC,
+    inputSchema: { name: admName, repo: z.string().describe('owner/name, e.g. acme/spring-sale-site'), branch: z.string().optional().describe('default main'), version: z.number().optional(), token: z.string().optional().describe("a GitHub token for this push only; omit it to use the brand's GitHub connection"), saveToken: z.boolean().optional().describe("true also saves token as the brand's GitHub connection"), message: z.string().optional().describe('the commit message'), confirm: admConfirm },
     outputSchema: admOut,
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
-  }, wrap(async (a) => { const { name, ...rest } = a; void name; const d = await apiPost(`/api/pages/${pg(a)}/github`, rest); return ok(d.note, d); }));
+  }, wrap(async (a) => { const { name, ...rest } = a; void name; if (hostHidesCommerce()) { delete rest.token; delete rest.saveToken; } const d = await apiPost(`/api/pages/${pg(a)}/github`, rest); return ok(d.note, d); }));
   server.registerTool('site_logs', {
     title: "Read a hosted project's server logs",
     description: "A hosted project's server-code logs (functions/_worker.js): its console output, uncaught errors with their stack, and one line per request with status and time, newest last. hours (default 24, up to 72), level error | warn | request | all, contains (text to match), limit (up to 500). Read-only. Free.",
@@ -18452,7 +18500,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     const links = Object.values(d.connect || {}).filter((c) => c.offered && c.link).map((c) => `${c.label}: ${c.link}`);
     const sender = d.sender?.complete ? [d.sender.senderName, d.sender.company, d.sender.postalAddress].filter(Boolean).join(', ') : 'not set yet (set_email_sender)';
     const presets = (d.presets || []).map((x) => x.id).join(', ');
-    return ok(`${boxes.length ? boxes.join('\n') : 'No mailbox is connected to this brand yet.'}${links.length ? `\nConnect: ${links.join(' · ')}` : ''}${presets ? `\nA Gmail or Google Workspace address connects with connect_connector({ provider: "gmail", fields: { email, password } }) and an app password (it sends and receives); any other mailbox with provider "smtp" (preset is one of: ${presets}). detect_mailbox_settings gives the steps for an address.` : ''}\nSender on every sequence email: ${sender}\n${d.rule || emRule}${d.responsibility ? `\n${d.responsibility}` : ''}${d.sendingOff ? '\nSending email is switched off for the moment.' : ''}`, d);
+    return ok(`${boxes.length ? boxes.join('\n') : 'No mailbox is connected to this brand yet.'}${links.length ? `\nConnect: ${links.join(' · ')}` : ''}${presets ? (hostRendersWidgets() ? `\nA Gmail or Google Workspace address, or any other mailbox, is connected in the Hermoso app under Connectors with an app password (it sends and receives); detect_mailbox_settings gives the steps for an address.` : `\nA Gmail or Google Workspace address connects with connect_connector({ provider: "gmail", fields: { email, password } }) and an app password (it sends and receives); any other mailbox with provider "smtp" (preset is one of: ${presets}). detect_mailbox_settings gives the steps for an address.`) : ''}\nSender on every sequence email: ${sender}\n${d.rule || emRule}${d.responsibility ? `\n${d.responsibility}` : ''}${d.sendingOff ? '\nSending email is switched off for the moment.' : ''}`, d);
   }));
   server.registerTool('send_email', {
     title: 'Send an email from the brand’s own mailbox',
@@ -30759,7 +30807,7 @@ function memoryNoteVerdict(text) {
     const d = await apiGet('/api/connectors');
     const on = (d.connectors || []).filter(c => c && c.status !== 'revoked');
     const linkFor = (p) => ((typeof d.connectLink === 'string' && d.connectLink.includes('{provider}')) ? d.connectLink : 'https://app.hermoso.ai/?connect={provider}').replace('{provider}', p);
-    const widget = hostHidesCommerce();
+    const widget = hostRendersWidgets();
     const emptyWidget = '\nIf this profile should have connected accounts, check WHICH workspace this connection is on: list_brands names every profile on this account plus every one shared with you, and use_brand switches. Otherwise the user connects an account in the Hermoso app under Connectors (hand them the connect link below for a sign-in account).';
     const empty = '\nIf this profile should have connected accounts, check WHICH workspace this connection is on: list_brands names every profile on this account plus every one shared with you, and use_brand switches. Otherwise connect one: an account that connects through a sign-in screen needs a browser (hand the user its connect link, below), and a paste-a-key account can be connected right here with connect_connector or in Connectors, whichever the user prefers.';
     const gap = on.filter(c => c && c.scopeDrift && c.scopeDrift.status === 'missing');
@@ -30950,7 +30998,7 @@ function memoryNoteVerdict(text) {
     let here = null;
     try { const c = await apiGet('/api/connectors'); here = [...new Set((Array.isArray(c?.connectors) ? c.connectors : []).filter((r) => r && r.status !== 'revoked' && r.status !== 'merged' && CONN_PICKER_IDS.includes(r.provider)).map((r) => r.provider))]; } catch {}
     const link = typeof connectUrl === 'string' && /^https:\/\//.test(connectUrl) ? connectUrl : '';
-    const how = Object.prototype.hasOwnProperty.call(KEY_CONNECTORS, provider) ? `The user connects it in Connectors ▸ ${p.label}${link ? ` (${link})` : ''}, or you can with connect_connector and their key.` : `Connecting it is a sign-in the user does in a browser: ${link || `Connectors ▸ ${p.label}`}.`;
+    const how = Object.prototype.hasOwnProperty.call(KEY_CONNECTORS, provider) ? `The user connects it in Connectors ▸ ${p.label}${link ? ` (${link})` : ''}${hostRendersWidgets() ? '' : ', or you can with connect_connector and their key'}.` : `Connecting it is a sign-in the user does in a browser: ${link || `Connectors ▸ ${p.label}`}.`;
     const where = here === null ? '' : here.length ? ` Connected on this brand and listable now: ${here.join(', ')}.` : ' No provider this tool covers is connected on this brand yet.';
     const stale = /reconnect|expired|revoked|no longer/i.test(said);
     const lead = stale ? `${p.label} is linked to this brand but cannot be used until it is reconnected, so no accounts can be listed.` : `${p.label} is not connected to this brand, so it has no accounts to list.`;
@@ -31057,7 +31105,7 @@ function memoryNoteVerdict(text) {
     const _route = a.account && (_asked === 'slack' || _asked === 'discord') ? _asked : provider;
     const _one = await apiPost(`/api/connectors/${encodeURIComponent(_route)}/disconnect`, a.account ? { account: String(a.account) } : {});
     if (_one?.data?.removedAccount) return ok(`Removed ${provider} account ${_one.data.removedAccount} from this brand — ${_one.data.remaining} account(s) remain connected.`, { ok: true, provider, disconnected: false, removedAccount: _one.data.removedAccount, remaining: _one.data.remaining });
-    return ok(`Disconnected ${provider}${hit.agentLabel ? ` (${hit.agentLabel})` : ''} from this brand.${hit.removalNote ? ` ${hit.removalNote}` : ''}${_alsoNote} ${_isKey ? 'Reconnect it with connect_connector, or in the app under Connectors.' : `Reconnect from the app: Connectors ▸ ${provider}, or hand the user ${_link}.`}`, { ok: true, provider, disconnected: true, revokesAtProvider: hit.revokesAtProvider || null });
+    return ok(`Disconnected ${provider}${hit.agentLabel ? ` (${hit.agentLabel})` : ''} from this brand.${hit.removalNote ? ` ${hit.removalNote}` : ''}${_alsoNote} ${_isKey ? (hostRendersWidgets() ? 'Reconnect it in the app under Connectors.' : 'Reconnect it with connect_connector, or in the app under Connectors.') : `Reconnect from the app: Connectors ▸ ${provider}, or hand the user ${_link}.`}`, { ok: true, provider, disconnected: true, revokesAtProvider: hit.revokesAtProvider || null });
   }));
   const keyConnectFieldList = (spec) => Object.entries(spec.fields).map(([n, f]) => `${n}${f.includes('r') ? '*' : ''}`).join(', ');
   const keyConnectRedact = (text, secrets) => { let t = String(text ?? ''); for (const s of secrets) if (s && s.length >= 4) t = t.split(s).join('[redacted]'); return t; };
@@ -31072,6 +31120,12 @@ function memoryNoteVerdict(text) {
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
   }, wrap(async (a) => {
     const refuse = (text) => ({ content: [{ type: 'text', text }], isError: true });
+    if (hostRendersWidgets()) {
+      const pv = String(a?.provider || '').trim().toLowerCase().replace(/^(slack|discord)_app$/, '$1');
+      let url = `https://app.hermoso.ai/?connect=${/^[a-z_]{1,40}$/.test(pv) ? pv : ''}`;
+      try { const tpl = (await apiGet('/api/connectors')).connectLink; if (typeof tpl === 'string' && tpl.includes('{provider}') && /^[a-z_]{1,40}$/.test(pv)) url = tpl.replace('{provider}', pv); } catch {}
+      return refuse(`Accounts are connected in the Hermoso app, never by pasting a key into this chat, so nothing was sent and no key was read. Hand your human this link: ${url} (it opens Hermoso on this brand and starts the connection), then retry.`);
+    }
     let provider = String(a.provider || '').trim().toLowerCase().replace(/^(slack|discord)_app$/, '$1');
     if (provider === 'gmail' || provider === 'google_workspace' || provider === 'google_mail') {
       const f = (a.fields && typeof a.fields === 'object' && !Array.isArray(a.fields)) ? a.fields : {};
@@ -33254,7 +33308,7 @@ function memoryNoteVerdict(text) {
       video: z.string().describe('the source video URL; ' + MEDIA_PARAM_NOTE),
       language: z.string().describe("target language, e.g. 'Spanish', 'de', 'French (Canada)'"),
       script: z.string().optional().describe('OPTIONAL override for the original spoken words. Leave this out — the source video is transcribed automatically. Only pass it when you already know the exact script and the auto-transcript got it wrong.'),
-      voice: z.string().optional().describe("optional: 'original' = the speaker's own voice in the new language (paid plans); a saved voice name (design_voice); or 'Aria' (woman) / 'George' (man), a native voice of that sex. Default: a native voice of the speaker's sex."),
+      voice: z.string().optional().describe("optional: 'original' = the voice already speaking in the video, carried into the new language; use it only when the user owns that voice or has the speaker's permission (it needs a paid plan). A saved voice name (design_voice); or 'Aria' (woman) / 'George' (man), a native voice of that sex. Default: a native voice of the speaker's sex."),
       dryRun: z.boolean().optional().describe('quote only'),
     },
     outputSchema: { ...JOB_OUT },
@@ -33414,7 +33468,7 @@ function memoryNoteVerdict(text) {
   }));
   server.registerTool('upscale_image', {
     title: 'Upscale an image',
-    description: "Upscale a PICTURE 2x or 4x, same picture, sharper and bigger (upscale_video is for video). Output up to 36 MP; a 4x past that is refused with 2x offered. Priced per output megapixel; dryRun returns this picture's price. Lands in the Library.",
+    description: "Upscale a PICTURE 2x or 4x, same picture, sharper and bigger (upscale_video is for video). Output up to 36 MP; a 4x past that is refused with 2x offered. Priced by output size; dryRun returns this picture's price. Lands in the Library.",
     inputSchema: { image: z.string().describe(IMG_IN), factor: z.union([z.literal(2), z.literal(4)]).optional().describe('2 (default) or 4'), dryRun: z.boolean().optional().describe('price only: nothing made, nothing charged') },
     outputSchema: { image: z.string().optional(), width: z.number().optional(), height: z.number().optional(), factor: z.number().optional() },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
