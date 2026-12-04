@@ -74,7 +74,7 @@ only), `paidPartnership` with `brandedContentSponsorIds`, `instagramPoll`, `inst
 
 ## Rules Hermoso enforces
 - A caption takes up to 2,200 characters.
-- A carousel takes 2 to 20 items through Meta (2 to 10 through the direct connector), images, videos or a mix.
+- A carousel takes 2 to 20 items, images, videos or a mix, through either connection.
 - A photo must sit between 4:5 and 1.91:1. Outside that, Hermoso refuses with a padded and a cropped preview. Show
   both, and send the call again with `fit:"pad"` or `fit:"crop"` only after the user chooses.
 - A Story is one image or one video, never a carousel, and takes no collaborators, product tags or trial Reel.
