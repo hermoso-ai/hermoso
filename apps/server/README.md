@@ -27,7 +27,9 @@ npm start            # from the repo root, or: docker compose up -d --build
 | `/tools/`, `POST /api/tools/<slug>` | the free marketing tools (AI ones need the bearer unless `FREE_TOOLS_PUBLIC=1`) | public |
 | `<project>.localhost:PORT` | previews of Launch projects built through the `launch_*` tools | public |
 
-- **Bearer**: `HERMOSO_SERVER_TOKEN`, or a token generated into the data directory on first start and printed once.
+- **Bearer**: `HERMOSO_SERVER_TOKEN`, or a token generated on first start into `<data dir>/server-token` (mode 600). The
+  start-up log shows only its first four characters and that path, since logs are often shipped elsewhere; read the
+  file to get it. Only when the file cannot be written is the whole token printed, once, and it then changes on restart.
 - **Connector links and relay keys** are separate from the bearer and open only MCP: they are not accepted on `/api`,
   on `/files` or by the agent (tool results still carry signed file links). Each can be read-only (only the tools
   marked read-only: nothing published, sent, changed, deleted or spent on ads, though they still read your data and can

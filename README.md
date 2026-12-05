@@ -57,7 +57,7 @@ ffmpeg and Chromium are included in the image. The published image (linux/amd64 
 
 ```sh
 docker run -d --name hermoso -p 3000:3000 -v hermoso-data:/data ghcr.io/hermoso-ai/hermoso
-docker logs hermoso           # prints the access token for /mcp and /api on first start
+docker exec hermoso cat /data/server-token   # the access token for /mcp and /api (the logs show only its first characters)
 ```
 
 Add `-e HERMOSO_API_KEY=...` or your own model keys with `-e`, and `-e HERMOSO_SERVER_TOKEN=...` to choose the token.
@@ -68,7 +68,7 @@ git clone https://github.com/hermoso-ai/hermoso.git
 cd hermoso
 cp .env.example .env          # add HERMOSO_API_KEY, or your own model keys
 docker compose up -d --build  # builds the image from this checkout (again after a git pull)
-docker compose logs hermoso   # prints the access token for /mcp and /api on first start
+docker compose exec hermoso cat /data/server-token   # the access token for /mcp and /api
 ```
 
 ### Node 22.5+
