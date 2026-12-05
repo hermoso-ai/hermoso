@@ -1,8 +1,8 @@
 # Self-host Hermoso:  cp .env.example .env  (add HERMOSO_API_KEY or your own model keys), then  docker compose up -d --build
 #   http://localhost:3000/health   the server (MCP at /mcp, agent chat at /api/agent/chat, free tools at /tools/)
 #   http://localhost:5173          the Launch chat builder (this machine only: it runs on your own model key)
-# The access token for /mcp and /api is printed in the logs on first start (docker compose logs hermoso), or set
-# HERMOSO_SERVER_TOKEN in .env. Files the tools make are kept in the hermoso-data volume and served at /files/.
+# The access token for /mcp and /api is generated on first start: read it with  docker compose exec hermoso cat
+# /data/server-token  (the logs show only its first characters), or set HERMOSO_SERVER_TOKEN in .env. Files the tools make are kept in the hermoso-data volume and served at /files/.
 services:
   hermoso:
     build:

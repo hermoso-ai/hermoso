@@ -22,16 +22,34 @@ const MAX_BODY = 16 * 1024 * 1024;
 
 const sameToken = (a, b) => { const x = Buffer.from(String(a)); const y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); };
 
-/** The bearer token: HERMOSO_SERVER_TOKEN (or MCP_TOKEN), else one generated into the data directory. */
+/**
+ * The bearer token: HERMOSO_SERVER_TOKEN (or MCP_TOKEN), else one generated into the data directory.
+ * `source` is 'env', 'file' (read back), 'generated' (written to the file now) or 'unsaved' (generated, but the file could
+ * not be written, so it lasts until the server stops).
+ */
 export async function serverToken({ env = process.env, dataDir }) {
-  if (env.HERMOSO_SERVER_TOKEN || env.MCP_TOKEN) return { token: env.HERMOSO_SERVER_TOKEN || env.MCP_TOKEN, generated: false };
+  if (env.HERMOSO_SERVER_TOKEN || env.MCP_TOKEN) return { token: env.HERMOSO_SERVER_TOKEN || env.MCP_TOKEN, generated: false, source: 'env' };
   const file = path.join(dataDir, 'server-token');
   const existing = (await fsp.readFile(file, 'utf8').catch(() => '')).trim();
-  if (existing) return { token: existing, generated: false, file };
+  if (existing) return { token: existing, generated: false, file, source: 'file' };
   const token = crypto.randomBytes(32).toString('base64url');
-  await fsp.mkdir(dataDir, { recursive: true });
-  await fsp.writeFile(file, token + '\n', { mode: 0o600 });
-  return { token, generated: true, file };
+  try {
+    await fsp.mkdir(dataDir, { recursive: true });
+    await fsp.writeFile(file, token + '\n', { mode: 0o600 });
+    return { token, generated: true, file, source: 'generated' };
+  } catch (e) {
+    return { token, generated: true, file, source: 'unsaved', error: e?.code || 'write failed' };
+  }
+}
+
+/** The start-up line about the token. Logs are often shipped elsewhere, so the token itself is printed only when it could
+ *  not be saved anywhere (it is then the one way to learn it); otherwise only its first characters and where to read it. */
+export function tokenNote({ token, source, file, error }) {
+  const masked = `${String(token).slice(0, 4)}…`;
+  if (source === 'env') return `Access token for /mcp and /api: ${masked} (from HERMOSO_SERVER_TOKEN)`;
+  if (source === 'unsaved') return `Generated an access token for /mcp and /api, but could not save it to ${file} (${error}), so it is shown once here and changes when the server restarts: ${token}\n  Set HERMOSO_SERVER_TOKEN to keep one.`;
+  const verb = source === 'generated' ? 'Generated an access token' : 'Access token';
+  return `${verb} for /mcp and /api: ${masked} (read it with: cat ${file})`;
 }
 
 async function readRaw(req) {
@@ -61,7 +79,8 @@ export async function createHermosoServer(opts = {}) {
   const port = Number(opts.port ?? env.PORT ?? 3000);
   const publicUrl = env.HERMOSO_PUBLIC_URL || '';
   const accountId = env.HERMOSO_ACCOUNT || undefined;
-  const { token, generated, file: tokenFile } = await serverToken({ env, dataDir });
+  const tokenInfo = await serverToken({ env, dataDir });
+  const { token } = tokenInfo;
 
   let boundPort = port;
   const localUrl = () => env.HERMOSO_LOCAL_URL || `http://localhost:${boundPort}`;
@@ -259,7 +278,7 @@ export async function createHermosoServer(opts = {}) {
 
   return {
     server, roster, agent, token, webhooks, access, launchRuntime: launchRt, runWorkerOnce, publishCtx, files, listedTools,
-    tokenNote: generated ? `Generated an access token for /mcp and /api (saved in ${tokenFile}): ${token}` : null,
+    tokenNote: tokenNote(tokenInfo),
     async listen({ host = env.HOST || '0.0.0.0' } = {}) {
       await new Promise((resolve, reject) => { server.once('error', reject); server.listen(port, host, resolve); });
       boundPort = server.address().port;
