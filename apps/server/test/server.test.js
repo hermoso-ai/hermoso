@@ -5,8 +5,17 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { promises as fsp } from 'node:fs';
 import http from 'node:http';
+import { createRequire } from 'node:module';
+import { pathToFileURL } from 'node:url';
 import { configureProviders, createMockProvider, memoryQueue } from '@hermoso/core';
 import { createHermosoServer } from '../src/server.js';
+
+async function ensureFreeToolsBuilt() {
+  const dir = path.dirname(createRequire(import.meta.url).resolve('@hermoso/free-tools/package.json'));
+  try { await fsp.access(path.join(dir, 'dist', 'index.html')); return; } catch {  }
+  const { build } = await import(pathToFileURL(path.join(dir, 'build.mjs')).href);
+  await build({ outDir: path.join(dir, 'dist') });
+}
 
 const rpc = (base, token, method, params, id = 1) => fetch(`${base}/mcp`, {
   method: 'POST',
@@ -15,6 +24,7 @@ const rpc = (base, token, method, params, id = 1) => fetch(`${base}/mcp`, {
 }).then((r) => r.json());
 
 test('the self-host server: health, auth, MCP, agent, webhooks, free tools, Launch previews', async (t) => {
+  await ensureFreeToolsBuilt();
   const dataDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'hermoso-server-'));
   const mock = createMockProvider({ text: () => ({ text: '{"reply":"Hello from the agent.","calls":[]}', json: { reply: 'Hello from the agent.', calls: [] } }) });
   configureProviders({ reset: true, text: mock, image: mock });

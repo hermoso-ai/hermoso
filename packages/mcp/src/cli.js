@@ -14,6 +14,11 @@ Usage:
   hermoso-mcp skills [name]                                 List skills, playbooks and employees, or read one
   hermoso-mcp connect [provider [json]] [--remove]          Store credentials for a channel or ad platform (encrypted on
                                                             this machine); with no provider, list what is stored
+  hermoso-mcp access                                        List connector links and relay keys for the HTTP server
+  hermoso-mcp access create [--name n] [--read-only]        Make a connector link (a URL with its own key) for claude.ai
+         [--tools a,b] [--expires 30d]                      or ChatGPT; shown once
+  hermoso-mcp access revoke <id>                            Revoke a connector link or relay key
+  hermoso-mcp pair [--name n] [--read-only] [--tools a,b]   A one-time pairing code (10 minutes) for a hosted relay
 
 Options:
   --data <dir>     where brand, memory and conversations are kept (default ~/.hermoso)
@@ -35,8 +40,8 @@ export function parseArgs(argv) {
     else if (a === '-v') flags.version = true;
     else if (a.startsWith('--')) {
       const [k, v] = a.slice(2).split('=');
-      const bool = ['http', 'lean', 'yes', 'help', 'version', 'json', 'remove'].includes(k);
-      flags[k] = v ?? (bool ? true : argv[++i]);
+      const bool = ['http', 'lean', 'yes', 'help', 'version', 'json', 'remove', 'read-only'].includes(k);
+      flags[k] = v ?? (bool || argv[i + 1] === undefined || String(argv[i + 1]).startsWith('--') ? true : argv[++i]);
     } else rest.push(a);
   }
   return { cmd: rest[0], args: rest.slice(1), flags };
@@ -47,6 +52,7 @@ export async function main(argv = process.argv.slice(2), io = {}) {
   const err = io.stderr || process.stderr;
   const print = (s = '') => out.write(`${s}\n`);
   const { cmd, args, flags } = parseArgs(argv);
+  for (const k of ['data', 'port', 'host', 'name', 'tools', 'expires', 'employee']) if (flags[k] === true) { err.write(`--${k} needs a value.\n`); return 1; }
   const dataDir = flags.data || defaultDataDir();
   if (flags.data) process.env.HERMOSO_DATA_DIR = flags.data;
   const rosterOpts = { dataDir, ...(io.rosterOptions || {}) };
@@ -128,6 +134,37 @@ export async function main(argv = process.argv.slice(2), io = {}) {
       }
       await core.credentialStore.set(account, provider, value);
       print(`Saved ${provider} credentials for account "${account}" (${Object.keys(value).join(', ')}), encrypted on this machine.`);
+      return 0;
+    }
+
+    if (cmd === 'access' || cmd === 'pair') {
+      const { accessStore, parseDuration } = await import('./access.js');
+      const store = accessStore({ dataDir });
+      const base = String(process.env.HERMOSO_PUBLIC_URL || process.env.HERMOSO_LOCAL_URL || '').replace(/\/+$/, '') || '<your server address>';
+      const tools = typeof flags.tools === 'string' ? flags.tools.split(',').map((x) => x.trim()).filter(Boolean) : null;
+      if (cmd === 'pair') {
+        const { code, expiresAt } = await store.createPairingCode({ name: flags.name, readOnly: !!flags['read-only'], tools });
+        print(`Pairing code (single use, until ${expiresAt}):\n  ${code}`);
+        print(`Where you are asked to pair a self-hosted Hermoso, enter your server address (${base}) and this code.`);
+        return 0;
+      }
+      const [sub, id] = args;
+      if (sub === 'create') {
+        const { key, record } = await store.createKey({ kind: 'link', name: flags.name, readOnly: !!flags['read-only'], tools, expiresInMs: parseDuration(flags.expires) });
+        print(`Connector link "${record.name}" (id ${record.id}${record.readOnly ? ', read-only' : ''}${record.tools ? `, ${record.tools.length} tools` : ''}${record.expiresAt ? `, expires ${record.expiresAt}` : ''}). Shown once:`);
+        print(`  ${base}/mcp/${key}`);
+        print('Add it as a custom connector in claude.ai or ChatGPT (no authentication). Revoke it with: hermoso-mcp access revoke ' + record.id);
+        return 0;
+      }
+      if (sub === 'revoke') {
+        if (!id) { err.write('Usage: hermoso-mcp access revoke <id>\n'); return 1; }
+        if (await store.revoke(id)) { print(`Revoked ${id}.`); return 0; }
+        err.write(`No live key with id ${id}.\n`); return 1;
+      }
+      if (sub) { err.write('Usage: hermoso-mcp access [create|revoke <id>]\n'); return 1; }
+      const keys = await store.list();
+      if (!keys.length) print('No connector links or relay keys yet. Make one: hermoso-mcp access create --name claude');
+      for (const k of keys) print(`${k.id}  ${k.kind.padEnd(5)}  ${(k.revokedAt ? 'revoked' : k.expiresAt && Date.parse(k.expiresAt) < Date.now() ? 'expired' : 'live').padEnd(7)}  ${k.readOnly ? 'read-only' : 'full     '}  ${k.tools ? `${k.tools.length} tools` : 'all tools'}  ${k.name}  (used ${k.lastUsedAt || 'never'})`);
       return 0;
     }
 

@@ -11,6 +11,11 @@ npm start            # from the repo root, or: docker compose up -d --build
 | `GET /health` | up or not, how many tools (the same number `tools/list` answers), which packages loaded | public |
 | `GET /files/<key>` | files the tools made (ads, videos, captions), kept in `<data dir>/files` | signed link or bearer |
 | `POST /mcp` | the MCP server over Streamable HTTP (stateless), every open package's tools | bearer |
+| `POST /mcp/<key>` | the same MCP server for clients that cannot send a header (claude.ai, ChatGPT custom connectors) | connector link |
+| `POST /relay/pair` | trade a one-time pairing code for a relay key: `{ code, tools[], client? }` → `{ token, id, tools, readOnly, server, version }` | pairing code |
+| `GET /api/access/keys`, `POST /api/access/keys` | list connector links and relay keys; make a link: `{ name?, readOnly?, tools?, expires? }` (expires like 30d) → `{ key, url, record }` | bearer |
+| `POST /api/access/keys/<id>/revoke` | revoke a link or relay key at once | bearer |
+| `POST /api/access/pairing-codes` | make a one-time pairing code: `{ name?, readOnly?, tools? }` → `{ code, expiresAt }` | bearer |
 | `POST /api/agent/chat` | one agent turn: `{ message, sessionId? }` → `{ reply, results, pending }` | bearer |
 | `POST /api/agent/approve` / `reject` | run or drop an action the agent left waiting for a yes: `{ token, sessionId }` | bearer |
 | `GET /api/tools` | the tool roster | bearer |
@@ -23,6 +28,17 @@ npm start            # from the repo root, or: docker compose up -d --build
 | `<project>.localhost:PORT` | previews of Launch projects built through the `launch_*` tools | public |
 
 - **Bearer**: `HERMOSO_SERVER_TOKEN`, or a token generated into the data directory on first start and printed once.
+- **Connector links and relay keys** are separate from the bearer and open only MCP: they are not accepted on `/api`,
+  on `/files` or by the agent (tool results still carry signed file links). Each can be read-only (only the tools
+  marked read-only: nothing published, sent, changed, deleted or spent on ads, though they still read your data and can
+  run paid lookups), limited to a tool list, or set to expire, and each is revoked on its own. Only a SHA-256 of each
+  key is kept, in `<data dir>/connector-access.json` (mode 600, changed under a lock file the server and the CLI both
+  honour), and the key is shown once. Make and revoke them with `hermoso-mcp access create|revoke` (a running server
+  picks the change up) or the `/api/access` routes. A link key is part of its URL, so it shows up in proxy and tunnel
+  access logs. `hermoso-mcp pair` prints a pairing code: single use, valid ten minutes, optionally limited with
+  `--tools`, traded on `/relay/pair` for a relay key limited to the tools the relay named that this server has (a relay
+  that names none gets nothing). Failed pairing attempts are limited to 30 an hour per address; behind your own proxy,
+  set `TRUST_PROXY=1` so the address is the one your proxy saw.
 - **Files**: a tool that makes a file answers a signed link to it on `/files/` (valid `HERMOSO_FILE_URL_TTL` seconds,
   30 days by default). The link's origin is `HERMOSO_PUBLIC_URL`, else `HERMOSO_LOCAL_URL` (Docker Compose sets it to
   `http://localhost:PORT`), else the host the MCP client used. The files live in the data directory (the `hermoso-data`

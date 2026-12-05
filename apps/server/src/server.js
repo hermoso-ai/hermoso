@@ -12,7 +12,7 @@ import * as email from '@hermoso/email';
 import * as phone from '@hermoso/phone';
 import * as crm from '@hermoso/crm';
 import { createAgent } from '@hermoso/agent';
-import { createMcpServer, buildRoster } from '@hermoso/mcp';
+import { createMcpServer, buildRoster, accessStore, keyAllows, keyFromPath, looksLikeAccessKey, parseDuration } from '@hermoso/mcp';
 import { createLocalRuntime } from '@hermoso/launch';
 import { createApp as createFreeTools } from '@hermoso/free-tools/src/server.js';
 import { createWebhooks } from './webhooks.js';
@@ -45,6 +45,15 @@ const sendJson = (res, status, body, extra = {}) => { res.writeHead(status, { 'c
  * createHermosoServer({ env?, dataDir?, port?, host?, packages?, packageOptions?, worker?, launchBuilder? })
  * Returns { server, listen(), close(), roster, agent, token, runWorkerOnce() }.
  */
+/** An IPv6 address → its /64 (the first four groups, `::` expanded), so one network is one throttle bucket. */
+export function ipv6Prefix64(ip) {
+  const a = String(ip).split('%')[0].toLowerCase();
+  const [head, tail = null] = a.split('::');
+  const h = head ? head.split(':') : []; const t = tail ? tail.split(':') : [];
+  const groups = tail === null ? h : [...h, ...Array(Math.max(0, 8 - h.length - t.length)).fill('0'), ...t];
+  return groups.slice(0, 4).map((g) => (g || '0').replace(/^0+(?=.)/, '')).join(':') + '::/64';
+}
+
 export async function createHermosoServer(opts = {}) {
   const env = opts.env || process.env;
   const dataDir = path.resolve(opts.dataDir || env.HERMOSO_DATA_DIR || './data');
@@ -86,17 +95,46 @@ export async function createHermosoServer(opts = {}) {
     const proto = String((fwd && req.headers['x-forwarded-proto']) || 'http').split(',')[0].trim();
     return /^[A-Za-z0-9.\-:[\]]+$/.test(host) && /^https?$/.test(proto) ? `${proto}://${host}` : localUrl();
   };
-  const authorized = (req) => sameToken(String(req.headers.authorization || '').replace(/^Bearer\s+/i, ''), token);
+  const bearerOf = (req) => String(req.headers.authorization || '').replace(/^Bearer\s+/i, '').trim();
+  const authorized = (req) => sameToken(bearerOf(req), token);
+  const access = opts.access || accessStore({ dataDir });
+  const clientIp = (req) => {
+    const fwd = env.TRUST_PROXY === '1' ? String(req.headers['x-forwarded-for'] || '').split(',').map((x) => x.trim()).filter(Boolean).pop() : '';
+    const ip = String(fwd || req.socket.remoteAddress || '');
+    return ip.includes(':') && !ip.startsWith('::ffff:') ? ipv6Prefix64(ip) : ip;
+  };
+  const pairFailures = new Map();
+  const PAIR_TABLE_MAX = Number(opts.pairTableMax) || 10_000;
+  const PAIR_WINDOW_MS = Number(opts.pairWindowMs) || 3_600_000;
+  const sweepPairFailures = () => { if (pairFailures.size < PAIR_TABLE_MAX) return; const t = Date.now(); for (const [k, v] of pairFailures) if (v.reset < t) pairFailures.delete(k); };
+  const pairBlocked = (req) => { const a = pairFailures.get(clientIp(req)); return !!a && a.reset > Date.now() && a.n >= 30; };
+  const pairFailed = (req) => {
+    const ip = clientIp(req); const t = Date.now();
+    sweepPairFailures();
+    let a = pairFailures.get(ip);
+    if (!a || a.reset < t) { if (pairFailures.size >= PAIR_TABLE_MAX) return; a = { n: 0, reset: t + PAIR_WINDOW_MS }; pairFailures.set(ip, a); }
+    a.n++;
+  };
+  const pairTableFull = (req) => { sweepPairFailures(); return pairFailures.size >= PAIR_TABLE_MAX && !pairFailures.has(clientIp(req)); };
+  const badRequest = (message) => Object.assign(new Error(message), { status: 400 });
+  const toolListOf = (v) => {
+    if (v == null) return null;
+    if (!Array.isArray(v) || !v.every((x) => typeof x === 'string')) throw badRequest('tools must be a list of tool names.');
+    return v;
+  };
+  const boolOf = (v, name) => { if (v == null) return false; if (typeof v !== 'boolean') throw badRequest(`${name} must be true or false.`); return v; };
+  const durationOf = (v) => { try { return parseDuration(v); } catch (e) { throw badRequest(e.message); } };
   const mcpScope = env.MCP_SCOPE === 'lean' ? 'lean' : 'all';
   const listedTools = createMcpServer({ tools: roster.tools, version: VERSION, scope: mcpScope }).listed().length;
   const mcpContext = async () => ({ brand: await roster.brand.get(), memory: roster.memory, account: accountId });
 
-  async function mcp(req, res) {
+  async function mcp(req, res, key = null) {
     if (req.method !== 'POST') return sendJson(res, 405, { jsonrpc: '2.0', error: { code: -32000, message: 'Method not allowed. This server is stateless: POST only.' }, id: null }, { allow: 'POST' });
     let body;
     try { body = JSON.parse((await readRaw(req)).toString('utf8') || 'null'); }
     catch (e) { return sendJson(res, e.status || 400, { jsonrpc: '2.0', error: { code: -32700, message: e.message }, id: null }); }
-    const { server } = createMcpServer({ tools: roster.tools, version: VERSION, context: mcpContext, ip: req.socket.remoteAddress || null, scope: mcpScope, files: publicUrl ? files : files.at(requestOrigin(req)) });
+    const tools = key ? roster.tools.filter((t) => keyAllows(key, t)) : roster.tools;
+    const { server } = createMcpServer({ tools, version: VERSION, context: mcpContext, ip: req.socket.remoteAddress || null, scope: mcpScope, files: publicUrl ? files : files.at(requestOrigin(req)) });
     const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
     res.on('close', () => { transport.close().catch(() => {}); server.close().catch(() => {}); });
     await server.connect(transport);
@@ -104,6 +142,7 @@ export async function createHermosoServer(opts = {}) {
   }
 
   async function api(req, res, pathname, query) {
+    if (pathname === '/api/access/keys' && req.method === 'GET') return sendJson(res, 200, { keys: await access.list() });
     if (pathname === '/api/tools' && req.method === 'GET') return sendJson(res, 200, { tools: roster.tools.map((t) => ({ name: t.name, group: t.group, core: t.core, description: t.description })) });
     if (pathname === '/api/webhooks' && req.method === 'GET') return sendJson(res, 200, { deliveries: await webhooks.recent({ limit: Number(query.get('limit')) || 50 }) });
     if (req.method !== 'POST') return sendJson(res, 405, { error: 'POST only.' });
@@ -113,9 +152,33 @@ export async function createHermosoServer(opts = {}) {
       if (!String(b.message || '').trim()) return sendJson(res, 400, { error: 'Say something to the agent.' });
       return sendJson(res, 200, await agent.run({ message: String(b.message), sessionId: b.sessionId }));
     }
+    if (!b || typeof b !== 'object' || Array.isArray(b)) return sendJson(res, 400, { error: 'Send a JSON object.' });
+    if (pathname === '/api/access/keys') {
+      const r = await access.createKey({ kind: 'link', name: b.name, readOnly: boolOf(b.readOnly, 'readOnly'), tools: toolListOf(b.tools), expiresInMs: durationOf(b.expires) });
+      const origin = publicUrl || requestOrigin(req);
+      return sendJson(res, 200, { ...r, url: `${origin}/mcp/${r.key}`, note: 'Shown once. Paste the url into the connector settings of claude.ai or ChatGPT. Revoke it with POST /api/access/keys/<id>/revoke.' });
+    }
+    const rv = /^\/api\/access\/keys\/([a-f0-9]{12})\/revoke$/.exec(pathname);
+    if (rv) return (await access.revoke(rv[1])) ? sendJson(res, 200, { revoked: rv[1] }) : sendJson(res, 404, { error: 'No live key with that id.' });
+    if (pathname === '/api/access/pairing-codes') return sendJson(res, 200, { ...(await access.createPairingCode({ name: b.name, readOnly: boolOf(b.readOnly, 'readOnly'), tools: toolListOf(b.tools) })), note: 'Single use, valid for ten minutes. Enter it with this server\'s address where you are asked to pair a self-hosted Hermoso.' });
     if (pathname === '/api/agent/approve') return sendJson(res, 200, await agent.approve(String(b.token || ''), { sessionId: b.sessionId }));
     if (pathname === '/api/agent/reject') return sendJson(res, 200, await agent.reject(String(b.token || ''), { sessionId: b.sessionId }));
     return sendJson(res, 404, { error: 'Not found.' });
+  }
+
+  async function pair(req, res) {
+    if (req.method !== 'POST') return sendJson(res, 405, { error: 'POST only.' }, { allow: 'POST' });
+    if (pairBlocked(req)) return sendJson(res, 429, { error: 'Too many failed pairing attempts from this address. Try again later.' });
+    if (pairTableFull(req)) return sendJson(res, 429, { error: 'This server is refusing new pairing attempts for now after many failed ones. Try again later.' });
+    let b;
+    try { b = JSON.parse((await readRaw(req)).toString('utf8') || 'null'); } catch { return sendJson(res, 400, { error: 'Send JSON.' }); }
+    if (!b || typeof b !== 'object' || Array.isArray(b)) return sendJson(res, 400, { error: 'Send a JSON object.' });
+    if (!Array.isArray(b.tools) || !b.tools.length || b.tools.length > 2000 || !b.tools.every((x) => typeof x === 'string')) return sendJson(res, 400, { error: 'tools must be a non-empty list of tool names.' });
+    const r = await access.redeemPairingCode(String(b.code || ''), { tools: b.tools, available: roster.tools.map((t) => t.name), client: b.client });
+    if (!r) { pairFailed(req); return sendJson(res, 401, { error: 'This pairing code is not valid, was already used or has expired. Make a new one on your Hermoso server.' }); }
+    const served = roster.tools.filter((t) => keyAllows(r.record, t)).map((t) => t.name);
+    if (!served.length) { await access.revoke(r.record.id); return sendJson(res, 409, { error: 'This server has none of the tools that app uses, so nothing was paired.' }); }
+    return sendJson(res, 200, { token: r.key, id: r.record.id, tools: served, readOnly: r.record.readOnly, server: 'hermoso', version: VERSION });
   }
 
   /** <slug>.localhost (or <slug>.LAUNCH_BASE_DOMAIN) → the Launch runtime. */
@@ -163,6 +226,17 @@ export async function createHermosoServer(opts = {}) {
         req.url = rest + url.search;
         return freeTools(req, res);
       }
+      const linkKey = keyFromPath(pathname);
+      if (linkKey) {
+        const rec = await access.verify(linkKey);
+        if (!rec) return sendJson(res, 401, { error: 'This connector link is not valid, has expired or was revoked. Make a new one on your Hermoso server.' });
+        return await mcp(req, res, rec);
+      }
+      if (pathname === '/relay/pair') return await pair(req, res);
+      if (pathname === '/mcp' && !authorized(req) && looksLikeAccessKey(bearerOf(req))) {
+        const rec = await access.verify(bearerOf(req));
+        if (rec) return await mcp(req, res, rec);
+      }
       if (pathname === '/mcp' || pathname.startsWith('/api/')) {
         if (!authorized(req)) return sendJson(res, 401, { error: 'Missing or wrong bearer token.' }, { 'www-authenticate': 'Bearer' });
         return pathname === '/mcp' ? await mcp(req, res) : await api(req, res, pathname, url.searchParams);
@@ -184,7 +258,7 @@ export async function createHermosoServer(opts = {}) {
   let builder = null;
 
   return {
-    server, roster, agent, token, webhooks, launchRuntime: launchRt, runWorkerOnce, publishCtx, files, listedTools,
+    server, roster, agent, token, webhooks, access, launchRuntime: launchRt, runWorkerOnce, publishCtx, files, listedTools,
     tokenNote: generated ? `Generated an access token for /mcp and /api (saved in ${tokenFile}): ${token}` : null,
     async listen({ host = env.HOST || '0.0.0.0' } = {}) {
       await new Promise((resolve, reject) => { server.once('error', reject); server.listen(port, host, resolve); });
