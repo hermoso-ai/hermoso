@@ -97,6 +97,7 @@ code without a checkout.
 | | |
 | --- | --- |
 | `POST /mcp` | the MCP server over Streamable HTTP, every tool (bearer token) |
+| `POST /mcp/<key>` | the same server for claude.ai and ChatGPT custom connectors: a connector link (below) |
 | `POST /api/agent/chat` | the agent: `{ message, sessionId? }` → reply, results and any actions waiting for a yes |
 | `/webhooks/...` | verified webhooks for Meta, WhatsApp, LINE, Telegram, email providers, Twilio, Telnyx, Stripe, Shopify and more |
 | `/tools/` | 50 free marketing tools (ad copy, hooks, mockups, calculators) |
@@ -132,6 +133,29 @@ campaign spending over budget".
 
 From a checkout, use `"command": "node", "args": ["/path/to/hermoso/packages/mcp/bin/hermoso.js", "mcp"]` instead, or
 point any MCP client at your server's `/mcp` with its bearer token.
+
+**Claude.ai and ChatGPT custom connectors** cannot send a bearer header, so give them a connector link: a separate key
+in the URL. It opens the MCP server and nothing else: it is not accepted on `/api`, by the agent or on `/files` (tool
+results still carry their own signed file links). It can be read-only, limited to named tools or set to expire, and is
+revoked on its own. Read-only means the tools that only read: nothing is published, sent, changed, deleted or spent on
+ads, though those tools still read your data and can run paid lookups on your model keys. Only the key's hash is stored. The server needs a public HTTPS
+address (your own reverse proxy, or a tunnel to port 3000); set `HERMOSO_PUBLIC_URL` to it so the printed link is
+right, and `TRUST_PROXY=1` so the server sees each caller's own address. Run the CLI against the server's data
+directory: `./data` in a checkout (the CLI's own default is `~/.hermoso`).
+
+```sh
+node packages/mcp/bin/hermoso.js access create --name claude --read-only --data ./data   # prints https://<server>/mcp/hck_... once
+node packages/mcp/bin/hermoso.js access --data ./data                                     # list links
+node packages/mcp/bin/hermoso.js access revoke <id> --data ./data
+```
+
+Add `--tools get_brand,list_scheduled` to limit a link to those tools and `--expires 30d` to let it lapse. Under Docker,
+run the same commands with `docker compose exec hermoso node packages/mcp/bin/hermoso.js ...`. Add the link as a custom
+connector with no authentication: in claude.ai under Settings, Connectors, Add custom connector; in ChatGPT under
+Plugins, Add, Add custom MCP server, with Authentication set to "No authentication". Anyone with the link can use the
+tools it allows, so keep it private and revoke it when you stop using it. The key is part of the URL, so it also
+appears in your proxy's or tunnel's access logs: revoke it if those logs are shared. The CLI writes to the same data
+directory as the server (`--data` or `HERMOSO_DATA_DIR`), and a running server picks up a link made or revoked there.
 
 Anything that publishes, sends, spends money or deletes first comes back with exactly what would happen, and runs only
 when it is repeated with the user's yes.
