@@ -2,7 +2,7 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.hermoso-ai/hermoso-ads-manager",
   "title": "Hermoso: Ads Manager",
-  "description": "AI marketing agent for paid ads: run campaigns on 14 ad platforms and read your web analytics.",
+  "description": "AI marketing agent for paid ads: run campaigns on 15 ad platforms and read your web analytics.",
   "version": "1.0.1",
   "websiteUrl": "https://hermoso.ai/mcp/",
   "repository": {

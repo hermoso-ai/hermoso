@@ -3,7 +3,8 @@ import { createRequire } from 'node:module';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { withToolListCache } from './list-cache.mjs';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
-import { SUPPORTED_PROTOCOL_VERSIONS, LATEST_PROTOCOL_VERSION } from '@modelcontextprotocol/sdk/types.js';
+import { SUPPORTED_PROTOCOL_VERSIONS, LATEST_PROTOCOL_VERSION, ListToolsRequestSchema, CallToolRequestSchema } from '@modelcontextprotocol/sdk/types.js';
+import { Server as LowLevelServer } from '@modelcontextprotocol/sdk/server/index.js';
 import { registerTools, warmFocusedScopes, MCP_INSTRUCTIONS, instructionsFor, parseToolScope, DEFAULT_TOOL_GROUPS, anonDiscoveryGroups, widgetHostScope, withFirstRunLine, firstRunOffers } from './tools.mjs';
 import { chatgptExtRequested } from './openai-extensions.mjs';
 import { CURATED_SCOPES, isCuratedToken, mcpPathScope } from './directory-curated.mjs';
@@ -13,7 +14,7 @@ import { installAnswerStates } from './answer-states.mjs';
 import { isReadOnlyGrant, readOnlyToolServer } from './grant-scope.mjs';
 
 const PKG_VERSION = (() => { const r = createRequire(import.meta.url); for (const p of ['../cli/package.json', '../package.json']) { try { const v = r(p).version; if (v) return v; } catch {} } return '0.0.0'; })();
-export function mountRemoteMcp(app, { verifyBearer, publicBaseUrl, onSessionStart = null, onSessionEnd = null, onAnonDiscovery = null, onFirstCall = null, onConnectEvent = null, firstRunFor = null, sessionSecret = null } = {}) {
+export function mountRemoteMcp(app, { verifyBearer, publicBaseUrl, onSessionStart = null, onSessionEnd = null, onAnonDiscovery = null, onFirstCall = null, onConnectEvent = null, firstRunFor = null, sessionSecret = null, selfhostRelay = null } = {}) {
   const connectEvent = (req, evt) => { if (typeof onConnectEvent !== 'function') return; try { onConnectEvent({ ua: String(req?.headers?.['user-agent'] || '').slice(0, 160), ...evt }); } catch {} };
   if ((process.env.HERMOSO_MCP_REMOTE ?? process.env.HEIST_MCP_REMOTE) !== '1') return false;
   if (typeof verifyBearer !== 'function') {
@@ -296,6 +297,13 @@ const inflightNameOf = (body) => { const msgs = Array.isArray(body) ? body : [bo
   const handleMcp = async (req, res) => {
     const auth = req.headers.authorization || '';
     const token = (/^Bearer[ \t]+(\S+)[ \t]*$/i.exec(auth) || [])[1] || '';
+    if (selfhostRelay && token.startsWith('hsr_')) {
+      let out;
+      try { out = await selfhostRelay.serve(req, res, token, String(toolsParamOf(req) || '').toLowerCase(), { sdk: { Server: LowLevelServer, StreamableHTTPServerTransport, ListToolsRequestSchema, CallToolRequestSchema } }); }
+      catch { if (!res.headersSent) res.status(502).json({ jsonrpc: '2.0', error: { code: -32000, message: 'Hermoso could not pass this request to your server. Try again.' }, id: null }); return; }
+      if (out === 'handled') return;
+      return challenge(res, req);
+    }
     const didWork = methodsOf(req.body).includes('tools/call');
     let storeDown = false;
     const user = token ? await verifyBearer(token, { stamp: didWork }).catch(() => { storeDown = true; return null; }) : null;
@@ -320,14 +328,9 @@ const inflightNameOf = (body) => { const msgs = Array.isArray(body) ? body : [bo
     if (modern.handles(req)) return modern.serve(req, res, token, user);
 
     if (req.method === 'GET') {
-      if (draining) {
-        res.set('Retry-After', '1');
-        return res.status(503).json({ error: 'This instance is handing over to a new one: reopen the stream (it reconnects to the new instance). Tool calls (POST) are unaffected.' });
-      }
-      if (openGetStreams >= GET_STREAM_MAX) {
-        res.set('Retry-After', '30');
-        return res.status(503).json({ error: `This instance already holds ${openGetStreams} open notification streams — retry the stream in 30s. Tool calls (POST) are unaffected.` });
-      }
+      const refuseStream = (why) => { res.set('Allow', 'POST, DELETE'); return res.status(405).json({ error: `${why} Tool calls (POST) are unaffected.` }); };
+      if (draining) return refuseStream('This instance is handing over to a new one, so it opens no notification stream; the next request reaches the new instance.');
+      if (openGetStreams >= GET_STREAM_MAX) return refuseStream(`This instance already holds ${openGetStreams} open notification streams, so it opens no more for now.`);
       openGetStreams++;
       const t = setTimeout(() => { try { res.end(); } catch {} }, GET_STREAM_MS); if (t && typeof t.unref === 'function') t.unref();
       openGetResponses.add(res);

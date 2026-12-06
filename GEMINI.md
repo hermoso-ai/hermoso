@@ -7,19 +7,19 @@ Hermoso is an AI marketing agent and AI ad generator, run from your own AI agent
 - Research the ads already winning: competitor teardowns, the Meta, Google and LinkedIn ad libraries, organic search on TikTok, Instagram, YouTube, Reddit and Threads, and creator search.
 - Create on-brand image and video ads: plan, render, remix, dub, reframe, upscale, stitch.
 - Publish and schedule to the user's own channels: Facebook, Instagram, Threads, TikTok, YouTube, X, LinkedIn, Pinterest, Bluesky, Telegram, WordPress, the Shopify blog, Webflow, Wix, Discord, Slack, Whop and Google Business Profile. Message people on WhatsApp.
-- Build and manage paid campaigns on Meta, Google Ads, TikTok Ads, LinkedIn Ads, Reddit Ads, X Ads, Pinterest Ads, Snapchat Ads, Microsoft Advertising, Apple Search Ads, ChatGPT Ads, AppLovin Ads, Amazon Ads and Outbrain Ads. Everything is created paused and read back before it is reported.
+- Build and manage paid campaigns on Meta, Google Ads, TikTok Ads, LinkedIn Ads, Reddit Ads, X Ads, Pinterest Ads, Snapchat Ads, Microsoft Advertising, Apple Search Ads, ChatGPT Ads, AppLovin Ads, Amazon Ads, Outbrain Ads and Taboola Ads. Everything is created paused and read back before it is reported.
 - Launch a site: host what you built on your own domain, with email on that domain and payments.
 
 ## Setup
 
 Everything runs through the `hermoso` CLI in the shell, so no tool list is loaded into the session and nothing costs context until it runs.
 
-1. Sign in once: `npx -y hermoso@0.1.712 auth login` opens a browser. On a machine with no browser, `npx -y hermoso@0.1.712 auth login --device` shows a link and a short code to approve on your phone instead. Only if nothing can open a link, create a key in the app under MCP & CLI and pipe it to `npx -y hermoso@0.1.712 auth login --token -` (it reads the key from stdin, or asks for it without showing it). Never put the key itself on the command line, where it stays in shell history.
+1. Sign in once: `npx -y hermoso@0.1.714 auth login` opens a browser. On a machine with no browser, `npx -y hermoso@0.1.714 auth login --device` shows a link and a short code to approve on your phone instead. Only if nothing can open a link, create a key in the app under MCP & CLI and pipe it to `npx -y hermoso@0.1.714 auth login --token -` (it reads the key from stdin, or asks for it without showing it). Never put the key itself on the command line, where it stays in shell history.
 2. No account yet? Sign up at https://app.hermoso.ai and set up a profile (a website, a social handle or a short description is enough).
 
 ## How to work
 
-- Run commands as `npx -y hermoso@0.1.712 <command>`, or `hermoso <command>` after `npm install -g hermoso@0.1.712`.
+- Run commands as `npx -y hermoso@0.1.714 <command>`, or `hermoso <command>` after `npm install -g hermoso@0.1.714`.
 - `hermoso capabilities` lists model ids, exact credit costs and live durations.
 - Every tool is reachable: `hermoso tools --search <what you want>` finds one, `hermoso tools <name>` prints its arguments, `hermoso call <name> --json '{...}'` runs it.
 - `hermoso call` reaches tools that spend real money or publish. Never buy or renew a domain, take a payment, issue a refund, pay creators, publish a page or a post, buy credits, or change the plan without the user's explicit yes to that exact action in this conversation. Turning on or raising ad spend still takes `confirm:true`, but follow the user's preference: if they've told you to act on your own, go ahead; otherwise check in first (show the campaign name and daily budget).
