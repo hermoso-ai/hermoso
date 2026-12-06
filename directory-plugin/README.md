@@ -1,27 +1,33 @@
 # Hermoso for Claude
 
 Research the ads already working in any market, report on your own ad accounts and website analytics, publish and
-schedule your own posts, and run creator campaigns, all from Claude. Requires a Hermoso account (free to start).
+schedule your own posts, build and manage your own Meta, Google Ads and TikTok campaigns, run creator campaigns, and put
+your own website live with your domain, email forwarding and
+payments, all from Claude. Requires a Hermoso account (free to start).
 
-This plugin bundles four Hermoso connections, each limited to one job:
+This plugin bundles six Hermoso connections, each limited to one job:
 
 | Connection | What it does |
 | --- | --- |
 | Hermoso Ad Research | Reads the Meta, Google and LinkedIn ad libraries and organic TikTok, Instagram, YouTube, Reddit and Threads posts, breaks down video ads, and checks ad copy against Meta's advertising standards. Read-only. |
 | Hermoso Ads Reporting | Reads performance from your own ad accounts (Meta, Google Ads, LinkedIn, TikTok, Microsoft Advertising, Reddit, Pinterest, X and ChatGPT Ads) plus Google Analytics 4 and Search Console. Read-only. |
+| Hermoso Ads Manager | Builds and manages campaigns on your own Meta, Google Ads and TikTok ad accounts: campaigns, ad sets and ad groups, ads, keywords and budgets, switching them on or off and deleting them. Everything is created paused; each change is shown as a preview and runs only after you approve it. It does not serve or sell advertising and changes no billing. |
 | Hermoso Social Scheduler | Publishes and schedules your own posts to your own connected accounts, and shows what is queued and how published posts performed; each post and change is shown as a preview and runs only after you approve it. |
 | Hermoso Creator Campaigns | Finds creators in a niche, runs campaigns that pay creators for posts, and reviews what they submit. Payouts are made in the Hermoso app, never from here. |
+| Hermoso Launch Your Business | Puts the website files you provide live on Hermoso hosting, connects your domain, manages DNS and email forwarding on a domain registered through Hermoso, sets up payments on the site through Stripe, and reports visits, sign-ups and payments; each publish and change is shown as a preview and runs only after you approve it. Nothing is bought from here. |
 
 None of them generates images, video or audio. Want only one job? Each connection is also its own plugin: Hermoso Ad
-Research, Hermoso Ads Reporting, Hermoso Social Scheduler and Hermoso Creator Campaigns.
+Research, Hermoso Ads Reporting, Hermoso Ads Manager, Hermoso Social Scheduler, Hermoso Creator Campaigns and Hermoso Launch
+Your Business.
 
 ## What is in this plugin
 
-- **Four remote MCP servers** on `app.hermoso.ai`: `https://app.hermoso.ai/mcp?tools=directory-research`,
-  `?tools=directory-reports`, `https://app.hermoso.ai/mcp/scheduler-plugin` and `?tools=directory-creators`. Nothing is installed on
+- **Six remote MCP servers** on `app.hermoso.ai`: `https://app.hermoso.ai/mcp?tools=directory-research`,
+  `?tools=directory-reports`, `https://app.hermoso.ai/mcp/ads-manager`, `https://app.hermoso.ai/mcp/scheduler-plugin`, `?tools=directory-creators` and
+  `https://app.hermoso.ai/mcp/launch`. Nothing is installed on
   your machine, no command runs locally and no key is stored: the first time a tool from one of them runs you sign
   in with your Hermoso account in the browser (in Claude Code, `/mcp` and then the server's name).
-- **Thirteen skills** that teach Claude how to use them well:
+- **Seventeen skills** that teach Claude how to use them well:
 
 | Skill | Use it for |
 | --- | --- |
@@ -31,6 +37,8 @@ Research, Hermoso Ads Reporting, Hermoso Social Scheduler and Hermoso Creator Ca
 | `ad-policy-check` | Check ad copy against Meta's Advertising Standards, with compliant rewrites |
 | `ads-report` | One table across every connected ad platform, with the gaps named honestly |
 | `campaign-analyst` | What to scale, pause, fix and test next, with a data floor that refuses a verdict on thin data |
+| `build-a-campaign` | Build a paused Meta, Google Ads or TikTok campaign from creative you supply |
+| `run-live-campaigns` | Switch campaigns on or off, change budgets, edit ads and delete, each with your yes |
 | `site-analytics` | Google Analytics 4, Search Console queries and Keyword Planner volumes |
 | `setup-check` | What is connected, which accounts this brand may post to, and what to fix first |
 | `approval-checkpoints` | Approve the exact post, account and time before anything publishes |
@@ -38,6 +46,8 @@ Research, Hermoso Ads Reporting, Hermoso Social Scheduler and Hermoso Creator Ca
 | `find-creators` | Rank creators in a niche, save a shortlist and track outreach |
 | `run-creator-campaign` | Brief, payout model, draft, preview, go live and invite, each step with your yes |
 | `review-campaign-posts` | Approve, reject or request changes on submitted posts, and read the campaign report |
+| `launch-a-site` | Publish the site you wrote, change it, roll it back, check it, and read its results |
+| `domain-email-payments` | Connect a domain, edit DNS records, forward email, and set up payments on the site |
 
 ## Ask in your own words
 
@@ -45,8 +55,10 @@ Research, Hermoso Ads Reporting, Hermoso Social Scheduler and Hermoso Creator Ca
 - "How did my Meta and Google ads do in the last 14 days, and what should I pause?"
 - "Turn https://... into a LinkedIn post and an X Article for this week."
 - "Find TikTok creators in home espresso and set up a campaign paying per 1,000 views."
+- "Put the landing page we just wrote live and connect www.mybakery.com to it."
+- "Build a paused Meta campaign for this photo at $20 a day in Toronto."
 
-Nothing is published, scheduled, sent or changed unless you say yes to it: the Social Scheduler and Creator Campaigns servers answer every such call with a preview first, and run it only after you approve it (in a confirmation form, or with the preview's single-use code).
+Nothing is published, scheduled, sent or changed unless you say yes to it: the Ads Manager, Social Scheduler, Creator Campaigns and Launch Your Business servers answer every such call with a preview first, and run it only after you approve it (in a confirmation form, or with the preview's single-use code).
 
 ## What it sends and stores
 
@@ -55,12 +67,14 @@ Your Hermoso workspace keeps your sign-in, your brand profile, your connections,
 you queue, the files you upload, your campaigns, and a log of the calls that used credits. The plugin reads nothing
 from your computer and no environment variable or local credential.
 
-**Who writes the answers.** Competitor lists, teardowns, research summaries, video breakdowns, ad-policy verdicts
-and any caption you ask Hermoso to fit to each channel are written by an AI model run by Hermoso AI. Ad-library rows,
+**Who writes the answers.** Competitor lists, teardowns, research summaries, video breakdowns, ad-policy verdicts,
+any caption you ask Hermoso to fit to each channel, and the business check before a site takes payments are written by an
+AI model run by Hermoso AI. Your website is the files you provide; Hermoso hosts them and writes none of them. Ad-library rows,
 ad and analytics numbers, and creator stats come straight from the platforms.
 
-Searches use Hermoso credits from your account, and so do posts on X at X's per-post price; reports and other posts
-use none. Nothing is bought from inside Claude.
+Searches use Hermoso credits from your account, and so do posts on X at X's per-post price; reports, other posts and
+managing campaigns use none. Ad spend is billed by Meta, Google or TikTok to your own ad account. Nothing is bought from
+inside Claude.
 
 ## Creator data
 

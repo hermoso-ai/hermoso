@@ -312,7 +312,7 @@ function skillRoots() {
   const base = existsSync(path.join(server, 'package.json')) ? server : path.join(HERE, '..');
   return { cli: path.join(base, 'skills'), plugin: path.join(base, 'directory-plugin', 'skills'), mcpOnly: path.join(base, 'mcp-skills'), curated: path.join(base, 'directory-plugins') };
 }
-export const CURATED_SKILL_DIRS = Object.freeze({ 'directory-research': 'ad-research', 'directory-scheduler': 'social-scheduler', 'directory-scheduler-plugin': 'social-scheduler', 'directory-reports': 'ads-reporting', 'directory-creators': 'creator-campaigns' });
+export const CURATED_SKILL_DIRS = Object.freeze({ 'directory-research': 'ad-research', 'directory-scheduler': 'social-scheduler', 'directory-scheduler-plugin': 'social-scheduler', 'directory-reports': 'ads-reporting', 'directory-creators': 'creator-campaigns', 'directory-launch': 'launch-your-business', 'directory-ads-manager': 'ads-manager' });
 export const CURATED_SKILL_EXTRA = Object.freeze({ 'directory-scheduler': Object.freeze(['inbox-replies']) });
 const NAME_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 export function parseFrontmatter(text) {

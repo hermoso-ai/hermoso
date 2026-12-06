@@ -8,10 +8,10 @@ export const VOICE_TOOL_ALSO = Object.freeze(['retell', 'elevenlabs', 'telnyx'])
 export const CALENDAR_TOOL_RE = /calendar_event|^list_calendars$|^calendar_free_busy$|^find_meeting_slots$/;
 export const CALENDAR_TOOL_ALSO = Object.freeze(['google_calendar']);
 export const CONVERSION_HUB_TOOL_RE = /^(send_conversion_event|conversion_events|conversion_destinations|conversion_insights)$/;
-export const CONVERSION_HUB_ALSO = Object.freeze(['tiktok_ads', 'linkedin', 'snapchat_ads', 'reddit_ads', 'pinterest_ads', 'x_ads', 'microsoft_ads', 'openai_ads', 'applovin_ads', 'google_ads', 'amazon_ads', 'taboola_ads', 'outbrain_ads', 'trade_desk', 'attentive', 'impact', 'awin', 'klaviyo', 'google_analytics', 'hubspot', 'salesforce', 'mailchimp']);
+export const CONVERSION_HUB_ALSO = Object.freeze(['tiktok_ads', 'linkedin', 'snapchat_ads', 'reddit_ads', 'pinterest_ads', 'x_ads', 'microsoft_ads', 'openai_ads', 'applovin_ads', 'google_ads', 'amazon_ads', 'taboola_ads', 'outbrain_ads', 'trade_desk', 'attentive', 'impact', 'awin', 'klaviyo', 'google_analytics', 'hubspot', 'salesforce', 'mailchimp', 'criteo', 'spotify_ads', 'highlevel']);
 export const CAMPAIGN_PROFIT_TOOL_RE = /^(campaign_profit|set_profit_settings|upload_campaign_results)$/;
 export const CAMPAIGN_PROFIT_ALSO = Object.freeze(['google_ads', 'openai_ads', 'tiktok_ads', 'linkedin', 'microsoft_ads', 'pinterest_ads', 'reddit_ads', 'snapchat_ads', 'x_ads', 'apple_ads']);
-export const AD_CHANGE_TOOL_RE = /^(stage_ad_change|list_ad_changes|get_ad_change|confirm_ad_change|discard_ad_change)$/;
+export const AD_CHANGE_TOOL_RE = /^(stage_ad_change|list_ad_changes|get_ad_change|confirm_ad_change|discard_ad_change|restage_ad_change)$/;
 export const AD_CHANGE_ALSO = Object.freeze(['google_ads', 'tiktok_ads', 'linkedin', 'microsoft_ads', 'pinterest_ads', 'reddit_ads', 'snapchat_ads', 'x_ads', 'apple_ads', 'openai_ads', 'amazon_ads', 'applovin_ads']);
 export const AUTOMATION_TOOL_RE = /^(list_automations|get_automation|set_automation_status|update_automation|delete_automation|automation_runs|test_automation|backtest_automation|automation_controls|manage_automation_templates|create_boost_automation)$/;
 export const ADS_OPS_TOOL_RE = /^(check_ad_account_health|list_ads_alerts|set_ad_campaigns_status|manage_ad_leads|campaign_result_metrics)$/;
@@ -67,10 +67,13 @@ export const TOOL_PROVIDER_RULES = [
   [/intercom/, 'intercom'],
   [/vercel/, 'vercel'],
   [/notion/, 'notion'],
+  [/asana/, 'asana'],
   [/canva/, 'canva'],
   [/klaviyo/, 'klaviyo'],
   [/mailchimp/, 'mailchimp'],
   [/woocommerce/, 'woocommerce'],
+  [/paddle/, 'paddle'],
+  [/chargebee/, 'chargebee'],
   [/youtube/, 'youtube'],
   [/google_business|business_location|^list_business_(categories|attributes)$|^business_google_updated$|^manage_business_(photos|action_links|verification|food_menus)$|^update_business_attributes$|^search_google_listings$/, 'google_business'],
   [/_drive_|^list_drive|^get_drive|^create_drive|^save_to_drive$|^export_swipefile_deck$|_doc$|^read_doc|^create_doc|^update_doc|^append_to_doc|sheet/, 'google_drive'],
@@ -165,11 +168,14 @@ export const CANVA_DARK_TOOLS = Object.freeze(['save_to_canva', 'list_canva_desi
 export const AMAZON_ADS_DARK_TOOLS = Object.freeze(['list_amazon_ads_profiles', 'list_amazon_ads_campaigns', 'create_amazon_ads_campaign', 'create_amazon_ads_ad_group', 'add_amazon_ads_keywords', 'create_amazon_ads_product_ads', 'set_amazon_ads_status', 'set_amazon_ads_budget', 'update_amazon_ads_object', 'delete_amazon_ads_object', 'amazon_ads_report', 'add_amazon_ads_targets', 'create_amazon_ads_portfolio', 'amazon_ads_recommendations', 'check_amazon_ads_product_eligibility']);
 export const EMAIL_DARK_TOOLS = Object.freeze(['list_email_mailboxes', 'send_email', 'add_email_leads', 'list_email_leads', 'update_email_lead', 'remove_email_leads', 'save_email_sequence', 'list_email_sequences', 'enroll_email_leads', 'set_email_sequence_status', 'stop_email_lead', 'delete_email_sequence', 'list_email_replies', 'get_email_conversation', 'run_email_sequences', 'set_email_mailbox', 'detect_mailbox_settings', 'set_email_sender', 'manage_email_suppressions', 'list_email_drafts', 'review_email_drafts', 'save_email_attachment', 'label_email_reply', 'email_pipeline', 'draft_email_reply', 'list_reply_drafts', 'review_reply_draft', 'find_lead_facts', 'verify_emails', 'verify_email', 'test_inbox_placement', 'sync_email_replies_to_hubspot', 'set_email_reply_settings', 'list_email_folders', 'manage_email_folder', 'search_email', 'get_email_thread', 'update_email', 'save_email_draft', 'send_email_draft', 'reply_to_email', 'forward_email', 'manage_scheduled_emails', 'manage_email_signatures', 'manage_email_send_as', 'search_address_book']);
 export const WECHAT_DARK_TOOLS = Object.freeze(['read_wechat_inbox', 'send_wechat_message', 'wechat_account']);
+export const ASANA_DARK_TOOLS = Object.freeze(['list_asana_projects', 'list_asana_tasks', 'create_asana_tasks', 'update_asana_task', 'comment_on_asana_task']);
+export const PADDLE_DARK_TOOLS = Object.freeze(['paddle_report', 'list_paddle_transactions', 'list_paddle_subscriptions']);
+export const CHARGEBEE_DARK_TOOLS = Object.freeze(['chargebee_report', 'list_chargebee_transactions', 'list_chargebee_subscriptions']);
 export const PHONE_PLATFORM_DARK_TOOLS = Object.freeze(['phone_service_status', 'activate_phone_service', 'deactivate_phone_service']);
 export const CALENDAR_DARK_TOOLS = Object.freeze(['list_calendars', 'list_calendar_events', 'get_calendar_event', 'create_calendar_event', 'update_calendar_event', 'delete_calendar_event', 'respond_to_calendar_event', 'calendar_free_busy', 'find_meeting_slots']);
-export const FLAGGED_OFF_TOOLS = new Set(['reangle_video', ...WHOP_DARK_TOOLS, ...CANVA_DARK_TOOLS, ...AMAZON_ADS_DARK_TOOLS, ...EMAIL_DARK_TOOLS, ...WECHAT_DARK_TOOLS, ...CALENDAR_DARK_TOOLS, ...PHONE_PLATFORM_DARK_TOOLS]);
+export const FLAGGED_OFF_TOOLS = new Set(['reangle_video', ...WHOP_DARK_TOOLS, ...CANVA_DARK_TOOLS, ...AMAZON_ADS_DARK_TOOLS, ...EMAIL_DARK_TOOLS, ...WECHAT_DARK_TOOLS, ...ASANA_DARK_TOOLS, ...PADDLE_DARK_TOOLS, ...CHARGEBEE_DARK_TOOLS, ...CALENDAR_DARK_TOOLS, ...PHONE_PLATFORM_DARK_TOOLS]);
 export const DARK_TOOL_GATE = Object.freeze(Object.fromEntries([...WHOP_DARK_TOOLS.map((n) => [n, 'whop']), ...CANVA_DARK_TOOLS.map((n) => [n, 'canva']), ...AMAZON_ADS_DARK_TOOLS.map((n) => [n, 'amazon_ads']),
-  ...EMAIL_DARK_TOOLS.map((n) => [n, 'mail']), ...WECHAT_DARK_TOOLS.map((n) => [n, 'wechat']), ...CALENDAR_DARK_TOOLS.map((n) => [n, 'calendar']), ...PHONE_PLATFORM_DARK_TOOLS.map((n) => [n, 'phone_platform'])]));
+  ...EMAIL_DARK_TOOLS.map((n) => [n, 'mail']), ...WECHAT_DARK_TOOLS.map((n) => [n, 'wechat']), ...ASANA_DARK_TOOLS.map((n) => [n, 'asana']), ...PADDLE_DARK_TOOLS.map((n) => [n, 'paddle']), ...CHARGEBEE_DARK_TOOLS.map((n) => [n, 'chargebee']), ...CALENDAR_DARK_TOOLS.map((n) => [n, 'calendar']), ...PHONE_PLATFORM_DARK_TOOLS.map((n) => [n, 'phone_platform'])]));
 export function darkToolsUnder(flags) {
   const f = flags && typeof flags === 'object' ? flags : {};
   return new Set([...FLAGGED_OFF_TOOLS].filter((n) => !(DARK_TOOL_GATE[n] && (f[DARK_TOOL_GATE[n]] === true || f[n] === true))));

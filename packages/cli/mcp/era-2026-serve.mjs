@@ -155,9 +155,10 @@ export function serveModernFactory(deps) {
       if (!e) return;
       const ac = new AbortController();
       res.on('close', () => { if (!res.writableEnded) ac.abort(); });
-      const forward = async (m, params, opts = {}) => {
+      const forward = async (m, params, { absent, ...opts } = {}) => {
         const r = await inner(e, req, token, m, params, { signal: ac.signal, ...opts });
         if (r.aborted) return null;
+        if (r.rpcError && r.rpcError.code === E.ERR.METHOD_NOT_FOUND && absent !== undefined) return absent;
         if (r.rpcError) { fail(id, r.rpcError, r.rpcError.code === E.ERR.METHOD_NOT_FOUND ? 404 : 200); return null; }
         return r.result;
       };
@@ -176,7 +177,7 @@ export function serveModernFactory(deps) {
         }
         case 'tools/call': return toolsCall(e, req, res, token, user, id, p, caps, ac, fail, done);
         case 'resources/list': {
-          const r = await forward('resources/list', p.cursor ? { cursor: p.cursor } : {}); if (!r) return;
+          const r = await forward('resources/list', p.cursor ? { cursor: p.cursor } : {}, { absent: { resources: [] } }); if (!r) return;
           const rows = p.cursor ? [] : E.skillResourceRows(await skillsOf(e, req, token));
           return done(id, method, { ...r, resources: [...(r.resources || []), ...rows] });
         }
@@ -187,11 +188,12 @@ export function serveModernFactory(deps) {
             if (!contents) return fail(id, { code: E.ERR.INVALID_PARAMS, message: `Unknown resource: ${uri.slice(0, 200)}` });
             return done(id, method, { contents }, { cacheScope: 'public' });
           }
-          const r = await forward('resources/read', { uri }); if (!r) return;
+          const r = await forward('resources/read', { uri }, { absent: false }); if (r === null) return;
+          if (r === false) return fail(id, { code: E.ERR.INVALID_PARAMS, message: `Unknown resource: ${uri.slice(0, 200)}` });
           return done(id, method, r);
         }
         case 'resources/templates/list': case 'prompts/list': {
-          const r = await forward(method, p.cursor ? { cursor: p.cursor } : {}); if (!r) return;
+          const r = await forward(method, p.cursor ? { cursor: p.cursor } : {}, method === 'resources/templates/list' ? { absent: { resourceTemplates: [] } } : {}); if (!r) return;
           return done(id, method, r);
         }
         case 'prompts/get': case 'completion/complete': {
