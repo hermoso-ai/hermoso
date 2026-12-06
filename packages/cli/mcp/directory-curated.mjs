@@ -460,7 +460,7 @@ const DIRECTORY_FOCUSED = Object.freeze({
   ]),
 });
 
-export const SUITE_TOKEN = 'directory-suite';
+export const SUITE_SET_ID = 'directory-suite';
 export const SUITE_FROM = Object.freeze(['directory-scheduler', 'directory-research', 'directory-reports', 'directory-ads-manager', 'directory-creators', 'directory-launch']);
 export const SUITE_EXTRA = Object.freeze([
   'list_shopify_stores',
@@ -702,10 +702,10 @@ export const SUITE_EXTRA = Object.freeze([
 ]);
 export const DIRECTORY_CURATED = Object.freeze({
   ...DIRECTORY_FOCUSED,
-  [SUITE_TOKEN]: Object.freeze([...new Set([...SUITE_FROM.flatMap((t) => DIRECTORY_FOCUSED[t]), ...SUITE_EXTRA])]),
+  [SUITE_SET_ID]: Object.freeze([...new Set([...SUITE_FROM.flatMap((t) => DIRECTORY_FOCUSED[t]), ...SUITE_EXTRA])]),
 });
 export function curatedSourceTok(tok, name, has) {
-  if (tok !== SUITE_TOKEN || has(tok)) return tok;
+  if (tok !== SUITE_SET_ID || has(tok)) return tok;
   for (const t of SUITE_FROM) if (DIRECTORY_FOCUSED[t].includes(name) && has(t)) return t;
   return tok;
 }
@@ -940,7 +940,7 @@ export function curatedDef(def, name, tok = null) {
   if (!per) { per = new Map(); _curatedDefs.set(def, per); }
   const mk = name + '\0' + (tok || '');
   if (per.has(mk)) return per.get(mk);
-  const de = row.de || (tok === SUITE_TOKEN && !row.ro);
+  const de = row.de || (tok === SUITE_SET_ID && !row.ro);
   const annotations = { ...(def.annotations && typeof def.annotations === 'object' ? def.annotations : {}), title: row.t, readOnlyHint: row.ro, destructiveHint: de };
   const o = { ...def, title: row.t, description: curatedDescription(name, tok), annotations };
   const narrow = curatedNarrowOf(tok, name);
@@ -962,7 +962,7 @@ export const CURATED_NARROW = Object.freeze({
       resourceName: Object.freeze({ drop: true, why: 'delete_google_ads_object takes the campaign, ad group, ad or keyword ids on this connection.' }),
     }),
   }),
-  [SUITE_TOKEN]: Object.freeze({
+  [SUITE_SET_ID]: Object.freeze({
     create_linkedin_ads_campaign_group: Object.freeze({ status: Object.freeze({ keep: Object.freeze(["DRAFT","PAUSED"]), why: 'create_linkedin_ads_campaign_group creates a campaign group as DRAFT or PAUSED on this connection; switching it on is set_linkedin_ads_status, a separate step with its own preview.' }) }),
     create_linkedin_ads_campaign: Object.freeze({ status: Object.freeze({ keep: Object.freeze(["DRAFT","PAUSED"]), why: 'create_linkedin_ads_campaign creates a campaign as DRAFT or PAUSED on this connection; switching it on is set_linkedin_ads_status, a separate step with its own preview.' }) }),
     create_linkedin_ads_creative: Object.freeze({ intendedStatus: Object.freeze({ keep: Object.freeze(["DRAFT","PAUSED"]), why: 'create_linkedin_ads_creative creates an ad as DRAFT or PAUSED on this connection; switching it on is set_linkedin_ads_status with level creative, a separate step with its own preview.' }) }),

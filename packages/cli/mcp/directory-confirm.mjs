@@ -1,5 +1,5 @@
 import { createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
-import { DIRECTORY_CURATED, DIRECTORY_CURATED_DEFS, SUITE_TOKEN } from './directory-curated.mjs';
+import { DIRECTORY_CURATED, DIRECTORY_CURATED_DEFS, SUITE_SET_ID } from './directory-curated.mjs';
 
 export const CONFIRM_ARG = 'confirmationCode';
 export const CONFIRM_TTL_MS = 10 * 60 * 1000;
@@ -11,17 +11,17 @@ export const CONFIRM_GATED = Object.freeze({
   'directory-creators': Object.freeze(['update_creator_campaign', 'creator_campaign_link', 'bulk_invite_creators', 'email_campaign_creator', 'review_campaign_creator', 'review_campaign_post']),
   'directory-launch': Object.freeze(['publish_page', 'update_page', 'rollback_page', 'unpublish_page', 'connect_domain', 'disconnect_domain', 'set_dns_record', 'delete_dns_record', 'set_email_forwarding', 'set_site_payments_mode']),
   'directory-ads-manager': Object.freeze(['create_meta_campaign', 'create_meta_adset', 'create_meta_ad', 'update_meta_object', 'set_meta_campaign_status', 'delete_meta_object', 'create_google_ads_campaign', 'create_google_ads_ad_group', 'create_google_ads_ad', 'add_google_ads_keywords', 'set_google_ads_budget', 'set_google_ads_status', 'delete_google_ads_object', 'create_tiktok_ads_campaign', 'create_tiktok_ads_ad_group', 'create_tiktok_ads_ad', 'set_tiktok_ads_status', 'set_tiktok_ads_budget', 'delete_tiktok_ads_object']),
-  [SUITE_TOKEN]: Object.freeze(DIRECTORY_CURATED[SUITE_TOKEN].filter((n) => { const r = DIRECTORY_CURATED_DEFS[n]; return !!r && !r.ro; })),
+  [SUITE_SET_ID]: Object.freeze(DIRECTORY_CURATED[SUITE_SET_ID].filter((n) => { const r = DIRECTORY_CURATED_DEFS[n]; return !!r && !r.ro; })),
 });
 export const isConfirmGated = (tok, name) => !!(tok && Object.prototype.hasOwnProperty.call(CONFIRM_GATED, tok) && CONFIRM_GATED[tok].includes(name));
 
 export const CONFIRM_DESC = Object.freeze({
   'directory-scheduler': 'Two steps: the first call only returns a preview of the exact post, media, destination accounts and timing, with a single-use confirmationCode; it runs when repeated with that code after the user approves, or on the user\'s yes in a confirmation form.',
   'directory-scheduler-plugin': 'Two steps: the first call only returns a preview of the exact post, media, destination accounts and timing, with a single-use confirmationCode; it runs when repeated with that code after the user approves, or on the user\'s yes in a confirmation form.',
-  'directory-creators': 'Two steps: the first call only returns a preview of exactly what will change, with a single-use confirmationCode; it runs when repeated with that code after the user approves, or on the user\'s yes in a confirmation form.',  'directory-launch': 'Two steps: the first call only returns a preview of exactly what will change, with a single-use confirmationCode; it runs when repeated with that code after the user approves, or on the user\'s yes in a confirmation form.',
-  'directory-launch': 'Two steps: the first call only returns a preview of exactly what will change, with a single-use confirmationCode; it runs when repeated with that code after the user approves, or on the user\'s yes in a confirmation form.',  'directory-launch': 'Two steps: the first call only returns a preview of exactly what will change, with a single-use confirmationCode; it runs when repeated with that code after the user approves, or on the user\'s yes in a confirmation form.',
-  'directory-ads-manager': 'Two steps: the first call only returns a preview of exactly what will change, with a single-use confirmationCode; it runs when repeated with that code after the user approves, or on the user\'s yes in a confirmation form.',  'directory-launch': 'Two steps: the first call only returns a preview of exactly what will change, with a single-use confirmationCode; it runs when repeated with that code after the user approves, or on the user\'s yes in a confirmation form.',
-  [SUITE_TOKEN]: 'Two steps: the first call only returns a preview of exactly what will happen, with a single-use confirmationCode; it runs when repeated with that code after the user approves, or on the user\'s yes in a confirmation form.',
+  'directory-creators': 'Two steps: the first call only returns a preview of exactly what will change, with a single-use confirmationCode; it runs when repeated with that code after the user approves, or on the user\'s yes in a confirmation form.',
+  'directory-launch': 'Two steps: the first call only returns a preview of exactly what will change, with a single-use confirmationCode; it runs when repeated with that code after the user approves, or on the user\'s yes in a confirmation form.',
+  'directory-ads-manager': 'Two steps: the first call only returns a preview of exactly what will change, with a single-use confirmationCode; it runs when repeated with that code after the user approves, or on the user\'s yes in a confirmation form.',
+  [SUITE_SET_ID]: 'Two steps: the first call only returns a preview of exactly what will happen, with a single-use confirmationCode; it runs when repeated with that code after the user approves, or on the user\'s yes in a confirmation form.',
 });
 export const CONFIRM_PARAM_DESC = 'The single-use code from this tool\'s preview of the same arguments, given after the user approves that preview. Absent, the call only returns the preview. Expires after 10 minutes; any change to the arguments needs a new preview.';
 
