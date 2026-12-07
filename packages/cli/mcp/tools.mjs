@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { orderKeywordAds, pictureRows } from './ad-spy-keyword.mjs';
 import { absolutizeAssetUrl, publicOrigin } from './public-url.mjs';
+import { envSetting } from './env-setting.mjs';
 import { apiGet, apiPost, apiPut, apiPatch, apiDelete, apiSSE, submitJob, getJob, getJobSettled, jobResult, pollJob, jobWaitMs, toRef, localRefVerdict, apiUpload, apiUploadUrl, isRemote, API_BASE, PROFILE, ENV_PREFIX, mcpCtx, storeSuffix, forgetWorkspaceScope, toolCtx, reportToolError, reportDeadEnd, hostRendersWidgets, hostHidesCommerce, connectedProviders, setPinnedProfile, signedOut, SIGN_IN_HINT, CLI_PKG, brandScope } from './client.mjs';
 import { phoneToolText } from './phone-text.mjs';
 import { mailboxToolText } from './mailbox-text.mjs';
@@ -55,7 +56,7 @@ const moneyText = (amount, currency) => {
   return cur ? `${n} ${cur}` : `${n} (in the ad account's currency)`;
 };
 const budgetTextOf = (o, currency) => o?.budgetText || (Number(o?.lifetimeBudget ?? o?.lifetimeBudgetUsd) > 0 ? `${moneyText(o.lifetimeBudget ?? o.lifetimeBudgetUsd, o.currency || currency)} lifetime` : Number(o?.dailyBudget ?? o?.dailyBudgetUsd) > 0 ? `${moneyText(o.dailyBudget ?? o.dailyBudgetUsd, o.currency || currency)}/day` : '');
-const JOB_TIMEOUT = +(process.env.HERMOSO_JOB_TIMEOUT_MS || process.env.HEIST_JOB_TIMEOUT_MS || 10 * 60 * 1000);
+const JOB_TIMEOUT = +(envSetting('JOB_TIMEOUT_MS', { emptyFallsThrough: true }) || 10 * 60 * 1000);
 export const HOSTED_RENDER_WAIT_MS = Math.max(0, +(process.env.HERMOSO_HOSTED_RENDER_WAIT_MS || 45_000));
 const abs = (u) => absolutizeAssetUrl(u, { base: API_BASE, remote: isRemote(), env: process.env });
 const _mintedQuotes = new Set();
@@ -5914,8 +5915,8 @@ function buildTools(rawServer, opts = {}, sink = null) {
     title: 'Hermoso models, options and credit costs',
     description: 'Probe what this Hermoso account can do RIGHT NOW: available image/video model ids + their credit costs (estimates: a render is charged its actual cost), aspect ratios, video durations, the recipe ids, and the canEdit/canAvatar flags. Call it when you need a specific model id, a credit cost, or a capability you are not sure of. It is NOT a prerequisite for rendering: generate_image, generate_video and render_ad all run with `model` omitted and route to the server’s own default. Read-only, free.',
     inputSchema: {}, outputSchema: {
-      image: z.boolean().optional().describe('TRUE when image generation is available on this account. A BOOLEAN, never a provider name — /api/generate/status deliberately reports availability only and never leaks the underlying provider, so there is no label here to report. The model ids live in options.image.models[].'),
-      video: z.boolean().optional().describe('TRUE when video generation is available. A BOOLEAN, never a provider name (same never-leak-the-provider rule as image). The model ids live in options.video.models[].'),
+      image: z.boolean().optional().describe('TRUE when image generation is available on this account. A boolean, not a model name: the model ids live in options.image.models[].'),
+      video: z.boolean().optional().describe('TRUE when video generation is available. A boolean, not a model name: the model ids live in options.video.models[].'),
       canEdit: z.boolean().optional().describe('whether image editing is enabled on this account'),
       canAvatar: z.boolean().optional().describe('whether talking-avatar generation is enabled'),
       avatarEngines: z.array(z.any()).optional().describe('the talking-avatar engines this account can use (generate_avatar `engine`): id, label, model, default, resolutions, creditsPerSecond, and oneAtATime for an engine that renders one video at a time'),
@@ -7759,15 +7760,15 @@ function buildTools(rawServer, opts = {}, sink = null) {
   }));
   server.registerTool('manage_post_drafts', {
     title: 'Post drafts',
-    description: 'The brand’s post DRAFTS: posts saved with no time, never published until someone schedules them. Use it to leave a post for a person to review in the app, or to park an idea. action list (drafts only; list_scheduled status:["draft"] shows them beside the calendar), get, create (the same fields as schedule_post, no time), update (pass only what changes; labels / externalId / metadata replace), schedule (give at, useQueue or now: it runs every check schedule_post does and the draft becomes a scheduled post; refused with the reason and the draft kept), delete. Each save says what scheduling it now would be refused for, if anything. reschedule_post and cancel_scheduled also accept a draft id. Free.',
+    description: 'The brand’s post DRAFTS: posts saved with no time, never published until someone schedules them. Use it to leave a post for review in the app, or to park an idea. action list (drafts only; list_scheduled status:["draft"] also shows them), get, create (the same fields as schedule_post, no time), update (pass only what changes; labels / externalId / metadata replace), schedule (give at, useQueue or now: every schedule_post check runs and the draft becomes a scheduled post; if refused, the reason is given and the draft kept), delete. Each save names anything that would stop scheduling it now. reschedule_post and cancel_scheduled also accept a draft id. Free.',
     inputSchema: {
       ...MANAGE_BRAND,
-      action: z.enum(['list', 'get', 'create', 'update', 'schedule', 'delete', 'bulk_reschedule', 'bulk_delete']).describe('bulk_reschedule / bulk_delete act on NEEDS A NEW TIME posts (held more than 24 hours past their time, dr_nt_… ids from list_scheduled), many at once'),
+      action: z.enum(['list', 'get', 'create', 'update', 'schedule', 'delete', 'bulk_reschedule', 'bulk_delete']).describe('bulk_*: many Needs-a-new-time posts (dr_nt_…, from list_scheduled) at once'),
       id: z.string().optional().describe('the draft id (dr_…) for get / update / schedule / delete'),
-      ids: z.array(z.string()).optional().describe('bulk_reschedule / bulk_delete: the dr_nt_… ids (or all:true)'),
-      all: z.boolean().optional().describe('bulk_reschedule / bulk_delete: every post in Needs a new time on this brand'),
-      spacingMinutes: z.number().optional().describe('bulk_reschedule: the first post goes at `at`, the next every spacingMinutes (default 60). Or pass useQueue:true for the next open posting slots instead of `at`'),
-      confirm: z.boolean().optional().describe('bulk_delete of more than one post: true once the user agreed (they are deleted for good; none was ever posted)'),
+      ids: z.array(z.string()).optional().describe('bulk_*: dr_nt_… ids'),
+      all: z.boolean().optional().describe('bulk_*: every Needs-a-new-time post'),
+      spacingMinutes: z.number().optional().describe('bulk_reschedule: first at `at`, then every N minutes (default 60); or useQueue:true'),
+      confirm: z.boolean().optional().describe('bulk_delete of 2+: true once the user agreed (deleted for good)'),
       channels: z.array(z.enum(['facebook', 'instagram', 'threads', 'tiktok', 'youtube', 'linkedin', 'x', 'pinterest', 'google_business', 'bluesky', 'telegram', 'wordpress', 'discord', 'slack', 'whop', 'shopify_blog', 'webflow', 'wix'])).optional(),
       message: z.string().optional(),
       captions: z.record(z.string()).optional().describe('per-channel captions'),
@@ -7873,14 +7874,14 @@ function buildTools(rawServer, opts = {}, sink = null) {
   }));
   server.registerTool('list_scheduled', {
     title: 'List scheduled and past posts',
-    description: 'Use this when the user asks what is scheduled, what already posted, or whether a post went out. Show what is queued to post and what already went out. Each fired item reports PER-CHANNEL outcomes, so you can see that (say) Instagram published and TikTok failed on the same item rather than a single misleading verdict. Past items are rebuilt from published-post records, one row per channel; they are not job runs (use list_jobs for those). THE LIST IS COMPACT so it fits in one reply: the next 25 queued and the last 15 fired, captions shortened. Pass `id` for ONE post in full (every caption and setting, which you need before reschedule_post replaces a caption map), `channel` to filter, or `upcoming` / `fired` for more rows. NEEDS A NEW TIME: a post that was held (a connection to reconnect, an approval, a paused brand) more than 24 hours past its time is not sent late; it waits as a draft (dr_nt_…) with its media, caption, channels and accounts, listed under needsNewTime. Tell the user, then reschedule_post that id with `at` (or cancel_scheduled it to delete). Read-only, 0 credits.',
+    description: 'Use this when the user asks what is scheduled, what already posted, or whether a post went out. Each fired item reports PER-CHANNEL outcomes (Instagram published, TikTok failed), not one verdict. Past items are rebuilt from published-post records, one row per channel; they are not job runs (use list_jobs for those). THE LIST IS COMPACT so it fits in one reply: the next 25 queued and the last 15 fired, captions shortened. Pass `id` for ONE post in full (every caption and setting, which you need before reschedule_post replaces a caption map), `channel` to filter, or `upcoming` / `fired` for more rows. NEEDS A NEW TIME: a post held (reconnect, approval, paused brand) over 24 hours past its time is never sent late; it waits as a dr_nt_… draft under needsNewTime. Tell the user, then reschedule_post it with `at`, or cancel_scheduled it. Read-only, 0 credits.',
     inputSchema: {
-      brand: z.string().optional().describe('WHICH PROFILE to list — the id or exact name from list_brands. Needed when the post lives in a profile this connection is not pinned to: a post you can CREATE in a profile must be manageable there too, without switching the whole connection. A name that matches no profile, or two, is REFUSED.'),
+      brand: z.string().optional().describe('the profile to list, for this call only (id or exact name from list_brands); needed when it is not the pinned one. A name matching no profile, or two, is refused.'),
       id: z.string().optional().describe('a post id from this list, or the job_ id schedule_post gave: that post in full'),
       channel: z.string().optional().describe('only posts that include this channel, e.g. "pinterest" or "x"'),
       upcoming: z.number().optional().describe('how many queued posts to list, soonest first (default 25, max 200)'),
       fired: z.number().optional().describe('how many already-fired posts to list, most recent last (default 15, max 200)'),
-      status: z.array(z.enum(['draft', 'scheduled', 'pending_approval', 'published', 'partial', 'failed', 'needs_new_time'])).optional().describe('only these states; draft lists the drafts; needs_new_time lists the posts held past their time and waiting for a new one'),
+      status: z.array(z.enum(['draft', 'scheduled', 'pending_approval', 'published', 'partial', 'failed', 'needs_new_time'])).optional().describe('only these states; draft lists the drafts; needs_new_time the posts held past their time'),
       search: z.string().optional().describe('only posts whose text, title, labels or externalId contain this'),
       labels: z.array(z.string()).optional().describe('only posts carrying ALL of these labels (yours, from schedule_post labels)'),
       externalId: z.string().optional().describe('only the post(s) with this externalId'),
@@ -22246,7 +22247,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     budget: z.number().optional().describe('ad-group budget — only valid when the campaign is NOT budget-optimized (Pinterest optimizes at campaign level by default)'),
     placementGroup: z.enum(['ALL', 'SEARCH', 'BROWSE', 'OTHER']).optional().describe('where the ads run: ALL, SEARCH, BROWSE or OTHER'),
     pacing: z.enum(['STANDARD', 'ACCELERATED']).optional().describe('delivery speed: STANDARD or ACCELERATED'),
-    targetingSpec: z.record(z.any()).optional().describe('Pinterest targeting object, e.g. {"GEO":["US"],"AGE_BUCKET":["25-34","35-44"]} — at least one GEO or LOCATION is REQUIRED by Pinterest. Age: use AGE_BUCKET, or MINIMUM_AGE and MAXIMUM_AGE TOGETHER (18–65, with "65+" allowed as the maximum) — a minimum on its own is refused.'),
+    targetingSpec: z.record(z.any()).optional().describe('Pinterest targeting object, e.g. {"LOCATION":["US"],"AGE_BUCKET":["25-34","35-44"]} — at least one GEO or LOCATION is REQUIRED by Pinterest. Age: use AGE_BUCKET, or MINIMUM_AGE and MAXIMUM_AGE TOGETHER (18–65, with "65+" allowed as the maximum) — a minimum on its own is refused.'),
     status: z.enum(['ACTIVE', 'PAUSED', 'DRAFT']).optional().describe('default PAUSED'),
   };
   const oaiNote = (d) => ok(d.note, d);
@@ -22369,7 +22370,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     inputSchema: { keywords: z.array(z.string()).describe('negative keywords; currently unavailable because OpenAI no longer serves this endpoint') }, annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
   }, wrap(async (a) => oaiNote(await apiPost('/api/openai-ads/negative-keywords', a))));
   server.registerTool('list_openai_ads_feeds', {
-    title: 'List ChatGPT Ads product feeds', description: 'The PRODUCT FEEDS on this ChatGPT Ads account (id, name, countries, currencies, the count of ingested products eligible for ads, and campaign count). A product-feed campaign (mode product_feed) advertises products from one of these; update_openai_ads_feed_products fills one. Read-only, 0 credits.',
+    title: 'List ChatGPT Ads product feeds', description: 'The PRODUCT FEEDS on this ChatGPT Ads account (id, name, countries, currencies, the count of ingested products eligible for ads, and campaign count). A product-feed campaign (mode product_feed) advertises products from one of these; products load by SFTP (set_openai_ads_feed_sftp). Read-only, 0 credits.',
     inputSchema: { limit: z.number().optional().describe('max feeds to return'), after: z.string().optional().describe('pagination cursor from the previous page') }, annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
   }, wrap(async (a) => oaiNote(await apiGet('/api/openai-ads/feeds', a))));
   server.registerTool('create_openai_ads_feed', {
@@ -22395,7 +22396,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
   }, wrap(async (a) => oaiNote(await apiGet('/api/openai-ads/feed/sftp', a))));
   server.registerTool('set_openai_ads_feed_sftp', {
     title: 'Set up, activate or pause feed SFTP delivery', description: 'Manage SFTP bulk delivery for a ChatGPT Ads product feed (the alternative to pushing products through update_openai_ads_feed_products). action "create" (default): create or REPLACE the feed\'s SFTP credentials — authenticationMethod "password" (OpenAI returns the password ONCE in this reply; store it) or "ssh_key" (pass the public key as sshPublicKey). Replacing credentials invalidates the previous ones immediately, so re-run only when the user means to rotate. action "activate" / "pause": switch delivery on or off without touching credentials. The reply carries the connection URI and whether delivery is enabled; get_openai_ads_feed_sftp reads the same state without changing it. Files delivered over SFTP show up in list_openai_ads_feed_uploads with accepted / rejected / ads-eligible row counts.',
-    inputSchema: { feedId: z.string().describe('product feed id'), action: z.enum(['create', 'activate', 'pause']).optional().describe('create (default) sets up or rotates credentials; activate or pause switches delivery only'), authenticationMethod: z.enum(['password', 'ssh_key']).optional().describe('password (returned once in the reply) or ssh_key'), sshPublicKey: z.string().optional().describe('SSH public key, used with authenticationMethod ssh_key') },
+    inputSchema: { feedId: z.string().describe('product feed id'), action: z.enum(['create', 'activate', 'pause']).optional().describe('create (default) sets up or rotates credentials; activate or pause switches delivery only'), authenticationMethod: z.enum(['password', 'ssh_key']).optional().describe('password (returned once in the reply) or ssh_key'), sshPublicKey: z.string().optional().describe('RSA public key for ssh_key (ed25519 is refused)') },
     annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
   }, wrap(async (a) => oaiNote(await apiPost('/api/openai-ads/feed/sftp', a))));
   server.registerTool('get_openai_ads_feed_settings', {
@@ -22753,7 +22754,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
   }, wrap(async (a) => { const d = await apiPost('/api/pinterest/ads-keywords', a); return ok(d.note, d); }));
   server.registerTool('pinterest_ads_audience_size', {
     title: 'Pinterest audience size',
-    description: 'Estimate how many people a Pinterest ad group’s targeting can reach per month, before spending. Pass targetingSpec (e.g. {"GEO":["US"],"AGE_BUCKET":["25-34"]}), keywords and/or productGroupIds. A range from Pinterest’s historical data, not a promise. Read-only, 0 credits.',
+    description: 'Estimate how many people a Pinterest ad group’s targeting can reach per month, before spending. Pass targetingSpec (e.g. {"LOCATION":["US"],"AGE_BUCKET":["25-34"]}), keywords and/or productGroupIds. A range from Pinterest’s historical data, not a promise. Read-only, 0 credits.',
     inputSchema: { adAccountId: pinAcct, targetingSpec: z.record(z.any()).optional().describe('Pinterest targeting object, the same one an ad group takes'), keywords: pinKeywordList.optional().describe('keywords to size'), placementGroup: z.enum(['ALL', 'SEARCH', 'BROWSE', 'OTHER']).optional().describe('default ALL'), autoTargetingEnabled: z.boolean().optional().describe('default true at Pinterest'), creativeTypes: z.array(z.string()).optional().describe('e.g. REGULAR, VIDEO, SHOPPING'), productGroupIds: z.array(z.string()).optional().describe('product groups to size') },
     outputSchema: { ok: z.boolean().optional(), lower: z.number().nullable().optional(), upper: z.number().nullable().optional(), note: z.string().optional() },
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
@@ -22779,7 +22780,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
   server.registerTool('manage_pinterest_ads_targeting_template', {
     title: 'Manage Pinterest targeting templates',
     description: 'Save a Pinterest targeting set to reuse across ad groups, or remove one. action:"create" needs name and targetingSpec; "remove" needs templateId. Pinterest does not let an ordinary account edit a saved one, so a changed set is a new template. Read back from Pinterest. 0 credits.',
-    inputSchema: { adAccountId: pinAcct, action: z.enum(['create', 'remove']).optional().describe('default create'), templateId: z.string().optional().describe('remove: from pinterest_ads_account_data what:targeting_templates'), name: z.string().optional().describe('create: the template name'), targetingSpec: z.record(z.any()).optional().describe('Pinterest targeting object, e.g. {"GEO":["US"],"AGE_BUCKET":["25-34"]}'), keywords: pinKeywordList.optional().describe('keywords to hold'), placementGroup: z.enum(['ALL', 'SEARCH', 'BROWSE', 'OTHER']).optional().describe('create: default ALL'), autoTargetingEnabled: z.boolean().optional().describe('create: default true at Pinterest') },
+    inputSchema: { adAccountId: pinAcct, action: z.enum(['create', 'remove']).optional().describe('default create'), templateId: z.string().optional().describe('remove: from pinterest_ads_account_data what:targeting_templates'), name: z.string().optional().describe('create: the template name'), targetingSpec: z.record(z.any()).optional().describe('Pinterest targeting object, e.g. {"LOCATION":["US"]}'), keywords: pinKeywordList.optional().describe('keywords to hold'), placementGroup: z.enum(['ALL', 'SEARCH', 'BROWSE', 'OTHER']).optional().describe('create: default ALL'), autoTargetingEnabled: z.boolean().optional().describe('create: default true at Pinterest') },
     outputSchema: { ok: z.boolean().optional(), action: z.string().optional(), verified: z.boolean().optional(), deleted: z.boolean().optional(), template: z.any().optional(), note: z.string().optional() },
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
   }, wrap(async (a) => { const d = await apiPost('/api/pinterest/ads-targeting-template', a); return ok(d.note, d); }));
@@ -23001,7 +23002,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
   }));
   server.registerTool('create_reddit_ads_post', {
     title: 'Create the Reddit post an ad will promote',
-    description: 'Create the CREATIVE for a Reddit ad. This is the step people skip: a Reddit ad has no creative of its own — it points at a post — so a campaign and ad group with no post behind them can never serve. Types are TEXT (headline + body), IMAGE, VIDEO and CAROUSEL (up to 6 images), and an IMAGE, VIDEO or CAROUSEL post can carry body text too. For image/video/carousel pass media[] with a PUBLIC mediaUrl; Reddit fetches and validates it itself (minimum 140×140), and a video also needs a thumbnailUrl. The destination for a click rides on the media entry’s destinationUrl, NOT on the ad. Reddit’s call-to-action values are human-readable strings with spaces and capitals — "Learn More", "Shop Now", "Sign Up" — not SCREAMING_SNAKE; the error lists all of them. The post is published on the profile immediately, so show the user the exact headline and body first. Reddit builds every post in the background: a TEXT post needs a body, an IMAGE post and every carousel card a destinationUrl. The answer is usually the post, and when Reddit is still building it the answer says pending with a jobId, so call this again with redditProfileId and that jobId (never re-send the post, which would make a second one). PROMOTE AN EXISTING POST instead of writing a new one: pass promotePostId (the t3_… of a post already on Reddit) and this builds Reddit’s promoted-post creative for it — the ad then shows the ORIGINAL post with its own title, so no body, media or textFormat. Reddit’s rules: only SFW posts in public communities can be promoted, and comments cannot be enabled on the promoted creative; Reddit says voting and comments are off only when the post is seen through the ad and the original post itself is unchanged. Optionally add destinationUrl (+ callToAction) for where a click on the title goes. The answer’s id is the creative to pass to create_reddit_ads_ad as postId.',
+    description: 'Create the CREATIVE for a Reddit ad. This is the step people skip: a Reddit ad has no creative of its own — it points at a post — so a campaign and ad group with no post behind them can never serve. Types are TEXT (headline + body), IMAGE, VIDEO and CAROUSEL (up to 6 images), and an IMAGE, VIDEO or CAROUSEL post can carry body text too. For image/video/carousel pass media[] with a PUBLIC mediaUrl; Reddit fetches and validates it itself (minimum 140×140), and a video also needs a thumbnailUrl. The destination for a click rides on the media entry’s destinationUrl, NOT on the ad. Reddit’s call-to-action values are human-readable strings with spaces and capitals — "Learn More", "Shop Now", "Sign Up" — not SCREAMING_SNAKE; the error lists all of them. The post is published on the profile immediately, so show the user the exact headline and body first. Reddit builds every post in the background: a TEXT post needs a body, an IMAGE post and every carousel card a destinationUrl. The answer is usually the post, and when Reddit is still building it the answer says pending with a jobId, so call this again with redditProfileId and that jobId (never re-send the post, which would make a second one). Or promote one of your existing Reddit posts as an ad instead of writing a new one: pass promotePostId (its t3_… id) and this builds Reddit’s promoted-post creative for it — the ad then shows the ORIGINAL post with its own title, so no body, media or textFormat. Reddit’s rules: only SFW posts in public communities can be promoted, and comments cannot be enabled on the promoted creative; Reddit says voting and comments are off only when the post is seen through the ad and the original post itself is unchanged. Optionally add destinationUrl (+ callToAction) for where a click on the title goes. The answer’s id is the creative to pass to create_reddit_ads_ad as postId.',
     inputSchema: {
       adAccountId: z.string().optional().describe('Reddit ad account id (a2_...); omit when only one is shared'),
       redditProfileId: z.string().describe('the Reddit profile id (t2_…) to publish as — from list_reddit_ads_profiles'),
@@ -27100,7 +27101,11 @@ function buildTools(rawServer, opts = {}, sink = null) {
     },
     outputSchema: { postUrn: z.string().optional(), count: z.number().optional(), fromOthers: z.number().optional(), comments: z.array(z.any()).optional(), ad: z.any().optional(), note: z.string().optional() },
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
-  }, wrap(async (a) => { const d = await apiGet('/api/linkedin/comments', a); return ok(d.note, d); }));
+  }, wrap(async (a) => {
+    const d = await apiGet('/api/linkedin/comments', a);
+    const rows = (d.comments || []).slice(0, 50).map((c) => `- id ${c.id} · ${c.isOurs ? 'US (the Page)' : `them (${c.actor || 'unknown author'})`}${c.createdAt ? ` · ${c.createdAt}` : ''}${c.replies ? ` · ${c.replies} repl${c.replies === 1 ? 'y' : 'ies'} (not listed here)` : ''}${c.commentUrn ? ` · ${c.commentUrn}` : ''}\n  ${JSON.stringify(String(c.text || '(no text)').replace(/\s+/g, ' ').trim().slice(0, 400))}`);
+    return ok(rows.length ? `${d.note}\n${rows.join('\n')}` : d.note, d);
+  }));
 
   server.registerTool('reply_to_linkedin_comment', {
     title: 'Comment or reply on a LinkedIn Page post',
@@ -29053,7 +29058,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       image: z.string().describe('the finished static ad: URL, Library item URL, upload_file URL or local path'),
       aspectRatios: z.array(z.enum(['1:1', '4:5', '9:16', '16:9', '3:4', '4:3'])).optional().describe('target canvases (default 1:1, 4:5, 9:16)'),
       fixLabel: z.boolean().optional().describe('false = leave the product label exactly as rendered: no product lookup, no label check, no re-print (default on when the ad shows the brand\u2019s saved product)'),
-      upscale: z.boolean().optional().describe('ONLY when the user asks: true = upscale the ad once first when its short side is under 1024px (paid, in the quote), for sharper sizes. Default: sized from the ad as it is'),
+      upscale: z.boolean().optional().describe('ONLY when the user asks: upscale first when the short side is under 1024px (paid, in the quote)'),
     },
     outputSchema: { items: staticItemsOut, note: z.string().optional(), sourceAspectRatio: z.string().optional() },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
@@ -29081,7 +29086,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
   server.group('create');
   server.registerTool('make_thumbnail', {
     title: 'Make video thumbnail',
-    description: "Render a click-driving YOUTUBE / Shorts / Instagram THUMBNAIL or video cover through the full production pipeline (concept, casting, scene, render, tweaks, text), not a bare image prompt. Use it for any \"thumbnail\", \"video cover\" or MrBeast-style packaging ask INSTEAD of generate_image. Default: ONE at 1K (YouTube shows 1280x720 at most), more each billed; 2K or 4K only when the user asks. dryRun:true prices it free. The headline overlay is free.\n\nCONCEPT — open an INFORMATION GAP (the image raises a question the title answers) while staying truthful to the video. Brainstorm ≥5 concepts across the 16 frameworks (ids on `framework`; combining two is fine) before you pick; hermoso_capabilities has each one's 'realize it with' note and the emotion, overlay, font and rim-colour catalogs.\n\nTHREE GATES, all BEFORE you render:\n1. WHO IS IN FRAME — never assume or silently substitute a stranger. A framework with a person and no face photo is refused (nothing charged): ask the user once — themselves (a face photo, identity-locked), a generated person (`castGenericPerson:true`), or a people-free framework.\n2. TEXT — default is a CLEAN render with the headline TYPESET over it (free, legible, correctly spelled): pass `headline`. `bakeText:true` only on an explicit ask for words painted INTO the image. Never infer text intent from the topic.\n3. HOW MANY — the default is a SET of 4 (one concept at different emotions, or different camera takes when nobody is in frame). Pass `variants:1` when the user wants just one; `variants` caps at 16.\n\n`emotion` is the biggest CTR lever on a face (identity lock is automatic for every face photo). To fix a finished one, re-call with `tweak` + `sourceImage` for a surgical edit (emotion / background / background_color / rim_light) — tweaks chain. ALWAYS check the returned postRenderCheck against the image before presenting it.\n\nPROMPT LANGUAGE — write every DESCRIPTIVE field (`sceneBrief`, `keyElements`, `location`, `composition`, `background`, `topic`, each person's `describe`, every `reference`) in ENGLISH, translating the user's words: the models render English better. `headline`, `headlineLines` and `bakedUiText` stay verbatim in the user's language.",
+    description: "Render a click-driving YOUTUBE / Shorts / Instagram THUMBNAIL or video cover through the full production pipeline (concept, casting, scene, render, tweaks, text), not a bare image prompt. Use it for any \"thumbnail\", \"video cover\" or MrBeast-style packaging ask INSTEAD of generate_image. Default: ONE at 1K (YouTube shows 1280x720 at most), more each billed; 2K or 4K only when the user asks. dryRun:true prices it free. The headline overlay is free.\n\nCONCEPT — open an INFORMATION GAP (the image raises a question the title answers) while staying truthful to the video. Brainstorm ≥5 concepts across the 16 frameworks (ids on `framework`; combining two is fine) before you pick; hermoso_capabilities has each one's 'realize it with' note and the emotion, overlay, font and rim-colour catalogs.\n\nTHREE GATES, all BEFORE you render:\n1. WHO IS IN FRAME — never assume or silently substitute a stranger. A framework with a person and no face photo is refused (nothing charged): ask the user once — themselves (a face photo, identity-locked), a generated person (`castGenericPerson:true`), or a people-free framework.\n2. TEXT — default is a CLEAN render with the headline TYPESET over it (free, legible, correctly spelled): pass `headline`. `bakeText:true` only on an explicit ask for words painted INTO the image. Never infer text intent from the topic.\n3. HOW MANY — the default is ONE. Pass `variants` (max 16, each billed) for a set: one concept at different emotions, or different camera takes when nobody is in frame.\n\n`emotion` is the biggest CTR lever on a face (identity lock is automatic for every face photo). To fix a finished one, re-call with `tweak` + `sourceImage` for a surgical edit (emotion / background / background_color / rim_light) — tweaks chain. ALWAYS check the returned postRenderCheck against the image before presenting it.\n\nPROMPT LANGUAGE — write every DESCRIPTIVE field (`sceneBrief`, `keyElements`, `location`, `composition`, `background`, `topic`, each person's `describe`, every `reference`) in ENGLISH, translating the user's words: the models render English better. `headline`, `headlineLines` and `bakedUiText` stay verbatim in the user's language.",
     inputSchema: {
       framework: z.string().optional().describe("concept framework id (default 'posed_portrait') — before_after · social_ui · three_step · screenshot · posed_portrait · posed_action · specific_day · graphical · landscape · map_aerial · product · adding_text · repetition · size_difference · news_clip · amplified_reality — or your own concept in words"),
       frameworkRequested: z.boolean().optional().describe('true ONLY when the USER named this framework — it is what authorizes a text-carrying framework (social_ui / news_clip / specific_day / map_aerial) to bake its short UI label'),
@@ -30265,7 +30270,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       engine: z.string().optional().describe('leave out for the standard engine; only an engine listed in hermoso_capabilities avatarEngines is accepted'),
       resolution: z.string().optional().describe("'1080p' (default) or '2k'"),
       prompt: z.string().optional().describe('optional direction for expression and movement (e.g. calm, few gestures)'),
-      musicMood: z.string().optional().describe('ONLY when the user asks for music under the voice: its mood (upbeat / calm / epic / chill …). Omitted = no music; post_edit op music adds it later.'),
+      musicMood: z.string().optional().describe('ONLY when the user asks for music under the voice: its mood (upbeat / calm / epic …). Omitted = no music.'),
       seed: z.number().int().optional().describe('fixed seed, only for an engine other than standard'),
       acceptQueue: z.boolean().optional().describe('only for an engine hermoso_capabilities marks oneAtATime: wait in line'),
       dryRun: z.boolean().optional().describe('return the credits this exact job would hold, without rendering'),
@@ -30355,7 +30360,6 @@ function buildTools(rawServer, opts = {}, sink = null) {
   }));
 
   server.group('create');
-  const brandSkillText = (s) => String(s).replace(/HEIST_/g, 'HERMOSO_').replace(/heist-/g, 'hermoso-').replace(/Heist/g, 'Hermoso').replace(/\bheist\b/g, 'hermoso');
   server.registerTool('plan_week', {
     title: 'Plan a week of posts',
     description: 'Use this when the user wants a week of social posts planned, or answers yes or no to planning their week. It drafts one batch of 5 posts for the active brand: a new image, a caption and a suggested day and time for each. Without confirm it returns the price and whether the batch fits the account’s posting allowance, and spends nothing. confirm:true starts the batch and bills credits; read the posts with get_job. The posts stay drafts until the user approves them with run_post_refill, and this tool publishes nothing. decline:true records that the user said no.',
@@ -30393,7 +30397,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
         try {
           const md = await readFile(new URL(`../skills/${n}/SKILL.md`, import.meta.url), 'utf8');
           const desc = (/description:\s*>?-?\s*\n?([\s\S]*?)\n[a-z_-]+:/.exec(md)?.[1] || '').replace(/\s+/g, ' ').trim().slice(0, 220);
-          return { name: brandSkillText(n), description: brandSkillText(desc) };
+          return { name: n, description: desc };
         } catch { return null; }
       }))).filter(Boolean);
     } catch {}
@@ -30425,7 +30429,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       if (sk && sk.directive) return ok(`# ${sk.label} (built-in skill ${sk.id})\n\n${sk.desc ? sk.desc + '\n\n' : ''}${sk.directive}`, { name: sk.id });
     }
     if (!md) return { content: [{ type: 'text', text: `No skill bundle named "${safe}" — call list_skills for the catalog.` }], isError: true };
-    return ok(brandSkillText(md.slice(0, 24000)), { name: safe });
+    return ok(md.slice(0, 24000), { name: safe });
   }));
 
   server.group('workspace');
