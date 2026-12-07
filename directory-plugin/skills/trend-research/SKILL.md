@@ -2,10 +2,10 @@
 name: trend-research
 description: >-
   Find what is working in organic social with Hermoso: search TikTok, Instagram Reels, YouTube, Reddit and Threads
-  for a topic or product category, rank the posts by views, find the creators who keep doing well in a niche, and
-  break a video down into its transcript and beats. Use when the user asks "what's trending on TikTok for <topic>",
-  "find viral Reels about <product>", "what do people on Reddit say about <category>", "which creators are big in
-  <niche>", or "break down this video". NOT for: paid ads in the ad libraries (use competitor-research).
+  for a topic or product category, sort the posts by views, list the creators who post about a niche with their
+  public numbers, and break a video down into its transcript and beats. Use when the user asks "what's trending on
+  TikTok for <topic>", "find viral Reels about <product>", "what do people on Reddit say about <category>", "who posts
+  about <niche>", or "break down this video". NOT for: paid ads in the ad libraries (use competitor-research).
 argument-hint: "[a topic, product category or video link, e.g. 'cold brew coffee' or a TikTok URL]"
 ---
 
@@ -30,13 +30,15 @@ Every tool here only reads. Nothing is posted, published or changed on any accou
 2. **Search the platforms that fit**:
    - `search_tiktok` with `query`: the top posts by plays. `datePosted` keeps it recent, `minViews` drops the
      small ones, `maxPerCreator` stops one creator filling the list, and `region` sets where TikTok is read from.
-   - `search_instagram` with `query`: Reels ranked by plays.
-   - `search_youtube` with `query`: videos ranked by views; `duration` separates Shorts from long videos.
+   - `search_instagram` with `query`: Reels sorted by plays.
+   - `search_youtube` with `query`: videos sorted by views; `duration` separates Shorts from long videos.
    - `search_reddit` with `query`: the posts people upvote, which is where the words customers use for a problem
      live.
    - `search_threads` with `query`: public Threads posts.
-3. **Creators in the niche**: `find_creators` with `niche` ranks creators by median views, engagement and how often
-   they show up for that niche, with their public profile details.
+3. **Creators in the niche**: `find_creators` with `niche` lists the creators who post about it with the numbers
+   each platform reports (posts found, median views and likes, engagement, followers) and their public profile
+   details, ordered by the one number the user picks in `sortBy` (median views by default). Show those numbers
+   as returned; there is no rating of a creator, and who to contact is the user's choice.
 4. **Break down a winner**: `analyze_video` with a public video `url` returns the transcript (voiceover and on-screen
    text), the beats with timestamps and the length.
 

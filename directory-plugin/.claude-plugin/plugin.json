@@ -1,7 +1,7 @@
 {
   "name": "hermoso",
   "displayName": "Hermoso",
-  "version": "2.3.1",
+  "version": "2.3.2",
   "description": "Research the ads already working in any market, report on your own ad accounts and website analytics, build and manage your own Meta, Google Ads and TikTok campaigns, publish and schedule your own posts, run creator campaigns, and put your own website live with your domain, email forwarding and payments, from Claude. Six Hermoso connections in one plugin: Ad Research, Ads Reporting, Ads Manager, Social Scheduler, Creator Campaigns and Launch Your Business. Research summaries, teardowns, fitted captions and the business check before a site takes payments are written by an AI model run by Hermoso AI. Requires a Hermoso account (free to start).",
   "author": {
     "name": "Hermoso AI",
@@ -24,7 +24,7 @@
     "website",
     "mcp"
   ],
-  "icon": "./logo.png",
+  "icon": "./.claude-plugin/icon.png",
   "privacyPolicyUrl": "https://hermoso.ai/privacy",
   "mcpServers": {
     "hermoso-ad-research": {

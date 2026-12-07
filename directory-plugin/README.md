@@ -32,7 +32,7 @@ Your Business.
 | Skill | Use it for |
 | --- | --- |
 | `competitor-research` | Find competitors, read their running ads, and break down how one competitor advertises |
-| `trend-research` | The top organic posts and creators for a topic on TikTok, Instagram, YouTube, Reddit and Threads |
+| `trend-research` | The most-viewed organic posts for a topic on TikTok, Instagram, YouTube, Reddit and Threads, and the creators who post about it |
 | `ad-hooks` | Name and write ad openings with 19 hook mechanics |
 | `ad-policy-check` | Check ad copy against Meta's Advertising Standards, with compliant rewrites |
 | `ads-report` | One table across every connected ad platform, with the gaps named honestly |
@@ -43,7 +43,7 @@ Your Business.
 | `setup-check` | What is connected, which accounts this brand may post to, and what to fix first |
 | `approval-checkpoints` | Approve the exact post, account and time before anything publishes |
 | `article-everywhere` | One article or link into a blog post, an X Article, a LinkedIn post and short posts, all scheduled |
-| `find-creators` | Rank creators in a niche, save a shortlist and track outreach |
+| `find-creators` | List creators in a niche with their public numbers, save a shortlist and track outreach |
 | `run-creator-campaign` | Brief, payout model, draft, preview, go live and invite, each step with your yes |
 | `review-campaign-posts` | Approve, reject or request changes on submitted posts, and read the campaign report |
 | `launch-a-site` | Publish the site you wrote, change it, roll it back, check it, and read its results |
@@ -70,7 +70,8 @@ from your computer and no environment variable or local credential.
 **Who writes the answers.** Competitor lists, teardowns, research summaries, video breakdowns, ad-policy verdicts,
 any caption you ask Hermoso to fit to each channel, and the business check before a site takes payments are written by an
 AI model run by Hermoso AI. Your website is the files you provide; Hermoso hosts them and writes none of them. Ad-library rows,
-ad and analytics numbers, and creator stats come straight from the platforms.
+ad and analytics numbers come straight from the platforms, and creator numbers are the platforms' own, added up by
+Hermoso (medians and engagement rates); nothing rates a creator.
 
 Searches use Hermoso credits from your account, and so do posts on X at X's per-post price; reports, other posts and
 managing campaigns use none. Ad spend is billed by Meta, Google or TikTok to your own ad account. Nothing is bought from

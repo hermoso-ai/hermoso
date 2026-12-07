@@ -16,7 +16,7 @@ account. Requires a Hermoso account (free to start).
 | Skill | Use it for |
 | --- | --- |
 | `competitor-research` | Find competitors, read their running ads, and break down how one competitor advertises |
-| `trend-research` | The top organic posts and creators for a topic on TikTok, Instagram, YouTube, Reddit and Threads |
+| `trend-research` | The most-viewed organic posts for a topic on TikTok, Instagram, YouTube, Reddit and Threads, and the creators who post about it |
 | `ad-hooks` | Name and write ad openings with 19 hook mechanics |
 | `ad-policy-check` | Check ad copy against Meta's Advertising Standards, with compliant rewrites |
 

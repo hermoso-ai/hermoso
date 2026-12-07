@@ -23,7 +23,7 @@
     "marketing"
   ],
   "category": "marketing",
-  "logo": "logo.png",
+  "logo": ".claude-plugin/icon.png",
   "skills": "./skills/",
-  "mcpServers": "./mcp.json"
+  "mcpServers": "./.cursor-plugin/mcp.json"
 }
