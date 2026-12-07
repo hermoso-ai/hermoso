@@ -3,6 +3,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { registerTools, MCP_INSTRUCTIONS, parseToolScope } from './tools.mjs';
 import { API_BASE, connectedProviders } from './client.mjs';
+import { envSetting } from './env-setting.mjs';
 
 import { createRequire } from 'node:module';
 const PKG_VERSION = (() => { try { return createRequire(import.meta.url)('../package.json').version || '0.0.0'; } catch { return '0.0.0'; } })();
@@ -10,7 +11,7 @@ const server = new McpServer({ name: 'hermoso-mcp', version: PKG_VERSION }, {
   instructions: MCP_INSTRUCTIONS,
 });
 
-const _scope = parseToolScope(process.env.HERMOSO_TOOLS || process.env.HEIST_TOOLS);
+const _scope = parseToolScope(envSetting('TOOLS', { emptyFallsThrough: true }));
 if (_scope.error) { console.error(`[hermoso-mcp] ${_scope.error}`); process.exit(1); }
 const _conn = await connectedProviders();
 registerTools(server, { only: _scope.groups, lean: !!_scope.lean, connectors: _conn });

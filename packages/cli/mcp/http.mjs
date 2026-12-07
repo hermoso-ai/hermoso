@@ -1,6 +1,7 @@
 import { randomUUID, createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { envSetting } from './env-setting.mjs';
 import { withToolListCache } from './list-cache.mjs';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { SUPPORTED_PROTOCOL_VERSIONS, LATEST_PROTOCOL_VERSION, ListToolsRequestSchema, CallToolRequestSchema } from '@modelcontextprotocol/sdk/types.js';
@@ -16,12 +17,12 @@ import { isReadOnlyGrant, readOnlyToolServer } from './grant-scope.mjs';
 const PKG_VERSION = (() => { const r = createRequire(import.meta.url); for (const p of ['../cli/package.json', '../package.json']) { try { const v = r(p).version; if (v) return v; } catch {} } return '0.0.0'; })();
 export function mountRemoteMcp(app, { verifyBearer, publicBaseUrl, onSessionStart = null, onSessionEnd = null, onAnonDiscovery = null, onFirstCall = null, onConnectEvent = null, firstRunFor = null, sessionSecret = null, selfhostRelay = null } = {}) {
   const connectEvent = (req, evt) => { if (typeof onConnectEvent !== 'function') return; try { onConnectEvent({ ua: String(req?.headers?.['user-agent'] || '').slice(0, 160), ...evt }); } catch {} };
-  if ((process.env.HERMOSO_MCP_REMOTE ?? process.env.HEIST_MCP_REMOTE) !== '1') return false;
+  if (envSetting('MCP_REMOTE') !== '1') return false;
   if (typeof verifyBearer !== 'function') {
-    console.error('[mcp-remote] REFUSING to mount: no token verifier wired. A remote, money-spending MCP must authenticate every caller (no-anon-spend). Wire Firebase Auth → verifyBearer first.');
+    console.error('[mcp-remote] REFUSING to mount: no token verifier wired. A remote MCP that can spend credits must authenticate every caller. Wire a token verifier (verifyBearer) first.');
     return false;
   }
-  const BASE = (publicBaseUrl || process.env.HERMOSO_PUBLIC_URL || process.env.HEIST_PUBLIC_URL || '').replace(/\/+$/, '');
+  const BASE = (publicBaseUrl || envSetting('PUBLIC_URL', { emptyFallsThrough: true }) || '').replace(/\/+$/, '');
 
   const MCP_PATH = '/mcp';
   const PATH_SCOPE = Symbol('hermoso.mcpPathScope');
@@ -30,7 +31,7 @@ export function mountRemoteMcp(app, { verifyBearer, publicBaseUrl, onSessionStar
   const curatedOfReq = (req) => { const t = String(toolsParamOf(req) ?? '').trim().toLowerCase(); return isCuratedToken(t) ? t : null; };
   const protectedResourceMetadata = (req, res) => { const cur = curatedOfReq(req); return res.json({
     resource: resourceOf(req),
-    authorization_servers: [process.env.HERMOSO_OAUTH_ISSUER || process.env.HEIST_OAUTH_ISSUER].filter(Boolean),
+    authorization_servers: [envSetting('OAUTH_ISSUER', { emptyFallsThrough: true })].filter(Boolean),
     scopes_supported: cur ? [CURATED_SCOPES[cur]] : ['hermoso.research', 'hermoso.generate'],
     bearer_methods_supported: ['header'],
   }); };

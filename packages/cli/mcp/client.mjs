@@ -3,14 +3,15 @@ import path from 'node:path';
 import os from 'node:os';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { jobQuoteLegs } from './spend-guard.mjs';
+import { envSetting } from './env-setting.mjs';
 import { youtubeFileJobInput, youtubeRefusalText, YOUTUBE_TRANSCRIPT_HELPS_JOBS } from './youtube-file-source.mjs';
 
 export const mcpCtx = new AsyncLocalStorage();
 
-export const API_BASE = ((process.env.HERMOSO_API_BASE ?? process.env.HEIST_API_BASE) || 'https://app.hermoso.ai').replace(/\/+$/, '');
-const TOKEN = (process.env.HERMOSO_TOKEN ?? process.env.HEIST_TOKEN) || '';
-export const PROFILE = (process.env.HERMOSO_PROFILE ?? process.env.HEIST_PROFILE) || '';
-export const OWNER = (process.env.HERMOSO_OWNER ?? process.env.HEIST_OWNER) || '';
+export const API_BASE = (envSetting('API_BASE') || 'https://app.hermoso.ai').replace(/\/+$/, '');
+const TOKEN = envSetting('TOKEN') || '';
+export const PROFILE = envSetting('PROFILE') || '';
+export const OWNER = envSetting('OWNER') || '';
 let _pin = null;
 export const pinnedProfile = () => (_pin ? _pin.profile : (PROFILE === 'default' ? '' : PROFILE));
 export const pinnedOwner = () => (_pin ? _pin.owner : OWNER);
@@ -67,7 +68,7 @@ function headers(extra = {}) {
   return h;
 }
 
-export const CLI_PKG = 'hermoso@0.1.717';
+export const CLI_PKG = 'hermoso@0.1.718';
 export const SIGN_IN_HINT = `Not signed in. Run \`npx -y ${CLI_PKG} auth login\` (it opens a browser; on a machine with none, add --device for a link and a code), or set HERMOSO_TOKEN to an agent key (hmk_…) created at app.hermoso.ai on the MCP & CLI tab, under Terminal & API keys.`;
 export const signedOut = () => !mcpCtx.getStore() && !TOKEN && !/^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:|\/|$)/.test(API_BASE);
 export function signInMessage(status, body, msg, isSignedOut = signedOut()) {
