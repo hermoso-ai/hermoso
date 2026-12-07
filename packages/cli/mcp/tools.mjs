@@ -40,7 +40,7 @@ import { docWindow, DOC_WINDOW_OFFSET_DESC, DOC_WINDOW_FROM_END_DESC } from './d
 import { applySince, sinceLine } from './since-cursor.mjs';
 import { START_FREE_LINE } from './start-free.mjs';
 import { directoryNeutral, paramFallback, makeDirectoryNeutral, directoryToolNames } from './directory-neutral.mjs';
-import { DIRECTORY_CURATED, DIRECTORY_CURATED_DEFS, DIRECTORY_CURATED_TITLES, MCP_INSTRUCTIONS_CURATED, curatedDirectoryValue, curatedTokenOf, curatedAllowOf, curatedDef, curatedNarrowGuard, curatedScrubResult, schedulerChannelGuard, mcpPathUrl, toolsFromMcpUrl, CURATED_SPLITS } from './directory-curated.mjs';
+import { DIRECTORY_CURATED, DIRECTORY_CURATED_DEFS, DIRECTORY_CURATED_TITLES, MCP_INSTRUCTIONS_CURATED, curatedDirectoryValue, curatedTokenOf, curatedAllowOf, curatedDef, curatedNarrowGuard, curatedScrubResult, schedulerChannelGuard, creatorFactsDef, creatorFactsGuard, mcpPathUrl, toolsFromMcpUrl, CURATED_SPLITS } from './directory-curated.mjs';
 import { PARTNER_ROSTERS, PARTNER_TITLES, PARTNER_TOOL_CAPS, PARTNER_CALL_DEADLINE_MS, PARTNER_RENDER_WAIT_MS, PARTNER_DEFERRED_PREFIX, PARTNER_DESCRIPTIONS, MCP_INSTRUCTIONS_PARTNER, isPartnerToken, partnerDirectoryValue, partnerTokenOf } from './directory-curated.mjs';
 export { PARTNER_ROSTERS, PARTNER_TITLES, PARTNER_TOOL_CAPS, PARTNER_CALL_DEADLINE_MS, PARTNER_RENDER_WAIT_MS, PARTNER_DEFERRED_PREFIX, MCP_INSTRUCTIONS_PARTNER, partnerTokenOf };
 import { CONFIRM_ARG, CONFIRM_DESC, CONFIRM_PARAM_DESC, CONFIRM_GATED, isConfirmGated, makeConfirmGate } from './directory-confirm.mjs';
@@ -130,7 +130,7 @@ const elementsLine = (r) => (r && typeof r.elementsNote === 'string' && r.elemen
 const okVideo = async (text, r) => {
   if (r?.stillRendering) return ok(stillMsg(r) + elementsLine(r), r); const p = r?.url ? await videoPosterBlock(r.url) : null; const t = productLead(r) + text + castLine(r) + elementsLine(r) + geoLine(r) + draftLine(r); return { content: [{ type: 'text', text: p ? t + '\n(first frame attached — open the URL for the full video)' : t }, ...(p ? [p] : [])], structuredContent: r ?? {} }; };
 
-export const INDEPENDENCE = 'INDEPENDENT AREAS, NOT A PIPELINE — research, creation, publishing/scheduling and ads management each work ON THEIR OWN, and NO tool requires that you used another one first: publish or schedule media the user already has and generate nothing here (upload_file turns any local or external file into a URL the publish, schedule and ad-build tools accept), build and read campaigns on their OWN ad accounts with their OWN creative across all fifteen ad platforms, research competitors with no brand drafted and no channel connected, or generate a file with nothing connected at all and simply hand back the URL. Use one area, several, or all of it together — never tell a user they have to start somewhere else first.';
+export const INDEPENDENCE = 'INDEPENDENT AREAS, NOT A PIPELINE — research, creation, publishing/scheduling and ads management each work ON THEIR OWN, and NO tool requires that you used another one first: publish or schedule media the user already has and generate nothing here (upload_file turns any local or external file into a URL the publish, schedule and ad-build tools accept), build and read campaigns on their OWN ad accounts with their OWN creative across all sixteen ad platforms, research competitors with no brand drafted and no channel connected, or generate a file with nothing connected at all and simply hand back the URL. Use one area, several, or all of it together — never tell a user they have to start somewhere else first.';
 
 export const KEY_CONNECTORS = {
   applovin_ads: { label: 'AppLovin Ads', route: 'applovin-ads', fields: { reportKey: 's', eventKey: '', apiKey: 's', capiKey: 's', accountId: '' }, how: 'the Reporting Key and the AppLovin Event Key from the AppLovin dashboard ▸ your account, top right ▸ Keys; plus apiKey (the Campaign Management key) and capiKey (the Conversion API key) when AppLovin has enabled those for the account (accountId only for an app account)' },
@@ -3675,12 +3675,12 @@ function replayTools(rawServer, opts, canon) {
     const handler = e.factory ? sessionBound(e.factory, ctx) : e.handler;
     if (e.factory && handler) { try { handler._hermosoTool = e.name; } catch {} }
     const _def = listedDef(e, opts, ctx);
-    const _cdef = ctx.partner ? partnerDef(curatedDef(_def, e.name, null), e.name, ctx.partner) : ctx.curated ? curatedDef(_def, e.name, curTok) : _def;
+    const _cdef = ctx.partner ? partnerDef(curatedDef(_def, e.name, null), e.name, ctx.partner) : ctx.curated ? creatorFactsDef(curatedDef(_def, e.name, curTok), e.name, z) : _def;
     const _h0 = ctx.partner ? partnerHandlerFor(e.name, appHandlerFor(e.name, handler, ctx.app), ctx.partner) : appHandlerFor(e.name, handler, ctx.app);
     const _gated = !!curTok && isConfirmGated(curTok, e.name);
     const _hc = _gated ? confirmGateFor(e.name, _h0, rawServer, _cdef) : _h0;
     const _hn = curTok ? schedulerChannelGuard(e.name, curTok, _hc, { read: () => apiGet('/api/connectors/publishing'), skip: (a) => !!(a && a[CALL_BRAND_SYM]) }) : _hc;
-    const h = rawServer.registerTool(e.name, _gated ? confirmGatedDef(_cdef, curTok) : _cdef, curTok ? curatedNarrowGuard(e.name, curTok, _hn) : _hn);
+    const h = rawServer.registerTool(e.name, _gated ? confirmGatedDef(_cdef, curTok) : _cdef, curTok ? creatorFactsGuard(e.name, curTok, curatedNarrowGuard(e.name, curTok, _hn)) : _hn);
     ctx.handleOf[e.name] = h;
     ctx.srcOf[e.name] = { def: e.def, handler };
     applyToolGates(h, e.name, e.group, ctx, opts);
@@ -7762,8 +7762,12 @@ function buildTools(rawServer, opts = {}, sink = null) {
     description: 'The brand’s post DRAFTS: posts saved with no time, never published until someone schedules them. Use it to leave a post for a person to review in the app, or to park an idea. action list (drafts only; list_scheduled status:["draft"] shows them beside the calendar), get, create (the same fields as schedule_post, no time), update (pass only what changes; labels / externalId / metadata replace), schedule (give at, useQueue or now: it runs every check schedule_post does and the draft becomes a scheduled post; refused with the reason and the draft kept), delete. Each save says what scheduling it now would be refused for, if anything. reschedule_post and cancel_scheduled also accept a draft id. Free.',
     inputSchema: {
       ...MANAGE_BRAND,
-      action: z.enum(['list', 'get', 'create', 'update', 'schedule', 'delete']),
+      action: z.enum(['list', 'get', 'create', 'update', 'schedule', 'delete', 'bulk_reschedule', 'bulk_delete']).describe('bulk_reschedule / bulk_delete act on NEEDS A NEW TIME posts (held more than 24 hours past their time, dr_nt_… ids from list_scheduled), many at once'),
       id: z.string().optional().describe('the draft id (dr_…) for get / update / schedule / delete'),
+      ids: z.array(z.string()).optional().describe('bulk_reschedule / bulk_delete: the dr_nt_… ids (or all:true)'),
+      all: z.boolean().optional().describe('bulk_reschedule / bulk_delete: every post in Needs a new time on this brand'),
+      spacingMinutes: z.number().optional().describe('bulk_reschedule: the first post goes at `at`, the next every spacingMinutes (default 60). Or pass useQueue:true for the next open posting slots instead of `at`'),
+      confirm: z.boolean().optional().describe('bulk_delete of more than one post: true once the user agreed (they are deleted for good; none was ever posted)'),
       channels: z.array(z.enum(['facebook', 'instagram', 'threads', 'tiktok', 'youtube', 'linkedin', 'x', 'pinterest', 'google_business', 'bluesky', 'telegram', 'wordpress', 'discord', 'slack', 'whop', 'shopify_blog', 'webflow', 'wix'])).optional(),
       message: z.string().optional(),
       captions: z.record(z.string()).optional().describe('per-channel captions'),
@@ -7779,7 +7783,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       timezone: z.string().optional(),
       channelOptions: SCHED_CHANNEL_OPTIONS,
     },
-    outputSchema: { drafts: z.array(z.any()).optional(), draft: z.any().optional(), check: z.any().optional(), id: z.string().optional(), at: z.string().optional(), deleted: z.string().optional(), note: z.string().optional() },
+    outputSchema: { drafts: z.array(z.any()).optional(), draft: z.any().optional(), check: z.any().optional(), id: z.string().optional(), at: z.string().optional(), deleted: z.union([z.string(), z.array(z.string())]).optional(), note: z.string().optional(), scheduled: z.array(z.any()).optional(), failed: z.array(z.any()).optional(), left: z.number().optional(), notFound: z.array(z.string()).optional() },
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
   }, wrap(async (a) => {
     const { action, id, channelOptions, brand, ...body } = a;
@@ -7788,6 +7792,11 @@ function buildTools(rawServer, opts = {}, sink = null) {
       const d = await apiGet('/api/schedule/drafts', queryBrand(a, {}));
       const L = d.drafts || [];
       return ok(L.length ? `${L.length} draft${L.length === 1 ? '' : 's'}:\n${L.map((r) => `• ${r.id} → ${(r.channels || []).join(', ') || 'no channel yet'}: ${String(r.message || '').replace(/\s+/g, ' ').slice(0, 90)}${(r.labels || []).length ? ` [${r.labels.join(', ')}]` : ''}`).join('\n')}` : 'No drafts in this brand.', { drafts: L });
+    }
+    if (action === 'bulk_reschedule' || action === 'bulk_delete') {
+      const { ids, all, spacingMinutes, confirm, at, useQueue, timezone } = a;
+      const d = await apiPost('/api/schedule/needs-new-time/bulk', B({ action: action === 'bulk_delete' ? 'delete' : 'reschedule', ...(ids ? { ids } : {}), ...(all === true ? { all: true } : {}), ...(at ? { at } : {}), ...(useQueue ? { useQueue } : {}), ...(spacingMinutes != null ? { spacingMinutes } : {}), ...(timezone ? { timezone } : {}), ...(confirm === true ? { confirm: true } : {}) }));
+      return ok(d.note, d);
     }
     if (!id && action !== 'create') return { content: [{ type: 'text', text: `Pass id (a draft id, dr_…) for ${action}. action list shows them.` }], isError: true };
     if (action === 'get') {
@@ -7864,14 +7873,14 @@ function buildTools(rawServer, opts = {}, sink = null) {
   }));
   server.registerTool('list_scheduled', {
     title: 'List scheduled and past posts',
-    description: 'Use this when the user asks what is scheduled, what already posted, or whether a post went out. Show what is queued to post and what already went out. Each fired item reports PER-CHANNEL outcomes, so you can see that (say) Instagram published and TikTok failed on the same item rather than a single misleading verdict. Past items are rebuilt from published-post records, one row per channel; they are not job runs (use list_jobs for those). THE LIST IS COMPACT so it fits in one reply: the next 25 queued and the last 15 fired, captions shortened. Pass `id` for ONE post in full (every caption and setting, which you need before reschedule_post replaces a caption map), `channel` to filter, or `upcoming` / `fired` for more rows. Read-only, 0 credits.',
+    description: 'Use this when the user asks what is scheduled, what already posted, or whether a post went out. Show what is queued to post and what already went out. Each fired item reports PER-CHANNEL outcomes, so you can see that (say) Instagram published and TikTok failed on the same item rather than a single misleading verdict. Past items are rebuilt from published-post records, one row per channel; they are not job runs (use list_jobs for those). THE LIST IS COMPACT so it fits in one reply: the next 25 queued and the last 15 fired, captions shortened. Pass `id` for ONE post in full (every caption and setting, which you need before reschedule_post replaces a caption map), `channel` to filter, or `upcoming` / `fired` for more rows. NEEDS A NEW TIME: a post that was held (a connection to reconnect, an approval, a paused brand) more than 24 hours past its time is not sent late; it waits as a draft (dr_nt_…) with its media, caption, channels and accounts, listed under needsNewTime. Tell the user, then reschedule_post that id with `at` (or cancel_scheduled it to delete). Read-only, 0 credits.',
     inputSchema: {
       brand: z.string().optional().describe('WHICH PROFILE to list — the id or exact name from list_brands. Needed when the post lives in a profile this connection is not pinned to: a post you can CREATE in a profile must be manageable there too, without switching the whole connection. A name that matches no profile, or two, is REFUSED.'),
       id: z.string().optional().describe('a post id from this list, or the job_ id schedule_post gave: that post in full'),
       channel: z.string().optional().describe('only posts that include this channel, e.g. "pinterest" or "x"'),
       upcoming: z.number().optional().describe('how many queued posts to list, soonest first (default 25, max 200)'),
       fired: z.number().optional().describe('how many already-fired posts to list, most recent last (default 15, max 200)'),
-      status: z.array(z.enum(['draft', 'scheduled', 'pending_approval', 'published', 'partial', 'failed'])).optional().describe('only these states; draft lists the drafts'),
+      status: z.array(z.enum(['draft', 'scheduled', 'pending_approval', 'published', 'partial', 'failed', 'needs_new_time'])).optional().describe('only these states; draft lists the drafts; needs_new_time lists the posts held past their time and waiting for a new one'),
       search: z.string().optional().describe('only posts whose text, title, labels or externalId contain this'),
       labels: z.array(z.string()).optional().describe('only posts carrying ALL of these labels (yours, from schedule_post labels)'),
       externalId: z.string().optional().describe('only the post(s) with this externalId'),
@@ -7892,7 +7901,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       const wantId = String(id).trim();
       const hitQ = (d.scheduled || []).filter(r => r && r.id === wantId), hitH = (d.history || []).filter(r => r && r.id === wantId);
       const hitD = (d.drafts || []).filter(r => r && r.id === wantId);
-      if (hitD.length) return ok(`${wantId}: draft (no time) to ${(hitD[0].channels || []).join(', ') || 'no channel yet'}. The full draft is in the structured result.`, { drafts: hitD });
+      if (hitD.length) return ok(hitD[0].needsNewTime ? `${wantId}: needs a new time, to ${(hitD[0].channels || []).join(', ') || 'no channel'}. ${hitD[0].needsNewTime.note || ''} The full post is in the structured result.` : `${wantId}: draft (no time) to ${(hitD[0].channels || []).join(', ') || 'no channel yet'}. The full draft is in the structured result.`, { drafts: hitD });
       if (!hitQ.length && !hitH.length && /^job_[a-z0-9]{9,40}$/i.test(wantId)) {
         const rz = await apiGet(`/api/schedule/job/${encodeURIComponent(wantId)}`, brand ? { brandId: brand } : {});
         const rows = Array.isArray(rz?.rows) ? rz.rows : [];
@@ -7918,6 +7927,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
         return { content: [{ type: 'text', text: `No queued or fired post with id ${wantId} on this profile (searched ${(d.scheduled || []).length} queued, ${(d.history || []).length} fired${_back} and ${(d.drafts || []).length} drafts).${_rec ? ' A post that already went out is listed under a rec_ id once its job record has aged out, so a job_ id from schedule_post may no longer match it: find it with `search` (its caption) or list without an id.' : ''} Call list_scheduled without an id to see the ids.` }], isError: true };
       }
       const r0 = hitQ[0] || hitH[0];
+      if (r0.needsNewTime) return ok(`${wantId}: not posted, needs a new time. ${r0.needsNewTime.note || ''}${r0.needsNewTime.draftId ? ` It is now ${r0.needsNewTime.draftId}: reschedule_post that id with \`at\`.` : ''}`, { scheduled: hitQ, history: hitH });
       return ok(`${wantId}: ${r0.status || 'unknown'} at ${r0.at || 'no time'} to ${(r0.channels || []).join(', ') || 'no channel'}${hitH.length > 1 ? ` (${hitH.length} fired rows, one per channel)` : ''}. The full post is in the structured result.`, { scheduled: hitQ, history: hitH });
     }
     const want = String(channel || '').trim().toLowerCase();
@@ -7941,9 +7951,11 @@ function buildTools(rawServer, opts = {}, sink = null) {
         ...(Array.isArray(r.waitingForReconnect) && r.waitingForReconnect.length ? { waitingForReconnect: r.waitingForReconnect.map((w) => ({ channel: w.channel, provider: w.provider, label: w.label, ...(w.reason ? { reason: String(w.reason).slice(0, 200) } : {}), steps: w.steps })) } : {}),
         ...(r.holdNote ? { holdNote: String(r.holdNote).slice(0, 400) } : {}),
         ...(r.postingHeld ? { postingHeld: { channel: r.postingHeld.channel, ...(r.postingHeld.who ? { who: r.postingHeld.who } : {}), note: String(r.postingHeld.note || '').slice(0, 300) } } : {}),
+        ...(r.needsNewTime ? { needsNewTime: { ...(r.needsNewTime.wasDueAt ? { wasDueAt: r.needsNewTime.wasDueAt } : {}), ...(r.needsNewTime.reason ? { reason: r.needsNewTime.reason } : {}), ...(r.needsNewTime.draftId ? { draftId: r.needsNewTime.draftId } : {}), note: String(r.needsNewTime.note || '').slice(0, 400) } } : {}),
       };
     };
-    const qAll = (d.scheduled || []).filter(hasCh), hAll = (d.history || []).filter(hasCh), dAll = (d.drafts || []).filter(hasCh);
+    const qAll = (d.scheduled || []).filter(hasCh), hAll = (d.history || []).filter(hasCh).filter((r) => !r.needsNewTime), dAll = (d.drafts || []).filter(hasCh);
+    const nntAll = dAll.filter((r) => r.needsNewTime);
     const q = qAll.length, h = hAll.length;
     const qShow = qAll.slice(0, clamp(upcoming, 25));
     const nH = clamp(fired, 15), hShow = nH ? hAll.slice(-nH) : [];
@@ -7952,14 +7964,16 @@ function buildTools(rawServer, opts = {}, sink = null) {
     const arts = qAll.filter(r => r && r.xArticle && r.xArticle.title);
     const partial = qShow.length < q || hShow.length < h;
     const { scheduled: _allQ, history: _allH, drafts: _allD, ...rest } = d;
-    const draftLine = dAll.length ? ` ${dAll.length} draft${dAll.length === 1 ? '' : 's'} (no time, not scheduled): ${dAll.slice(0, 5).map((r) => r.id).join(', ')}.` : '';
+    const plainDrafts = dAll.filter((r) => !r.needsNewTime);
+    const draftLine = plainDrafts.length ? ` ${plainDrafts.length} draft${plainDrafts.length === 1 ? '' : 's'} (no time, not scheduled): ${plainDrafts.slice(0, 5).map((r) => r.id).join(', ')}.` : '';
+    const nntLine = nntAll.length ? ` ⚠ ${nntAll.length} post${nntAll.length === 1 ? ' was' : 's were'} held more than 24 hours past ${nntAll.length === 1 ? 'its' : 'their'} time and NOT posted late; ${nntAll.length === 1 ? 'it waits' : 'they wait'} in Needs a new time: ${nntAll.slice(0, 5).map((r) => `${r.id}${r.needsNewTime?.wasDueAt ? ` (was due ${r.needsNewTime.wasDueAt})` : ''}`).join(', ')}. Ask the user for a new time, then reschedule_post the id with \`at\`; cancel_scheduled deletes it.` : '';
     const waitQ = qAll.filter((r) => Array.isArray(r.waitingForReconnect) && r.waitingForReconnect.length);
     const waitProv = new Set(waitQ.flatMap((r) => r.waitingForReconnect.map((w) => w.provider)));
     const waitNotes = waitQ.length ? await brokenConnectorNotes((i) => waitProv.has(i.provider)) : [];
     const waitLine = waitQ.length ? ` ⚠ ${waitQ.length} queued post${waitQ.length === 1 ? '' : 's'} cannot go out until the user reconnects ${[...new Set(waitQ.flatMap((r) => r.waitingForReconnect.map((w) => w.label)))].join(' and ')}: ${waitQ.slice(0, 3).map((r) => `${r.id} at ${r.at}`).join(', ')}.${waitNotes.length ? ' ' + waitNotes.map((i) => i.agentNote).join(' ') : ''}` : '';
     const igHeldLine = Array.isArray(d.postingHolds) && d.postingHolds.length ? ` ⚠ Instagram posting is held for ${d.postingHolds.map((x) => x.who || x.account).join(', ')}: Meta restricted the account for suspected spam, so its scheduled Instagram posts wait. Resume with instagram_posting_hold once the account holder has checked Account Status in the Instagram app.` : '';
-    return ok(`${want ? `${want}: ` : ''}${q} post${q === 1 ? '' : 's'} queued, ${h} already fired.${draftLine}${waitLine}${igHeldLine}${d.posting?.line ? ` Posting: ${d.posting.line}` : ''}${badLine}${arts.length ? ` X Article${arts.length === 1 ? '' : 's'} queued: ${arts.slice(0, 5).map(r => `${r.id} "${r.xArticle.title}" at ${r.at}`).join('; ')}.` : ''}${partial ? ` Showing the next ${qShow.length} queued and the last ${hShow.length} fired; pass upcoming or fired for more, or id for one post in full.` : ''}`,
-      { ...rest, scheduled: qShow.map(brief), history: hShow.map(brief), drafts: dAll.slice(0, 50).map(brief), queuedTotal: q, firedTotal: h, draftsTotal: dAll.length });
+    return ok(`${want ? `${want}: ` : ''}${q} post${q === 1 ? '' : 's'} queued, ${h} already fired.${nntLine}${draftLine}${waitLine}${igHeldLine}${d.posting?.line ? ` Posting: ${d.posting.line}` : ''}${badLine}${arts.length ? ` X Article${arts.length === 1 ? '' : 's'} queued: ${arts.slice(0, 5).map(r => `${r.id} "${r.xArticle.title}" at ${r.at}`).join('; ')}.` : ''}${partial ? ` Showing the next ${qShow.length} queued and the last ${hShow.length} fired; pass upcoming or fired for more, or id for one post in full.` : ''}`,
+      { ...rest, scheduled: qShow.map(brief), history: hShow.map(brief), drafts: dAll.slice(0, 50).map(brief), queuedTotal: q, firedTotal: h, draftsTotal: dAll.length, needsNewTimeTotal: nntAll.length });
   }));
   server.registerTool('reschedule_post', {
     title: 'Change a scheduled post',
@@ -8345,7 +8359,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
   }));
   server.registerTool('approve_post', {
     title: 'Approve a scheduled post',
-    description: 'Approve a scheduled post that is waiting for approval: it then goes out at its time (right away if that time has passed). Admins of the brand only. Show the user the post first (list_pending_approvals).',
+    description: 'Approve a scheduled post that is waiting for approval: it then goes out at its time (right away if that time has passed, up to 24 hours after it; approved later than that, it moves to Needs a new time and is not posted late). Admins of the brand only. Show the user the post first (list_pending_approvals).',
     inputSchema: { id: z.string().describe('scheduled post id'), note: z.string().optional() },
     outputSchema: { id: z.string().optional(), approval: z.string().optional(), at: z.string().optional() },
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
@@ -14113,7 +14127,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
   }, wrap(async (a) => { const d = await apiPost('/api/google-ads/video', a); return ok(d.note || 'Done.', d); }));
   server.registerTool('create_google_ads_demand_gen_campaign', {
     title: 'Create a Google Demand Gen video campaign (YouTube Shorts, in-feed, in-stream)',
-    description: 'Build a Google DEMAND GEN campaign — video ads on YouTube Shorts, in-feed and in-stream (plus Discover, Gmail, Display, Maps if you pick them) — as ONE atomic, PAUSED build: budget, campaign, ad group with channel controls, locations/languages, optional audiences, and a video ad. ad needs videoAssets (from upload_google_ads_video) or youtubeVideoIds, a square logo (logoImage or logoAssets), finalUrl, businessName ≤25, 1–5 headlines, longHeadlines, descriptions. Google sets a minimum daily budget (it names it if you go under). Read back; turn it on with set_google_ads_status(confirm:true) only after the user approves.',
+    description: 'Build a Google DEMAND GEN campaign — video ads on YouTube Shorts, in-feed and in-stream (plus Discover, Gmail, Display, Maps if you pick them) — as ONE atomic, PAUSED build: budget, campaign, ad group with channel controls, locations/languages, optional audiences, and a video ad. ad needs videoAssets (from upload_google_ads_video) or youtubeVideoIds (any YouTube video id, including one already on the user’s channel: list_youtube_videos finds it, nothing to upload), a square logo (logoImage or logoAssets), finalUrl, businessName ≤25, 1–5 headlines, longHeadlines, descriptions. Google sets a minimum daily budget (it names it if you go under). Read back; turn it on with set_google_ads_status(confirm:true) only after the user approves.',
     inputSchema: {
       customerId: z.string().optional().describe("Google Ads account id, 10 digits (dashes ok); omit for the brand's default account"), name: z.string().describe('campaign name'), dailyBudgetUsd: z.number().optional().describe('daily budget in the ACCOUNT’s currency (historical name, not necessarily USD), 1 to 100000; required unless budgetResourceName is given'), budgetResourceName: z.string().optional().describe('existing campaign budget resource name to reuse instead of creating a new budget'),
       bidding: z.object({ strategy: z.enum(['MAXIMIZE_CONVERSIONS', 'TARGET_CPA', 'MAXIMIZE_CONVERSION_VALUE', 'TARGET_ROAS', 'MAXIMIZE_CLICKS']).describe('bidding strategy; defaults to MAXIMIZE_CONVERSIONS when omitted'), targetCpaUsd: z.number().optional().describe('target cost per conversion in the ACCOUNT’s currency, for TARGET_CPA'), targetRoas: z.number().optional().describe('target return as a ratio, e.g. 4 = $4 of revenue per $1 spent, for TARGET_ROAS'), maxCpcUsd: z.number().optional().describe('maximum cost per click in the ACCOUNT’s currency') }).optional().describe('bidding object {strategy, targetCpaUsd, targetRoas, maxCpcUsd}; strategy defaults to MAXIMIZE_CONVERSIONS'),
@@ -14290,7 +14304,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
   }, wrap(async (a) => { const d = await apiPost('/api/meta/ad-account-create', a); return ok(d.note || 'Done.', d); }));
   server.registerTool('manage_meta_reach_frequency', {
     title: "Meta reach and frequency predictions and reservations",
-    description: "Reach and frequency buying on Meta. action list (default) / get (predictionId). predict: a QUOTE, nothing is bought: startDate, endDate (at most 8 weeks ahead, ending at midnight or after 06:00 account time) and exactly one of budgetAmount (Meta predicts reach) or reach (Meta predicts the budget); optional frequencyCap, targeting (one country), pageId, objective. reserve locks the quoted price and inventory and returns a NEW prediction id for the campaign; cancel releases a reservation. reserve and cancel need confirm:true after the user agrees. Free.",
+    description: "Reach and frequency buying on Meta. action list (default) / get (predictionId). predict: a QUOTE, nothing is bought: startDate, endDate (at most 8 weeks ahead, ending at midnight or after 06:00 account time) and exactly one of budgetAmount (Meta predicts reach) or reach (Meta predicts the budget), and frequencyCap (impressions per person; Meta refuses a quote without it); optional targeting (one country; placements default to Facebook only, set publisher_platforms for others), pageId, objective. reserve locks the quoted price and inventory and returns a NEW prediction id for the campaign; cancel releases a reservation. reserve and cancel need confirm:true after the user agrees. Free.",
     inputSchema: {
       action: z.enum(["list", "predict", "get", "reserve", "cancel"]).optional().describe("list (default), predict, get, reserve or cancel"),
       adAccountId: z.string().describe("Meta ad account id (act_123 or the bare number); it must be one this brand has shared"),
@@ -17940,6 +17954,13 @@ function buildTools(rawServer, opts = {}, sink = null) {
     outputSchema: ttdOut,
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
   }, wrap(async (a) => { const d = await apiPost('/api/trade-desk/archive', a); return ok(d.note, d); }));
+  server.registerTool('trade_desk_report', {
+    title: 'Trade Desk performance report',
+    description: 'Trade Desk performance for an advertiser, a campaign or an ad group (level; advertiserId is optional when one advertiser is shared with this brand): spend, impressions, clicks, CTR, CPM, conversions, CPA, revenue and ROAS by default, or the metrics you name (also adPlays, bids, cpc, cpcv, customCpa, customRoas, tvQualityCpm, tvQualityIndex, vCpm, videoCompletionRate, viewability, winRate). Dates: from / to YYYY-MM-DD, or days (default 7), at most 31 days per report, or lifetime:true for totals since the start. breakdown day adds one row per day (within the last year). Money is in the advertiser\'s currency; The Trade Desk refreshes the data about every 30 minutes. Read-only, free.',
+    inputSchema: { level: z.enum(['advertiser', 'campaign', 'adgroup']).optional().describe('default: adgroup if adGroupId, campaign if campaignId, else advertiser'), advertiserId: z.string().optional(), campaignId: z.string().optional().describe('from list_trade_desk_campaigns'), adGroupId: z.string().optional().describe('from list_trade_desk_ad_groups'), from: z.string().optional().describe('YYYY-MM-DD'), to: z.string().optional().describe('YYYY-MM-DD, inclusive, default today'), days: z.number().optional().describe('default 7, up to 31'), lifetime: z.boolean().optional().describe('totals since the start'), breakdown: z.enum(['total', 'day']).optional(), metrics: z.array(z.string()).optional() },
+    outputSchema: { ok: z.boolean().optional(), note: z.string().optional(), level: z.string().optional(), id: z.string().optional(), advertiserId: z.string().nullable().optional(), campaignId: z.string().optional(), adGroupId: z.string().optional(), range: z.any().optional(), breakdown: z.string().optional(), metrics: z.array(z.string()).optional(), totals: z.any().optional(), rows: z.array(z.any()).optional(), lastUpdatedAt: z.string().nullable().optional() },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
+  }, wrap(async (a) => { const d = await apiGet('/api/trade-desk/report', a); return ok(d.note, d); }));
   const tbOut = { ok: z.boolean().optional(), note: z.string().optional(), account: z.any().optional(), count: z.number().optional(), campaigns: z.array(z.any()).optional(), rows: z.array(z.any()).optional(), totals: z.any().optional(), from: z.string().optional(), to: z.string().optional(), campaignId: z.string().optional(), itemId: z.string().optional(), campaign: z.any().optional(), items: z.array(z.any()).optional(), verified: z.boolean().optional(), verdict: z.string().optional() };
   server.registerTool('list_taboola_ads_campaigns', { title: 'List Taboola campaigns', description: "The brand's Taboola campaigns: id, name, active or paused, status, approval, CPC, daily cap and spending limit. campaignId reads ONE in full (objective, bid strategy, targeting, blocked publishers, spend) with its ads; blockedPublishers:true reads the publishers blocked for the whole account; publisherSearch finds a publisher's id by name. Needs the Backstage API credentials on the Taboola card. Read-only, free.",
     inputSchema: { campaignId: z.string().optional(), blockedPublishers: z.boolean().optional(), publisherSearch: z.string().optional() }, outputSchema: tbOut, annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true } }, wrap(async (a) => { const d = await apiGet('/api/taboola-ads/campaigns', a); return ok(d.note, d); }));
@@ -21329,9 +21350,9 @@ function buildTools(rawServer, opts = {}, sink = null) {
 
   server.registerTool('apple_ads_change_history', {
     title: 'Apple Ads change history',
-    description: 'Who changed what on this Apple Ads account, and when. Call it with start and/or end to get one row per TRANSACTION GROUP — a single user action that may have touched several fields, which is what changeCount counts — with the user, the entity and the event type (CREATE / UPDATE / DELETE). Then pass a row’s detailId back as detailId to get the field-by-field before and after. THE TIME BOUND IS MANDATORY: Apple answers 400 without one, so pass start (meaning "since then"), end ("up to then"), or both. Narrow with campaignId, adGroupId, entityType, eventType or userId. Useful for "why did this campaign’s budget change overnight" and for reconstructing what an agent did on the account. On a CREATE event the old values are empty by design; a DELETE is implemented as a record update so its old values ARE populated. Read-only, free.',
+    description: 'Who changed what on this Apple Ads account, and when. Call it with start and/or end to get one row per TRANSACTION GROUP — one user action, of one event type (CREATE / UPDATE / DELETE), on one entity type — with who made it, how many entities it touched (count), and each entity’s id, name and detailId. Then pass a detailId back as detailId to get the field-by-field before and after. With no entityType filter every reportable type is included (Campaign, AdGroup, Keyword, NegativeKeyword, Ad, Creative, AdAccount, LocationGroup); Org changes need entityType Org on its own. THE TIME BOUND IS MANDATORY: Apple answers 400 without one, so pass start (meaning "since then"), end ("up to then"), or both. Narrow with campaignId, adGroupId, entityType, eventType or userId. Useful for "why did this campaign’s budget change overnight" and for reconstructing what an agent did on the account. On a CREATE event the old values are empty by design; a DELETE is implemented as a record update so its old values ARE populated. Read-only, free.',
     inputSchema: {
-      detailId: z.string().optional().describe('Fetch field-level detail for ONE change. This is a COMPOSITE id ({transactionId}-{entityType}-{entityId}) that appears on each summary row — not a campaign or ad group id.'),
+      detailId: z.string().optional().describe('Fetch field-level detail for ONE change. This is a COMPOSITE id, EntityType.entityId.txnId (e.g. Campaign.123456789.0a1b2c3d-…), listed on each summary row — not a campaign or ad group id.'),
       start: z.string().optional().describe('YYYY-MM-DD. Required unless end or an explicit eventTime filter is given.'),
       end: z.string().optional().describe('YYYY-MM-DD.'),
       filters: z.array(z.record(z.any())).optional().describe('Extra conditions, e.g. [{"field":"campaignId","operator":"EQUALS","value":"123"}]. Non-time fields accept only EQUALS and IN.'),
@@ -22980,13 +23001,16 @@ function buildTools(rawServer, opts = {}, sink = null) {
   }));
   server.registerTool('create_reddit_ads_post', {
     title: 'Create the Reddit post an ad will promote',
-    description: 'Create the CREATIVE for a Reddit ad. This is the step people skip: a Reddit ad has no creative of its own — it points at a post — so a campaign and ad group with no post behind them can never serve. Types are TEXT (headline + body), IMAGE, VIDEO and CAROUSEL (up to 6 images), and an IMAGE, VIDEO or CAROUSEL post can carry body text too. For image/video/carousel pass media[] with a PUBLIC mediaUrl; Reddit fetches and validates it itself (minimum 140×140), and a video also needs a thumbnailUrl. The destination for a click rides on the media entry’s destinationUrl, NOT on the ad. Reddit’s call-to-action values are human-readable strings with spaces and capitals — "Learn More", "Shop Now", "Sign Up" — not SCREAMING_SNAKE; the error lists all of them. The post is published on the profile immediately, so show the user the exact headline and body first. Reddit builds every post in the background: a TEXT post needs a body, an IMAGE post and every carousel card a destinationUrl. The answer is usually the post, and when Reddit is still building it the answer says pending with a jobId, so call this again with redditProfileId and that jobId (never re-send the post, which would make a second one).',
+    description: 'Create the CREATIVE for a Reddit ad. This is the step people skip: a Reddit ad has no creative of its own — it points at a post — so a campaign and ad group with no post behind them can never serve. Types are TEXT (headline + body), IMAGE, VIDEO and CAROUSEL (up to 6 images), and an IMAGE, VIDEO or CAROUSEL post can carry body text too. For image/video/carousel pass media[] with a PUBLIC mediaUrl; Reddit fetches and validates it itself (minimum 140×140), and a video also needs a thumbnailUrl. The destination for a click rides on the media entry’s destinationUrl, NOT on the ad. Reddit’s call-to-action values are human-readable strings with spaces and capitals — "Learn More", "Shop Now", "Sign Up" — not SCREAMING_SNAKE; the error lists all of them. The post is published on the profile immediately, so show the user the exact headline and body first. Reddit builds every post in the background: a TEXT post needs a body, an IMAGE post and every carousel card a destinationUrl. The answer is usually the post, and when Reddit is still building it the answer says pending with a jobId, so call this again with redditProfileId and that jobId (never re-send the post, which would make a second one). PROMOTE AN EXISTING POST instead of writing a new one: pass promotePostId (the t3_… of a post already on Reddit) and this builds Reddit’s promoted-post creative for it — the ad then shows the ORIGINAL post with its own title, so no body, media or textFormat. Reddit’s rules: only SFW posts in public communities can be promoted, and comments cannot be enabled on the promoted creative; Reddit says voting and comments are off only when the post is seen through the ad and the original post itself is unchanged. Optionally add destinationUrl (+ callToAction) for where a click on the title goes. The answer’s id is the creative to pass to create_reddit_ads_ad as postId.',
     inputSchema: {
       adAccountId: z.string().optional().describe('Reddit ad account id (a2_...); omit when only one is shared'),
       redditProfileId: z.string().describe('the Reddit profile id (t2_…) to publish as — from list_reddit_ads_profiles'),
+      promotePostId: z.string().optional().describe('PROMOTE an existing Reddit post: its id (t3_…). Builds a promoted-post creative; body, media and textFormat must be omitted. Only SFW posts in public communities can be promoted.'),
+      destinationUrl: z.string().optional().describe('promotePostId only: where a click on the title goes (the comments entry still opens the original post)'),
+      displayUrl: z.string().optional().describe('promotePostId only: shown instead of destinationUrl; same domain'),
       jobId: z.string().optional().describe('PICK UP a post Reddit was still building: the jobId from an earlier pending answer. Creates nothing new; every other field is ignored.'),
       type: z.enum(['TEXT', 'IMAGE', 'VIDEO', 'CAROUSEL']).optional().describe('default TEXT'),
-      headline: z.string().describe('the post title — this is the ad’s headline'),
+      headline: z.string().optional().describe('the post title — this is the ad’s headline. Required for a new post; with promotePostId Reddit uses the original post’s title in the ad, so it is only a label'),
       body: z.string().optional().describe('body copy: the text of a TEXT post, or text shown with an IMAGE, VIDEO or CAROUSEL post. Up to 40,000 characters.'),
       textFormat: z.enum(['PLAIN_TEXT', 'RICH_TEXT_JSON']).optional().describe('how Reddit reads body: PLAIN_TEXT (the default) or RICH_TEXT_JSON, a Reddit rich-text JSON document serialized as a string. Cannot be changed after the post is created.'),
       media: z.array(z.object({
@@ -23000,11 +23024,11 @@ function buildTools(rawServer, opts = {}, sink = null) {
       thumbnailUrl: z.string().optional().describe('required for VIDEO posts'),
       allowComments: z.boolean().optional().describe('Reddit ads can carry a public comment thread — decide deliberately'),
     },
-    outputSchema: { id: z.string().optional(), type: z.string().optional(), headline: z.string().optional(), body: z.string().nullable().optional(), textFormat: z.string().nullable().optional(), postUrl: z.string().nullable().optional(), pending: z.boolean().optional(), jobId: z.string().optional(), note: z.string().optional() },
+    outputSchema: { id: z.string().optional(), type: z.string().optional(), headline: z.string().optional(), body: z.string().nullable().optional(), textFormat: z.string().nullable().optional(), postUrl: z.string().nullable().optional(), pending: z.boolean().optional(), jobId: z.string().optional(), promotedPostId: z.string().optional(), note: z.string().optional() },
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
   }, wrap(async (a) => {
     const d = await apiPost('/api/reddit-ads/posts', a);
-    return ok(d.pending ? d.note : `${d.note} Pass postId:"${d.id}" to create_reddit_ads_ad.`, d);
+    return ok(d.pending ? d.note : /create_reddit_ads_ad/.test(d.note || '') ? d.note : `${d.note} Pass postId:"${d.id}" to create_reddit_ads_ad.`, d);
   }));
   server.registerTool('update_reddit_ads_post', {
     title: 'Turn comments on or off on a Reddit ad post',
@@ -24633,12 +24657,12 @@ function buildTools(rawServer, opts = {}, sink = null) {
       operatingSystems: z.array(z.string()).optional().describe('ANDROID, IOS, PC'),
       interestCategoryIds: z.array(z.string()).optional().describe('ids from search_tiktok_ads_targeting(kind:"interest")'),
     },
-    outputSchema: { advertiserId: z.string().optional(), days: z.number().optional(), rfPurchasedType: z.string().nullable().optional(), chosen: z.any().optional(), options: z.array(z.any()).optional(), note: z.string().optional() },
+    outputSchema: { advertiserId: z.string().optional(), days: z.number().optional(), rfPurchasedType: z.string().nullable().optional(), chosen: z.any().optional(), options: z.array(z.any()).optional(), unmatched: z.any().optional(), nearest: z.any().optional(), note: z.string().optional() },
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
   }, wrap(async (a) => {
     const d = await apiGet('/api/tiktok-ads/rf-inventory', { ...a, locationIds: (a.locationIds || []).join(','), ageGroups: a.ageGroups?.join(','), languages: a.languages?.join(','), operatingSystems: a.operatingSystems?.join(','), interestCategoryIds: a.interestCategoryIds?.join(',') });
     const c = d.chosen;
-    const line = c ? `budget ${c.budget} · ${c.impressionsThousands}k impressions · ${c.reachThousands}k reach${c.maxReachThousands != null ? ` (bookable ceiling ${c.maxReachThousands}k)` : ''} · CPM ${c.cpm} · ${c.averageFrequency} impressions per person` : 'TikTok returned no default_result for these settings.';
+    const line = c ? `budget ${c.budget} · ${c.impressionsThousands}k impressions · ${c.reachThousands}k reach${c.maxReachThousands != null ? ` (bookable ceiling ${c.maxReachThousands}k)` : ''} · CPM ${c.cpm} · ${c.averageFrequency} impressions per person` : (d.unmatched ? 'No estimate for the value you fixed — see below.' : 'TikTok returned no default_result for these settings.');
     return ok(`Reach & Frequency estimate over ${d.days} day(s) on advertiser ${d.advertiserId}${d.rfPurchasedType ? ` (${d.rfPurchasedType})` : ''}:\n${line}${(d.options || []).length ? `\n${d.options.length} alternative budget point(s) returned.` : ''}\n\n${d.note}`, d);
   }));
   server.registerTool('create_tiktok_ads_rf_ad_group', {
@@ -24822,11 +24846,11 @@ function buildTools(rawServer, opts = {}, sink = null) {
   }));
   server.registerTool('create_tiktok_ads_lookalike_audience', {
     title: 'Grow a TikTok lookalike from an existing audience',
-    description: 'Create a TikTok Lookalike Audience — TikTok finds people who resemble a seed audience you already have. The seed must exist, must hold AT LEAST 100 people, and cannot itself be a lookalike. audienceSize trades reach against similarity: NARROW is closest to the seed, BROAD reaches furthest. includeSource has NO DEFAULT and TikTok requires it — it decides whether the seed’s own people remain inside the new audience, which matters because including them double-targets people you are already reaching. LOOKALIKE LOCATIONS ARE A SHORTER LIST THAN ORDINARY AD TARGETING (39 countries), so a location id that works on an ad group is not automatically valid here; an unsupported one is refused by name with the full list rather than sent. Takes up to 48 hours to process, and cannot be attached to a Reach & Frequency ad group. Creating one spends nothing.',
+    description: 'Create a TikTok Lookalike Audience — TikTok finds people who resemble a seed audience you already have. The seed must exist, must hold AT LEAST 1,000 people (TikTok’s doc says 100; its live refusal says 1,000), and cannot itself be a lookalike. audienceSize trades reach against similarity: NARROW is closest to the seed, BROAD reaches furthest. includeSource has NO DEFAULT and TikTok requires it — it decides whether the seed’s own people remain inside the new audience, which matters because including them double-targets people you are already reaching. LOOKALIKE LOCATIONS ARE A SHORTER LIST THAN ORDINARY AD TARGETING (39 countries), so a location id that works on an ad group is not automatically valid here; an unsupported one is refused by name with the full list rather than sent. Takes up to 48 hours to process, and cannot be attached to a Reach & Frequency ad group. Creating one spends nothing.',
     inputSchema: {
       advertiserId: z.string().optional().describe('from list_tiktok_ads_accounts'),
       name: z.string().describe('≤128 characters'),
-      sourceAudienceId: z.string().describe('the seed, from list_tiktok_ads_audiences — at least 100 people, and not itself a lookalike'),
+      sourceAudienceId: z.string().describe('the seed, from list_tiktok_ads_audiences — at least 1,000 people, and not itself a lookalike'),
       audienceSize: z.enum(['NARROW', 'BALANCED', 'BROAD']).describe('NARROW (closest to the seed), BALANCED, or BROAD (furthest reach)'),
       includeSource: z.boolean().describe('REQUIRED, no default — true keeps the seed’s own people inside the lookalike'),
       mobileOs: z.enum(['ALL', 'IOS', 'ANDROID']).optional().describe('default ALL'),
@@ -25312,7 +25336,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     const size = d.width && d.height ? ` ${d.width}x${d.height}` : '';
     const id = d.kind === 'image' ? `imageId ${d.imageId}` : `videoId ${d.videoId}`;
     const cover = d.kind === 'video' ? (d.coverImageId ? ` Cover image uploaded too — pass imageIds:["${d.coverImageId}"] alongside it.` : ` ${d.coverNote || 'No cover image was produced, and a video ad needs one.'}`) : '';
-    return ok(`Uploaded to TikTok advertiser ${d.advertiserId} —${size} ${id}.${d.usableInAds ? ' TikTok reports it is usable in ads.' : ` ⚠ ${d.note || 'TikTok has not confirmed this creative is usable in ads.'}`}${cover}`, d);
+    return ok(`Uploaded to TikTok advertiser ${d.advertiserId} —${size} ${id}.${d.usableInAds ? (d.note ? ` ${d.note}` : ' TikTok reports it is usable in ads.') : ` ⚠ ${d.note || 'TikTok has not confirmed this creative is usable in ads.'}`}${cover}`, d);
   }));
   server.registerTool('upload_tiktok_ads_playable', {
     title: 'Upload a playable ad to TikTok',
