@@ -3,11 +3,11 @@ name: hermoso-trade-desk
 description: >-
   Manage The Trade Desk campaigns on the user's own Trade Desk account with Hermoso: list advertisers, campaigns, ad
   groups and creatives, create a reach campaign, edit ad group budgets, bids and creatives, switch ad groups on or
-  off, archive, and send conversions through a Real-Time Conversion tag. Use when the user says "create a Trade Desk
-  campaign", "pause my Trade Desk ad group", "change the bid on The Trade Desk", "which creatives are on this ad
+  off, archive, read spend and results, and send conversions through a Real-Time Conversion tag. Use when the user
+  says "create a Trade Desk campaign", "pause my Trade Desk ad group", "how is my Trade Desk campaign doing", "change the bid on The Trade Desk", "which creatives are on this ad
   group", "send conversions to The Trade Desk". NOT for: Meta ads (hermoso-meta-ads).
 argument-hint: "[the advertiser, a campaign name, goal and budget, or which ad group to change]"
-allowed-tools: Bash(hermoso *) Bash(npx -y hermoso@0.1.715 *)
+allowed-tools: Bash(hermoso *) Bash(npx -y hermoso@0.1.717 *)
 ---
 
 # Hermoso: The Trade Desk
@@ -18,8 +18,8 @@ enabled. The thing that most often goes wrong is looking for a campaign on/off s
 is controlled through its ad groups.
 
 ## Setup (once)
-- Install the CLI once: `npm install -g hermoso@0.1.715`, then run every command as `hermoso …`, as written below. If you cannot install packages, run each one as `npx -y hermoso@0.1.715 …` instead (always with the version), but know that npx asks the npm registry on every single call, so an agent making many calls can be rate-limited by npm (an HTTP 429 from npm, before Hermoso is ever reached). No MCP server is needed.
-- Sign in once: `npx -y hermoso@0.1.715 auth login` (opens a browser; nothing to paste). On a machine with no browser (a server, chatted over Telegram, Discord or WhatsApp): run `npx -y hermoso@0.1.715 auth login --device --no-wait`, send the user the link and short code it prints, and once they approve run `npx -y hermoso@0.1.715 auth login --device --resume`. No key needed. Only if nobody can open a link: the user creates a key at app.hermoso.ai under **MCP & CLI** and either sets it as the `HERMOSO_TOKEN` environment variable (nothing is stored) or pipes it to `npx -y hermoso@0.1.715 auth login --token -` (it reads the key from stdin, or asks for it without showing it). Never put the key itself on the command line, where it stays in shell history. No account yet? The user signs up at app.hermoso.ai (free to start). Never create an account, choose a plan or pay on the user's behalf unless they explicitly ask you to and approve the plan and its price.
+- Install the CLI once: `npm install -g hermoso@0.1.717`, then run every command as `hermoso …`, as written below. If you cannot install packages, run each one as `npx -y hermoso@0.1.717 …` instead (always with the version), but know that npx asks the npm registry on every single call, so an agent making many calls can be rate-limited by npm (an HTTP 429 from npm, before Hermoso is ever reached). No MCP server is needed.
+- Sign in once: `npx -y hermoso@0.1.717 auth login` (opens a browser; nothing to paste). On a machine with no browser (a server, chatted over Telegram, Discord or WhatsApp): run `npx -y hermoso@0.1.717 auth login --device --no-wait`, send the user the link and short code it prints, and once they approve run `npx -y hermoso@0.1.717 auth login --device --resume`. No key needed. Only if nobody can open a link: the user creates a key at app.hermoso.ai under **MCP & CLI** and either sets it as the `HERMOSO_TOKEN` environment variable (nothing is stored) or pipes it to `npx -y hermoso@0.1.717 auth login --token -` (it reads the key from stdin, or asks for it without showing it). Never put the key itself on the command line, where it stays in shell history. No account yet? The user signs up at app.hermoso.ai (free to start). Never create an account, choose a plan or pay on the user's behalf unless they explicitly ask you to and approve the plan and its price.
 - Every tool is reachable, including the ones this file does not name: `hermoso tools --search <what you want>` finds the tool, `hermoso tools <name>` prints its arguments, `hermoso call <name> --json '{...}'` runs it. A tool you cannot see is still callable, so a name you do not recognise never means a missing feature.
 - Every tool named below runs as `hermoso call <name> --json '{...}'`, for example `hermoso call list_connectors --json '{}'`. `hermoso tools <name>` prints a tool's arguments before you call it.
 
@@ -96,17 +96,22 @@ schedule: stop and report what is waiting for a yes.
 
 ## Read results
 - Structure and settings come from `list_trade_desk_campaigns`, `list_trade_desk_ad_groups` and
-  `list_trade_desk_creatives`. Spend and results are read in The Trade Desk's own reporting; this skill covers
-  structure and settings.
+  `list_trade_desk_creatives`.
+- Spend and results: `trade_desk_report` with `advertiserId`, `campaignId` or `adGroupId` (the level follows the id
+  given). By default it reads spend, impressions, clicks, CTR, CPM, conversions, CPA, revenue and ROAS; `metrics`
+  names others. Dates are `from` and `to` (YYYY-MM-DD), or `days` (default 7). The Trade Desk answers at most 31 days
+  per report, so split a longer period into parts, or pass `lifetime:true` for totals since the start.
+  `breakdown:"day"` adds one row per day. Money is in the advertiser's currency, and the data refreshes about every
+  30 minutes.
 - Conversions: a Real-Time Conversion tracking tag on the same card makes The Trade Desk a destination for
   `send_conversion_event`. Add it with `conversion_destinations` (`platform` `trade_desk`, `trackerId` and
   `advertiserId`). TDID, UID2 and click ids in the event are read automatically.
 
 ## Credits
-- Listing, creating and managing Trade Desk campaigns and ad groups cost no credits on any plan.
+- Listing, creating, managing and reporting on Trade Desk campaigns and ad groups cost no credits on any plan.
 - Credits are spent only on running an AI model (image, video, voice, text, planning) and on Ad Spy research.
 - The ad spend is the user's own, billed by The Trade Desk, never by Hermoso.
 
 ## More tools
 `update_trade_desk_campaign` (rename, description, end date), `list_trade_desk_campaigns`,
-`list_trade_desk_ad_groups` and `list_trade_desk_creatives`.
+`list_trade_desk_ad_groups`, `list_trade_desk_creatives` and `trade_desk_report`.

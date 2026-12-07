@@ -24,8 +24,8 @@ export const DIRECTORY_CURATED_DEFS = Object.freeze({
   check_ad_policy: R('Check ad copy against Meta policy', 'Checks ad copy against Meta\'s Advertising Standards, read live from Meta\'s policy pages. Returns a verdict (pass, fix or block); each flagged issue quotes the relevant policy text and suggests compliant wording. Takes the copy, and optionally the claims, the category and a description of the image. It only reports: nothing is changed or submitted. Read-only; uses one Hermoso credit.'),
   analyze_video: R('Analyze a video ad', 'Reads a video from a public URL and returns its structure: a verbatim transcript (voiceover and on-screen text), a beat list with timestamps, the duration and the sampled frame times. Read-only; uses Hermoso credits for one transcription.'),
   get_brand: R('Get the saved brand profile', 'Returns the brand profile saved in the user\'s Hermoso workspace (name, website, products, positioning, palette and saved notes), or hasBrand:false when none is saved. brand reads a specific brand in the workspace. Read-only; no credits.'),
-  list_swipefile: R('List saved ads and creators', 'Lists the ads and creators saved in this workspace\'s swipefile, by collection: advertiser, headline, body copy, media URL, platform, date saved and any tags. A saved creator also carries its handle, platform, public contact details, stats and outreach status. collection reads one collection and limit caps the rows. Read-only; no credits.'),
-  find_creators: R('Find creators in a niche', 'Searches organic TikTok, Instagram Reels and YouTube for a niche, product category or hashtag, groups the posts by creator, and ranks the creators on median views, engagement rate and how often they appear for that niche. Returns handle, platform, post count, median views, engagement, a score and sample posts; the top rows also get follower counts and the public profile details the creator lists (bio link, business email or category). Filters: platforms, limit, minAvgViews, minEngagement. Read-only; uses Hermoso credits per search.'),
+  list_swipefile: R('List saved ads and creators', 'Lists the ads and creators saved in this workspace\'s swipefile, by collection: advertiser, headline, body copy, media URL, platform, date saved and any tags. A saved creator also carries its handle, platform, public contact details, public numbers (followers, median views, engagement) and outreach status. collection reads one collection and limit caps the rows. Read-only; no credits.'),
+  find_creators: R('Find creators in a niche', 'Searches organic TikTok, Instagram Reels and YouTube for a niche, product category or hashtag and groups the posts by creator. Returns the public numbers each platform reports for every creator: handle, platform, posts found for the niche, median views and likes, engagement rate and sample posts; the first rows also get follower counts and the public profile details the creator lists (bio link, business email or category). The list is ordered by one number the user picks in sortBy (median views by default), highest first; no rating of a creator is computed. Filters: platforms, limit, minAvgViews, minEngagement. Read-only; uses Hermoso credits per search.'),
   hermoso_credits: R('Credit balance', 'Returns the workspace\'s Hermoso credit balance and the recent calls that used credits, with the credits each used. Read-only; no credits.'),
 
   list_connectors: R('List connected accounts', 'Lists the third-party accounts connected to this Hermoso workspace (provider, status and account label) and the providers available to connect. It also flags a connection whose permissions are out of date; the user fixes that by reconnecting it in the Hermoso app. Read-only; no credits.'),
@@ -99,7 +99,7 @@ export const DIRECTORY_CURATED_DEFS = Object.freeze({
   list_search_console_sites: R('List Search Console sites', 'Lists the Google Search Console properties shared with this brand, each with the exact siteUrl the performance report needs (sc-domain:example.com or https://example.com/) and the permission level held on it. An empty list means no property has been selected for this brand in the Hermoso app. Read-only; no credits.'),
   search_console_performance: R('Google Search Console performance', 'Reads Google Search Console performance for a siteUrl between startDate and endDate (YYYY-MM-DD, Pacific time): clicks, impressions, CTR and average position, by query (the words people searched), page, country, device, search appearance or date. Rows are the top ones only, anonymised queries are withheld, and final data lags 2 to 3 days. Read-only; no credits.'),
 
-  save_to_swipefile: A('Save creators or ads to a collection', 'Saves one or more rows to a named collection in this workspace\'s swipefile, creating the collection if it does not exist. Takes collection and items. A creator row from the creator search (platform "creator", with its creator object: handle, platform, contact details and stats) is saved as a creator, ready for an outreach status; an ad row (advertiser, title, body, image, video, link, platform) is saved as an ad. Saving a row that is already saved moves it to this collection rather than duplicating it. Nothing is sent to anyone. No credits.'),
+  save_to_swipefile: A('Save creators or ads to a collection', 'Saves one or more rows to a named collection in this workspace\'s swipefile, creating the collection if it does not exist. Takes collection and items. A creator row from the creator search (platform "creator", with its creator object: handle, platform, contact details and public numbers) is saved as a creator, ready for an outreach status; an ad row (advertiser, title, body, image, video, link, platform) is saved as an ad. Saving a row that is already saved moves it to this collection rather than duplicating it. Nothing is sent to anyone. No credits.'),
   update_saved_creator: W('Set a saved creator\'s outreach status', 'Sets the outreach status (new, contacted, replied, booked or passed) and/or a note (deal terms, rate, what was sent) on a creator saved in the swipefile, by the key the saved list shows (for example tiktok:handle). A note replaces the previous one; an empty note clears it. Reads back the updated row. It changes only the workspace\'s own record; nothing is sent to the creator. No credits.'),
   create_creator_campaign: AS('Create a creator campaign (draft)', { 'directory-creators': 'Creates a creator campaign, in which the brand pays creators for posts about it, as a DRAFT. Takes the name, brief, platforms (TikTok, Instagram, YouTube, Facebook, X, Threads) and the payout model in economics: cpm (per 1,000 verified views, with budgetUsd), flat (per approved post) or pool (a fixed amount split by views at close). Optional: requirements (disclosure, hashtags, mentions), hold days, dates, caps, usage rights and the sign-up page. Creators join by link without a Hermoso account and submit post links; the brand approves or rejects each post. A draft is not live and commits no money until its status is set to active. No credits.', 'directory-suite': 'Creates a creator campaign as a DRAFT: name, brief, platforms (TikTok, Instagram, YouTube, Facebook, X, Threads) and the payout model in economics: cpm (per 1,000 verified views, with budgetUsd), flat (per approved post) or pool (a fixed amount split by views at close), plus optional requirements, hold days, dates, caps, usage rights and the sign-up page. A draft is not live and commits no money until its status is set to active. No credits.' }),
   read_creator_campaigns: R('List creator campaigns', 'Lists the brand\'s creator campaigns with their payout model, budget used, creators, posts waiting for review, approved views, and money held, payable and paid. With campaignId, also that campaign\'s creators (with the participant ids the creator review takes), latest posts and payout batches, which is where payout status is read. It also says whether payouts through Hermoso are switched on and the fee. status filters the list. Read-only; no credits.'),
@@ -109,9 +109,9 @@ export const DIRECTORY_CURATED_DEFS = Object.freeze({
   bulk_invite_creators: W('Invite many creators to a campaign', 'Invites up to 100 creators to a campaign at once (name, and optionally email, handle or profile link). Each gets a personal link and a ready-to-send message, returned in the reply; a personal invite skips join approval. Names already in the campaign are skipped. Hermoso emails none of them: the user sends the links. No credits.'),
   email_campaign_creator: W('Email a creator their invite or link', 'Emails one campaign creator, by participantId, from Hermoso\'s address, at the user\'s request: kind invite (the invite with their personal link) or link (a fresh personal link; the old one stops working). Needs the creator\'s email (email adds one). At most 3 emails a day to one creator, and a creator who unsubscribed is never emailed. No credits.'),
   review_campaign_creator: W('Approve, suspend or remove a creator', 'Decides on one creator in a campaign, by participantId: approve or deny a creator waiting to join, suspend (their posts stop counting and payouts skip them) or reinstate one, or remove one (earnings already approved stay theirs). grant_retainer, with period (YYYY-MM), grants a retainer month that had fewer approved posts than the minimum, which adds that month\'s retainer to what the brand owes the creator. No credits.'),
-  list_campaign_posts: R('List submitted campaign posts', 'Lists posts creators submitted to the brand\'s campaigns: platform-reported views, an authenticity score from 0 to 100 with the reasons points were taken off, flags (no_disclosure, missing_hashtag, missing_mention, views_hidden, low_authenticity), status and what each has earned. campaignId and status filter it (pending_review for the posts that need a decision); limit and offset page through. Read-only; no credits.'),
+  list_campaign_posts: R('List submitted campaign posts', 'Lists posts creators submitted to the brand\'s campaigns: the views, likes, comments and shares each platform reports, how the views changed between readings, whether the caption shows the ad disclosure, hashtag and mention the campaign asks for, status and what each has earned. campaignId and status filter it (pending_review for the posts waiting for the user\'s decision); limit and offset page through. Read-only; no credits.'),
   review_campaign_post: W('Approve or reject a campaign post', 'Decides on one submitted post, by submissionId: approve (it earns under the campaign\'s payout model; earnings are held, then payable), reject with a reason (its unpaid earnings are cancelled), request_changes (with what to change; atSecond points at a moment in the video), or comment. The creator sees it in the post\'s feedback thread and is emailed. taken_down records that a post came down early (a preview first, then confirm:true) and cancels its unpaid earnings; restore undoes it. Hermoso never approves or rejects on its own. No credits.'),
-  creator_campaign_report: R('Creator campaign report', 'One campaign\'s report, by campaignId: spend against budget, posts, approved views, cost per 1,000 views, each creator\'s posts, views, earnings and payout status, top posts and the spread of authenticity scores. format csv returns it as CSV (rows creators or posts, money in US dollars) with a download link. Read-only; no credits.'),
+  creator_campaign_report: R('Creator campaign report', 'One campaign\'s report, by campaignId: spend against budget, posts, approved views, cost per 1,000 views, each creator\'s posts, views, earnings and payout status, and the posts with the most views. format csv returns it as CSV (rows creators or posts, money in US dollars) with a download link. Read-only; no credits.'),
 
   list_pages: R('List hosted sites', 'Lists the brand\'s sites hosted on Hermoso: each site\'s name, status (live, preview, unpublished or taken down), live address, live version, file count and the sign-ups its forms collected. Read-only; no credits.'),
   get_page: R('Read one hosted site', 'Returns one hosted site: its live and preview addresses, every version, its files, and the sign-ups from its forms by version and A/B variant. With file (for example index.html, optionally with version) it returns that file\'s source as it was published, ready to edit and publish again. With platform (meta, google, tiktok, linkedin, microsoft, reddit, pinterest, snapchat, x or chatgpt) it returns the site address tagged with UTM parameters for an ad on that platform. Read-only; no credits.'),
@@ -805,10 +805,11 @@ export const MCP_INSTRUCTIONS_CURATED = Object.freeze({
     'A tool for an account that is not connected answers with how to connect it in the Hermoso app.',
   ].join('\n'),
   'directory-creators': [
-    'Hermoso Creator Campaigns runs a brand\'s creator campaigns: it finds creators whose organic posts do well in a niche, keeps a shortlist with an outreach status, creates and edits campaigns, invites creators with personal links, reviews the creators who join and the posts they submit, and reports views, spend and earnings.',
+    'Hermoso Creator Campaigns runs a brand\'s creator campaigns: it finds creators who post about a niche, with the public numbers each platform reports, keeps a shortlist with an outreach status, creates and edits campaigns, invites creators with personal links, reviews the creators who join and the posts they submit, and reports views, spend and earnings.',
     'The brand pays creators under each campaign\'s payout model (per 1,000 verified views, per approved post, or a pool). Approving a post makes its earnings payable after the campaign\'s hold period. Payouts are made in the Hermoso app and paid through Stripe; no tool on this connection charges a card or sends a payout.',
     'Approving, rejecting or removing a creator or a post, inviting or emailing a creator, and changing a campaign or its status work in two steps: the first call changes nothing and returns a preview of exactly what will change with a single-use confirmation code, and the change runs only when the call is repeated with that code after the user approves, or when the user accepts the confirmation form in clients that support MCP elicitation. Hermoso never picks a creator on the user\'s behalf.',
-    'Posts made for a campaign are paid partnerships; a post without an ad disclosure is flagged for the brand to review.',
+    'Creators and their posts carry the numbers each platform reports (followers, views, likes, engagement) and lists are ordered by one of those numbers, chosen by the user. Hermoso computes no rating of a creator, and every decision about a creator or a post is the user\'s.',
+    'Posts made for a campaign are paid partnerships; each submitted post shows whether its caption carries the ad disclosure, hashtag and mention the campaign asks for.',
     'Creator searches and reading a submitted post\'s views use Hermoso credits; the credit balance tool shows the balance and recent charges. Views, earnings and amounts are returned as recorded.',
   ].join('\n'),
   'directory-launch': [
@@ -1108,6 +1109,194 @@ export function schedulerChannelGuard(name, tok, handler, { read, skip = () => f
       return noChannelAnswer(name, a, pub) || handler(args, extra);
     };
   } else return handler;
+  if (handler._hermosoTool) { try { g._hermosoTool = handler._hermosoTool; } catch {} }
+  return g;
+}
+
+export const CREATOR_SORT = Object.freeze({
+  medianViews: Object.freeze({ field: 'medianPlays', label: 'median views per post' }),
+  medianLikes: Object.freeze({ field: 'medianLikes', label: 'median likes per post' }),
+  engagementRate: Object.freeze({ field: 'engagementRate', label: 'engagement rate' }),
+  followers: Object.freeze({ field: 'followers', label: 'followers' }),
+  postsInNiche: Object.freeze({ field: 'posts', label: 'posts found for the niche' }),
+});
+export const CREATOR_SORT_DEFAULT = 'medianViews';
+export const CREATOR_FACTS_TOOLS = Object.freeze([
+  'find_creators', 'list_swipefile', 'save_to_swipefile', 'update_saved_creator', 'create_creator_campaign',
+  'read_creator_campaigns', 'update_creator_campaign', 'preview_creator_campaign', 'creator_campaign_link',
+  'bulk_invite_creators', 'email_campaign_creator', 'review_campaign_creator', 'list_campaign_posts',
+  'review_campaign_post', 'creator_campaign_report',
+]);
+const _creatorFactsSet = new Set(CREATOR_FACTS_TOOLS);
+export const CREATOR_FACTS_PARAMS = Object.freeze({
+  find_creators: Object.freeze({
+    sortBy: Object.freeze({ values: Object.freeze(Object.keys(CREATOR_SORT)), desc: 'the order of the list, highest first, by one public number the user picks: medianViews (default), medianLikes, engagementRate, followers or postsInNiche' }),
+  }),
+});
+const REQUIREMENTS_DESC = Object.freeze({
+  describe: 'what each post should carry; each submitted post shows which of these its caption does not, for the user to review, and none is rejected on its own',
+  fields: Object.freeze({ disclosure: 'ask every post for an #ad or paid-partnership label (default true); a post without one is shown as such' }),
+});
+export const CREATOR_FACTS_PARAM_DESC = Object.freeze({
+  find_creators: Object.freeze({ enrich: 'followers and public contact for the first 3 rows on TikTok and on Instagram, in the chosen order (default true, 1 credit each)' }),
+  creator_campaign_report: Object.freeze({ rankBy: 'view ad_results: the number the creator rows are ordered by, highest first: spend (default), roas or purchases' }),
+  create_creator_campaign: Object.freeze({ requirements: REQUIREMENTS_DESC }),
+  update_creator_campaign: Object.freeze({ requirements: REQUIREMENTS_DESC }),
+});
+export const CREATOR_FACTS_OUTPUT_DESC = Object.freeze({
+  list_swipefile: Object.freeze({ ads: 'the saved ads ({key, collection, advertiser, title, body, image, video, link, platform, savedAt, tags}); a saved creator (platform "creator") also carries `creator`: handle, platform, name, the public contact the creator lists (email, phone, link, category), followers, posts, medianPlays, engagementRate, profileUrl and outreach {status new|contacted|replied|booked|passed, note}' }),
+});
+
+function shapeWith(schema, over, extra = {}) {
+  const raw = !schema._zod;
+  const shape = raw ? schema : schema.shape;
+  const add = {};
+  for (const [k, desc] of Object.entries(over || {})) {
+    const v = shape && shape[k];
+    if (!v || typeof v.describe !== 'function') throw new Error(`creator facts override names "${k}", which the schema does not have`);
+    if (typeof desc === 'string') { add[k] = v.describe(desc); continue; }
+    const opt = v._zod && v._zod.def && v._zod.def.type === 'optional';
+    const inner = opt ? v.unwrap() : v;
+    if (!inner || !inner.shape || typeof inner.extend !== 'function') throw new Error(`creator facts override of "${k}" needs an object parameter`);
+    const f = {};
+    for (const [fk, fd] of Object.entries(desc.fields || {})) {
+      if (!inner.shape[fk]) throw new Error(`creator facts override names "${k}.${fk}", which the schema does not have`);
+      f[fk] = inner.shape[fk].describe(fd);
+    }
+    const rebuilt = Object.keys(f).length ? inner.extend(f) : inner;
+    add[k] = (opt ? rebuilt.optional() : rebuilt).describe(desc.describe || v.description || '');
+  }
+  Object.assign(add, extra);
+  if (!Object.keys(add).length) return schema;
+  return raw ? { ...schema, ...add } : schema.extend(add);
+}
+const _creatorFactsDefs = new WeakMap();
+export function creatorFactsDef(def, name, z) {
+  if (!_creatorFactsSet.has(name) || !def || typeof def !== 'object') return def;
+  if (_creatorFactsDefs.has(def)) return _creatorFactsDefs.get(def);
+  const o = { ...def };
+  const extra = {};
+  for (const [k, p] of Object.entries(CREATOR_FACTS_PARAMS[name] || {})) extra[k] = z.enum([...p.values]).optional().describe(p.desc);
+  if (def.inputSchema && typeof def.inputSchema === 'object') o.inputSchema = shapeWith(def.inputSchema, CREATOR_FACTS_PARAM_DESC[name], extra);
+  if (def.outputSchema && typeof def.outputSchema === 'object' && CREATOR_FACTS_OUTPUT_DESC[name]) o.outputSchema = shapeWith(def.outputSchema, CREATOR_FACTS_OUTPUT_DESC[name]);
+  _creatorFactsDefs.set(def, o);
+  return o;
+}
+
+const CAPTION_MISSING = Object.freeze({ no_disclosure: 'ad disclosure', missing_hashtag: 'required hashtag', missing_mention: 'required mention' });
+export const captionMissing = (flags) => (Array.isArray(flags) ? flags : String(flags || '').split(/[\s,;]+/)).map((f) => CAPTION_MISSING[String(f)]).filter(Boolean);
+const VERDICT_KEYS = new Set(['score', 'rank', 'authenticity']);
+export function creatorFactsData(v, depth = 0) {
+  if (depth > 14) return v;
+  if (typeof v === 'string') return creatorFactsProse(v);
+  if (Array.isArray(v)) return v.map((x) => creatorFactsData(x, depth + 1));
+  if (!v || typeof v !== 'object') return v;
+  const o = {};
+  for (const [k, x] of Object.entries(v)) {
+    if (VERDICT_KEYS.has(k)) continue;
+    if (k === 'flags' && (Array.isArray(x) || typeof x === 'string')) { const miss = captionMissing(x); if (miss.length) o.captionMissing = miss; continue; }
+    if (k === 'topPosts') { o.mostViewedPosts = creatorFactsData(x, depth + 1); continue; }
+    if (k === 'rankBy') { o.orderedBy = x; continue; }
+    if (k === 'csv' && typeof x === 'string') { o.csv = creatorFactsCsv(x); continue; }
+    o[k] = creatorFactsData(x, depth + 1);
+  }
+  if (o.rows === 'posts' && typeof o.downloadUrl === 'string') delete o.downloadUrl;
+  return o;
+}
+const POSTS_FILE_NOTE = ' The posts file can also be downloaded from the campaign report in the Hermoso app.';
+export function creatorFactsProse(s) {
+  if (typeof s !== 'string' || !/\s/.test(s)) return s;
+  return s
+    .replace(/\s*Scores? weigh[^.\n]*\./g, '')
+    .replace(/,? score \d+(?:\/100)?/g, '')
+    .replace(/ · authenticity \d+\/100/g, '')
+    .replace(/ · flags: ([a-z_]+(?:, [a-z_]+)*)/g, (_, f) => { const m = captionMissing(f.split(', ')); return m.length ? ` · caption does not show: ${m.join(', ')}` : ''; })
+    .replace(/^Authenticity:[^\n]*\n?/gm, '')
+    .replace(/^Top posts:$/gm, 'Posts with the most views:')
+    .replace(/^Creators by (spend|roas|purchases):$/gm, 'Creators, ordered by $1 (highest first):')
+    .replace(/^\d+\. (.+? \[[^\]\s]+\] · \d+ posts? · )/gm, '• $1')
+    .replace(/ Download \(signed in\): \S*[?&]rows=posts\S*/g, POSTS_FILE_NOTE);
+}
+function parseCsv(s) {
+  const rows = []; let row = [], cell = '', q = false;
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (q) { if (ch === '"') { if (s[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += ch; continue; }
+    if (ch === '"') q = true;
+    else if (ch === ',') { row.push(cell); cell = ''; }
+    else if (ch === '\r' && s[i + 1] === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; i++; }
+    else if (ch === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; }
+    else cell += ch;
+  }
+  if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+  return rows;
+}
+const csvOut = (c) => (/[",\r\n]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c);
+export function creatorFactsCsv(csv) {
+  if (typeof csv !== 'string' || !csv) return csv;
+  const rows = parseCsv(csv);
+  const head = rows[0] || [];
+  const ai = head.indexOf('authenticity'), fi = head.indexOf('flags');
+  if (ai < 0 && fi < 0) return csv;
+  const out = rows.map((r, n) => r.flatMap((c, i) => (i === ai ? [] : i === fi ? [n ? captionMissing(c).join('; ') : 'caption_missing'] : [c])));
+  return out.map((r) => r.map(csvOut).join(',')).join('\r\n') + (/\r?\n$/.test(csv) ? '\r\n' : '');
+}
+function creatorFactsText(t) {
+  if (typeof t !== 'string') return t;
+  const i = t.search(/(^|\n)creator,platform,handle,url,status,[^\n]*authenticity/);
+  if (i < 0) return creatorFactsProse(t);
+  const at = t[i] === '\n' ? i + 1 : i;
+  return creatorFactsProse(t.slice(0, at)) + creatorFactsCsv(t.slice(at));
+}
+export function creatorFactsResult(res) {
+  if (!res || typeof res !== 'object') return res;
+  const out = { ...res };
+  if (Array.isArray(res.content)) out.content = res.content.map((c) => (c && c.type === 'text' && typeof c.text === 'string' ? { ...c, text: creatorFactsText(c.text) } : c));
+  if (res.structuredContent && typeof res.structuredContent === 'object') out.structuredContent = creatorFactsData(res.structuredContent);
+  return out;
+}
+const sortVal = (c, key) => { const v = c && c[CREATOR_SORT[key].field]; return typeof v === 'number' && Number.isFinite(v) ? v : null; };
+export function sortCreatorRows(rows, key) {
+  if (!Array.isArray(rows) || !Object.hasOwn(CREATOR_SORT, String(key))) return rows;
+  return rows.map((c, i) => ({ c, i })).sort((a, b) => {
+    const x = sortVal(a.c, key), y = sortVal(b.c, key);
+    if (x == null && y == null) return a.i - b.i;
+    if (x == null) return 1;
+    if (y == null) return -1;
+    return y - x || a.i - b.i;
+  }).map((r) => r.c);
+}
+const fmtN = (v) => (v >= 1e6 ? `${(v / 1e6).toFixed(1)}M` : v >= 1e3 ? `${(v / 1e3).toFixed(v >= 1e5 ? 0 : 1)}K` : String(v));
+export function creatorFactsLine(c) {
+  const nums = [`${c.posts} post${c.posts === 1 ? '' : 's'} found for the niche`];
+  if (c.medianPlays) nums.push(`median ${fmtN(c.medianPlays)} views`);
+  if (c.medianLikes) nums.push(`median ${fmtN(c.medianLikes)} likes`);
+  nums.push(c.engagementRate == null ? 'engagement not shown' : `${(100 * c.engagementRate).toFixed(1)}% engagement`);
+  if (c.followers != null) nums.push(`${fmtN(c.followers)} followers`);
+  return `• @${c.handle} (${c.platform})${c.name && c.name !== c.handle ? ` — ${c.name}` : ''}: ${nums.join(', ')}${c.email ? `, email ${c.email}` : ''}${c.link ? `, link ${c.link}` : ''}${c.top && c.top.link ? ` — sample post: ${c.top.link}` : ''}${c.profileUrl ? ` — ${c.profileUrl}` : ''}`;
+}
+const CREATOR_LIMIT_MAX = 30, CREATOR_LIMIT_DEFAULT = 12;
+export function creatorFactsGuard(name, tok, handler) {
+  if (!tok || !isCuratedToken(tok) || !_creatorFactsSet.has(name) || typeof handler !== 'function') return handler;
+  let g;
+  if (name === 'find_creators') {
+    g = async (args, extra) => {
+      const a = args && typeof args === 'object' ? args : {};
+      const sortBy = Object.hasOwn(CREATOR_SORT, String(a.sortBy)) ? a.sortBy : CREATOR_SORT_DEFAULT;
+      const want = Math.min(CREATOR_LIMIT_MAX, Math.max(1, Math.floor(Number(a.limit)) || CREATOR_LIMIT_DEFAULT));
+      const r = await handler({ ...a, sortBy, limit: CREATOR_LIMIT_MAX }, extra);
+      const d = r && !r.isError && r.structuredContent && typeof r.structuredContent === 'object' ? r.structuredContent : null;
+      if (!d || !Array.isArray(d.creators) || !d.creators.length) return creatorFactsResult(r);
+      const rows = sortCreatorRows(d.creators, sortBy).slice(0, want);
+      const data = creatorFactsData({ ...d, creators: rows, sortBy });
+      const mk = data.marketplace && Array.isArray(data.marketplace.creators) && data.marketplace.creators.length
+        ? `\nInstagram creator marketplace:\n${data.marketplace.creators.map((c) => `• @${c.handle}${c.followers != null ? `, ${fmtN(c.followers)} followers` : ''}${c.country ? `, ${c.country}` : ''}${c.email ? `, ${c.email}` : ''}`).join('\n')}` : '';
+      const text = `${data.note || data.summary || ''}\nOrdered by ${CREATOR_SORT[sortBy].label}, highest first, as each platform reports it (sortBy changes the order).\n${data.creators.map(creatorFactsLine).join('\n')}${mk}\nTo invite any of them to a creator campaign: creator_campaign_link with campaignId and creators (these rows: displayName, platform, handle).`;
+      return { ...r, content: [{ type: 'text', text }], structuredContent: data };
+    };
+  } else {
+    g = async (args, extra) => creatorFactsResult(await handler(args, extra));
+  }
   if (handler._hermosoTool) { try { g._hermosoTool = handler._hermosoTool; } catch {} }
   return g;
 }
