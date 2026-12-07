@@ -1,10 +1,13 @@
 # Hermoso Creator Campaigns for Claude
 
-Run creator campaigns from Claude. Find creators whose organic posts do well in your niche, keep a
-shortlist with an outreach status, create a campaign that pays creators per 1,000 verified views, per approved
-post or from a pool, invite creators with personal links, and review the creators who join and the posts they
-submit, with views, an authenticity score and disclosure flags. Payouts are made in the Hermoso app and paid
-through Stripe; nothing here charges a card or sends money. Requires a Hermoso account (free to start).
+Run creator campaigns from Claude. Find creators who post about your niche, with the public numbers each
+platform reports (followers, median views, engagement), keep a shortlist with an outreach status, create a
+campaign that pays creators per 1,000 verified views, per approved post or from a pool, invite creators with
+personal links, and review the creators who join and the posts they submit, with their views and whether the
+caption shows the ad disclosure the campaign asks for. Every decision about a creator or a post is yours: the
+plugin shows public numbers, sorted by the one you pick, and computes no rating of anyone. Payouts are made in the
+Hermoso app and paid through Stripe; nothing here charges a card or sends money. Requires a Hermoso account (free
+to start).
 
 ## What is in this plugin
 
@@ -15,7 +18,7 @@ through Stripe; nothing here charges a card or sends money. Requires a Hermoso a
 
 | Skill | Use it for |
 | --- | --- |
-| `find-creators` | Rank creators in a niche, save a shortlist and track outreach |
+| `find-creators` | List creators in a niche with their public numbers, save a shortlist and track outreach |
 | `run-creator-campaign` | Brief, payout model, draft, preview, go live and invite, each step with your yes |
 | `review-campaign-posts` | Approve, reject or request changes on submitted posts, and read the campaign report |
 
@@ -33,7 +36,7 @@ account. Creator searches read public posts and profiles; campaign tools change 
 used credits. The plugin reads nothing from your computer and no environment variable or local credential.
 Creator searches and reading a submitted post's views use Hermoso credits; `hermoso_credits` shows the balance. Nothing is bought from inside Claude.
 
-**Who writes the answers.** Creator rankings, authenticity scores and campaign reports are computed by Hermoso from the public posts and the views each platform reports; no AI model writes them. Claude writes the summary you read.
+**Who writes the answers.** Creator numbers and campaign reports come from the public posts and the views each platform reports, added up by Hermoso; no AI model writes them, and nothing rates a creator. Claude writes the summary you read.
 
 ## Creator data
 
