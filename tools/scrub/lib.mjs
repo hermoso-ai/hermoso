@@ -341,14 +341,30 @@ export function exportForCi(denylist) {
 }
 
 /**
- * The private denylist, wherever this machine or CI keeps it: `envVar` (a base64 CI export, the
+ * The CI export as the secret holds it: `gz:` + base64(gzip(JSON)). GitHub refuses a secret over 48 KB, and the plain
+ * base64 export outgrew that (2026-12-07); gzip brings it to roughly a third.
+ */
+export function encodeCiExport(exported) {
+  return `gz:${zlib.gzipSync(Buffer.from(JSON.stringify(exported), 'utf8'), { level: 9 }).toString('base64')}`;
+}
+
+/** Reads a CI export: `gz:` + base64(gzip(JSON)), the older plain base64(JSON), or the JSON itself. */
+export function decodeCiExport(raw) {
+  const s = String(raw).trim();
+  if (s.startsWith('gz:')) return JSON.parse(zlib.gunzipSync(Buffer.from(s.slice(3), 'base64')).toString('utf8'));
+  if (s.startsWith('{')) return JSON.parse(s);
+  return JSON.parse(Buffer.from(s, 'base64').toString('utf8'));
+}
+
+/**
+ * The private denylist, wherever this machine or CI keeps it: `envVar` (a CI export, see decodeCiExport; the
  * HERMOSO_SCRUB_DENYLIST secret in CI), else `file`, $HERMOSO_SCRUB_DENYLIST_FILE or ~/.hermoso-oss/denylist.json.
  * `envOnly` reads the variable alone. Returns null when there is none. Throws when one exists but cannot be read, or sits inside `root`.
  */
 export function loadDenylist({ root, file, envVar = 'HERMOSO_SCRUB_DENYLIST', envOnly = false, env = process.env } = {}) {
   const raw = envVar ? env[envVar] : '';
   if (raw) {
-    try { return JSON.parse(Buffer.from(raw, 'base64').toString('utf8')); } catch (e) { throw new Error(`${envVar} is not a base64 JSON export (${e.message})`); }
+    try { return decodeCiExport(raw); } catch (e) { throw new Error(`${envVar} is not a CI export (gz: + base64 gzip JSON, base64 JSON, or JSON) (${e.message})`); }
   }
   if (envOnly) return null;
   const f = file || env.HERMOSO_SCRUB_DENYLIST_FILE || nodePath.join(os.homedir(), '.hermoso-oss', 'denylist.json');
