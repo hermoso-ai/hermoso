@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { compile, scanText, isBinary, binaryText, identityOk, exportForCi, selfTest, mask, matchesAny, loadDenylist, lineAllowance } from './lib.mjs';
+import { compile, scanText, isBinary, binaryText, identityOk, exportForCi, encodeCiExport, selfTest, mask, matchesAny, loadDenylist, lineAllowance } from './lib.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const argv = process.argv.slice(2);
@@ -37,7 +37,7 @@ const allowlist = JSON.parse(fs.readFileSync(path.join(HERE, 'allowlist.json'), 
 let denylist = readDenylist();
 if (flag('--export-ci')) {
   if (!denylist || denylist.ci) fail2('--export-ci needs the plain private denylist');
-  process.stdout.write(Buffer.from(JSON.stringify(exportForCi(denylist))).toString('base64') + '\n');
+  process.stdout.write(encodeCiExport(exportForCi(denylist)) + '\n');
   process.exit(0);
 }
 if (!denylist) {

@@ -7,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
+import { decodeCiExport } from './lib.mjs';
 
 const SCRUB = path.join(path.dirname(fileURLToPath(import.meta.url)), 'scrub.mjs');
 const rnd = (p) => `${p}${crypto.randomBytes(4).toString('hex')}`;
@@ -224,7 +225,8 @@ test('the hashed CI export catches the same planted name without containing it',
   const exp = run(['--export-ci', '--denylist', DENY]);
   assert.equal(exp.status, 0, exp.stderr);
   const b64 = exp.stdout.trim();
-  assert.ok(!Buffer.from(b64, 'base64').toString('utf8').toLowerCase().includes(OWNER.toLowerCase()), 'the export holds the name in clear');
+  assert.match(b64, /^gz:[A-Za-z0-9+/=]+$/, 'the export is gz: + base64(gzip(JSON))');
+  assert.ok(!JSON.stringify(decodeCiExport(b64)).toLowerCase().includes(OWNER.toLowerCase()), 'the export holds the name in clear');
   const dir = repo({ 'packages/a/x.mjs': `// ${OWNER}\n`, 'packages/a/y.mjs': `const ${COSTID} = 1;\n` });
   const r = run(['--root', dir, '--denylist-env', 'SCRUB_TEST_EXPORT'], { SCRUB_TEST_EXPORT: b64 });
   assert.equal(r.status, 1, r.stdout + r.stderr);
@@ -369,4 +371,20 @@ test('a package-guard scope adds its terms and patterns, survives the hashed CI 
   assert.ok(!JSON.stringify(ci).includes(WORD), 'the CI export holds a scope term in clear');
   assert.deepEqual([...new Set(scanText(text, compile({}, withScope(ci, 'pkg')), { path: 'packages/a/x.mjs' }).map((h) => h.category))].sort(), ['cost', 'supplier']);
   assert.throws(() => withScope(deny, 'nope'), /no package-guard scope/);
+});
+
+test('the CI export round-trips: gz, plain base64 JSON and JSON all load the same list through loadDenylist', async () => {
+  const { exportForCi, encodeCiExport, decodeCiExport, loadDenylist } = await import('./lib.mjs');
+  const deny = JSON.parse(fs.readFileSync(DENY, 'utf8'));
+  const exported = exportForCi(deny);
+  const gz = encodeCiExport(exported);
+  assert.ok(gz.startsWith('gz:'));
+  assert.deepEqual(decodeCiExport(gz), exported);
+  const plain = Buffer.from(JSON.stringify(exported)).toString('base64');
+  for (const [name, raw] of [['gz', gz], ['base64 JSON', plain], ['JSON', JSON.stringify(exported)]]) {
+    assert.deepEqual(loadDenylist({ envVar: 'X', envOnly: true, env: { X: raw } }), exported, name);
+  }
+  assert.throws(() => loadDenylist({ envVar: 'X', envOnly: true, env: { X: 'gz:not-gzip' } }), /is not a CI export/);
+  const big = { ...exported, terms: Array.from({ length: 4000 }, (_, i) => ({ h: crypto.createHash('sha256').update(String(i)).digest('hex'), category: 'x', mode: 'squash' })) };
+  assert.ok(encodeCiExport(big).length < Buffer.from(JSON.stringify(big)).toString('base64').length, 'gzip makes the export smaller');
 });
