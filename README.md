@@ -165,6 +165,128 @@ when it is repeated with the user's yes.
 site's code while Launch runs it with its backend, checks it and puts it live. Launch runs no model of its own to build
 it.
 
+## Ads MCP servers: Meta, Google, LinkedIn, TikTok and ChatGPT Ads
+
+Every ad platform in Hermoso is reachable over MCP in two ways:
+
+- **Self-hosted:** [`@hermoso/ads-mcp`](satellites/ads-mcp) runs on your machine with your own platform credentials. It has
+  21 tools (`ads_list_campaigns`, `ads_create_campaign`, `ads_create_ad`, `ads_report`, `ads_set_status` and the rest),
+  each taking a `platform` argument, so one install covers all 16 ad platforms. Set `ADS_MCP_PLATFORMS` to expose only
+  the ones you use.
+- **Hosted:** add `https://app.hermoso.ai/mcp` to Claude, Cursor or Claude Code, sign in, and connect each ad account
+  once in Hermoso. The hosted server has named tools per platform (listed below), plus ad research and AI ad creative
+  in the same conversation. `https://app.hermoso.ai/mcp/ads` is a smaller connection with the ads and analytics
+  tools only.
+
+```sh
+npx -y @hermoso/ads-mcp                                              # self-hosted, stdio
+claude mcp add --transport http hermoso https://app.hermoso.ai/mcp   # hosted, then: claude mcp login hermoso
+```
+
+Campaigns, ad sets and ads are created paused (as drafts on LinkedIn), and anything that starts spend or deletes asks
+for confirmation first. Each platform below lists what the hosted server does. The self-hosted server covers accounts,
+campaigns, ad groups, ads, budgets, status and reports, plus uploads, audiences and targeting search where each
+platform's API allows; `ads_platforms` lists what each platform supports.
+
+### Meta Ads MCP (Facebook and Instagram ads)
+
+Builds and reads Meta campaigns from your AI: campaigns, ad sets with real targeting, image, video and carousel ads,
+audiences and lookalikes, pixels, lead forms and insights broken down by age, gender, placement or country.
+
+- **Hosted tools:** `create_meta_ad` (campaign, ad set, creative and ads in one call), `create_meta_campaign`,
+  `create_meta_adset`, `upload_meta_asset`, `find_meta_audiences`, `create_meta_audience`, `estimate_meta_reach`,
+  `preview_meta_ad`, `list_meta_ads`, `meta_insights`, `read_meta_leads`, `set_meta_campaign_status`.
+- **Self-hosted:** `platform: "meta"` with `META_ACCESS_TOKEN`.
+
+```json
+{ "mcpServers": { "ads": { "command": "npx", "args": ["-y", "@hermoso/ads-mcp"],
+  "env": { "META_ACCESS_TOKEN": "...", "ADS_MCP_PLATFORMS": "meta" } } } }
+```
+
+Example prompt: "Pull my last 30 days of Meta spend by age and gender and tell me which ad set to cut."
+
+### Google Ads MCP
+
+Builds Search, Display and Performance Max campaigns, with budget, campaign, ad group, responsive ad and keywords
+created in one atomic operation, so a rejected ad leaves nothing half-built. Adds Keyword Planner research, GAQL
+reports, sitelinks and conversion actions.
+
+- **Hosted tools:** `create_google_ads_campaign`, `create_google_ads_ad_group`, `create_google_ads_ad`,
+  `add_google_ads_keywords`, `create_google_ads_performance_max_campaign`, `google_ads_keyword_ideas`,
+  `google_ads_report`, `add_google_ads_assets`, `set_google_ads_bidding`, `set_google_ads_budget`,
+  `set_google_ads_status`.
+- **Self-hosted:** `platform: "google_ads"` with `GOOGLE_ADS_CLIENT_ID`, `GOOGLE_ADS_CLIENT_SECRET`,
+  `GOOGLE_ADS_REFRESH_TOKEN` and `GOOGLE_ADS_DEVELOPER_TOKEN`.
+
+```json
+{ "mcpServers": { "ads": { "command": "npx", "args": ["-y", "@hermoso/ads-mcp"],
+  "env": { "GOOGLE_ADS_CLIENT_ID": "...", "GOOGLE_ADS_CLIENT_SECRET": "...", "GOOGLE_ADS_REFRESH_TOKEN": "...",
+           "GOOGLE_ADS_DEVELOPER_TOKEN": "...", "ADS_MCP_PLATFORMS": "google_ads" } } } }
+```
+
+Example prompt: "Which search terms spent money last month and never converted? Add the worst ten as negatives."
+
+### LinkedIn Ads MCP
+
+Campaign groups, campaigns and creatives with real B2B targeting (job titles, seniorities, industries, company sizes),
+audience counts and LinkedIn's suggested bids before you spend, reports, the Conversions API and Lead Gen Form leads.
+
+- **Hosted tools:** `search_linkedin_ads_targeting`, `linkedin_audience_count`, `linkedin_bid_pricing`,
+  `create_linkedin_ads_campaign_group`, `create_linkedin_ads_campaign`, `create_linkedin_ads_creative`,
+  `linkedin_ads_report`, `list_linkedin_leads`, `send_linkedin_conversions`, `set_linkedin_ads_status`,
+  `search_linkedin_ad_library`.
+- **Self-hosted:** `platform: "linkedin_ads"` with `LINKEDIN_ADS_ACCESS_TOKEN`.
+
+```sh
+claude mcp add ads -e LINKEDIN_ADS_ACCESS_TOKEN=... -e ADS_MCP_PLATFORMS=linkedin_ads -- npx -y @hermoso/ads-mcp
+```
+
+Example prompt: "How many marketing directors at US software companies with 50 to 500 staff can we reach, and what
+should we bid?"
+
+### TikTok Ads MCP
+
+Campaigns, ad groups and ads with real targeting, Smart+ campaigns, Spark Ads from your own or a creator's post,
+pixels and server events, audiences and lookalikes, catalogs, lead forms, reports and automated rules.
+
+- **Hosted tools:** `create_tiktok_ads_campaign`, `create_tiktok_ads_ad_group`, `upload_tiktok_ads_creative`,
+  `create_tiktok_ads_ad`, `create_tiktok_smart_campaign`, `authorize_tiktok_ads_spark_post`,
+  `create_tiktok_ads_lookalike_audience`, `tiktok_ads_pixel_stats`, `tiktok_ads_report`, `tiktok_ads_diagnosis`,
+  `set_tiktok_ads_status`.
+- **Self-hosted:** `platform: "tiktok_ads"` with `TIKTOK_ADS_ACCESS_TOKEN`.
+
+```sh
+claude mcp add ads -e TIKTOK_ADS_ACCESS_TOKEN=... -e ADS_MCP_PLATFORMS=tiktok_ads -- npx -y @hermoso/ads-mcp
+```
+
+Example prompt: "Which ad groups spent the most last week for the fewest conversions, and what does TikTok say is
+wrong with them?"
+
+### ChatGPT Ads MCP
+
+Runs ads inside ChatGPT answers: campaigns, ad groups and ads (a card with text and an image), audiences, pixels and
+conversion events, budgets, daily spend limits and reports. ChatGPT Ads connects with an Advertiser API key from
+ChatGPT Ads Manager, under Settings.
+
+- **Hosted tools:** `create_openai_ads_campaign`, `create_openai_ads_ad_group`, `create_openai_ads_ad`,
+  `preview_openai_ads_ad`, `create_openai_ads_audience`, `create_openai_ads_pixel`, `send_openai_ads_conversions`,
+  `set_openai_ads_daily_spend_limit`, `openai_ads_report`, `set_openai_ads_status`.
+- **Self-hosted:** `platform: "openai_ads"` with `OPENAI_ADS_API_KEY`.
+
+```sh
+claude mcp add ads -e OPENAI_ADS_API_KEY=... -e ADS_MCP_PLATFORMS=openai_ads -- npx -y @hermoso/ads-mcp
+```
+
+Example prompt: "Which ChatGPT Ads campaign has the best cost per result over the last 14 days?"
+
+The other eleven platforms (Microsoft Advertising, Reddit, Pinterest, Snapchat, X, Apple, Amazon, AppLovin, Outbrain,
+Taboola and The Trade Desk) connect the same way, through the same self-hosted tools; `ads_platforms` shows which operations each
+one supports. Every variable is in
+[bring-your-own-app.md](packages/ads/docs/bring-your-own-app.md), and the setup for each hosted platform is at
+[hermoso.ai/meta-ads-mcp](https://hermoso.ai/meta-ads-mcp/), [hermoso.ai/google-ads-mcp](https://hermoso.ai/google-ads-mcp/),
+[hermoso.ai/linkedin-ads-mcp](https://hermoso.ai/linkedin-ads-mcp/), [hermoso.ai/tiktok-ads-mcp](https://hermoso.ai/tiktok-ads-mcp/)
+and [hermoso.ai/channels/openai-ads](https://hermoso.ai/channels/openai-ads/).
+
 ## Hosted by default, your own keys any time
 
 Every package reaches models and platforms through `@hermoso/core`, and each piece can be swapped:
