@@ -7,7 +7,7 @@ description: >-
   daily spend limit", "send conversions to ChatGPT Ads". NOT for: Meta, Google or TikTok ads (hermoso-meta-ads,
   hermoso-tiktok-ads).
 argument-hint: "[what to advertise, the landing page, the countries and the daily budget, or which campaign to read]"
-allowed-tools: Bash(hermoso *) Bash(npx -y hermoso@0.1.719 *)
+allowed-tools: Bash(hermoso *) Bash(npx -y hermoso@0.1.720 *)
 ---
 
 # Hermoso: ChatGPT Ads
@@ -17,8 +17,8 @@ OpenAI, and reports performance. The thing that most often goes wrong is calling
 approved it yet: an ad cannot show until its review status says approved.
 
 ## Setup (once)
-- Install the CLI once: `npm install -g hermoso@0.1.719`, then run every command as `hermoso …`, as written below. If you cannot install packages, run each one as `npx -y hermoso@0.1.719 …` instead (always with the version), but know that npx asks the npm registry on every single call, so an agent making many calls can be rate-limited by npm (an HTTP 429 from npm, before Hermoso is ever reached). No MCP server is needed.
-- Sign in once: `npx -y hermoso@0.1.719 auth login` (opens a browser; nothing to paste). On a machine with no browser (a server, chatted over Telegram, Discord or WhatsApp): run `npx -y hermoso@0.1.719 auth login --device --no-wait`, send the user the link and short code it prints, and once they approve run `npx -y hermoso@0.1.719 auth login --device --resume`. No key needed. Only if nobody can open a link: the user creates a key at app.hermoso.ai under **MCP & CLI** and either sets it as the `HERMOSO_TOKEN` environment variable (nothing is stored) or pipes it to `npx -y hermoso@0.1.719 auth login --token -` (it reads the key from stdin, or asks for it without showing it). Never put the key itself on the command line, where it stays in shell history. No account yet? The user signs up at app.hermoso.ai (free to start). Never create an account, choose a plan or pay on the user's behalf unless they explicitly ask you to and approve the plan and its price.
+- Install the CLI once: `npm install -g hermoso@0.1.720`, then run every command as `hermoso …`, as written below. If you cannot install packages, run each one as `npx -y hermoso@0.1.720 …` instead (always with the version), but know that npx asks the npm registry on every single call, so an agent making many calls can be rate-limited by npm (an HTTP 429 from npm, before Hermoso is ever reached). No MCP server is needed.
+- Sign in once: `npx -y hermoso@0.1.720 auth login` (opens a browser; nothing to paste). On a machine with no browser (a server, chatted over Telegram, Discord or WhatsApp): run `npx -y hermoso@0.1.720 auth login --device --no-wait`, send the user the link and short code it prints, and once they approve run `npx -y hermoso@0.1.720 auth login --device --resume`. No key needed. Only if nobody can open a link: the user creates a key at app.hermoso.ai under **MCP & CLI** and either sets it as the `HERMOSO_TOKEN` environment variable (nothing is stored) or pipes it to `npx -y hermoso@0.1.720 auth login --token -` (it reads the key from stdin, or asks for it without showing it). Never put the key itself on the command line, where it stays in shell history. No account yet? The user signs up at app.hermoso.ai (free to start). Never create an account, choose a plan or pay on the user's behalf unless they explicitly ask you to and approve the plan and its price.
 - Every tool is reachable, including the ones this file does not name: `hermoso tools --search <what you want>` finds the tool, `hermoso tools <name>` prints its arguments, `hermoso call <name> --json '{...}'` runs it. A tool you cannot see is still callable, so a name you do not recognise never means a missing feature.
 - Every tool named below runs as `hermoso call <name> --json '{...}'`, for example `hermoso call list_connectors --json '{}'`. `hermoso tools <name>` prints a tool's arguments before you call it.
 
@@ -115,8 +115,13 @@ schedule: stop and report what is waiting for a yes.
   exclusion, but plan on 25,000 matched users for inclusion or bid multipliers. `update_openai_ads_audience_members`
   is asynchronous: poll `get_openai_ads_audience_operation` until it says succeeded. `replace` needs
   `expectedRevision`. `archive_openai_ads_audience` is permanent.
-- OpenAI may rewrite, translate or redirect ad copy with its own creative enhancements, so never promise the exact
-  words will run.
+- OpenAI may rewrite, translate or redirect ad copy with its own creative enhancements. They are switched per campaign
+  and per ad group with `creativeEnhancements` (true or false) on `create_openai_ads_campaign`,
+  `create_openai_ads_ad_group` and `update_openai_ads_object`, and every reply reads the setting back. The account
+  default shows as `creativeEnhancementsOptIn` in `list_openai_ads_campaigns` and changes only in ChatGPT Ads Manager.
+  Unless they read back off, never promise the exact words will run.
+- Activating a campaign OpenAI paused for review (it shows `reviewResumeConfirmation`) acknowledges that review, so
+  show the user the reason before sending `confirm:true`.
 
 ## When it fails
 - "Connect ChatGPT Ads first": not connected. The user connects it under Connectors.
@@ -133,10 +138,12 @@ schedule: stop and report what is waiting for a yes.
 - `openai_ads_report`: impressions, clicks, spend, CTR, CPC, CPM, conversions with CPA, and reach. Scope with
   `campaignId`, `adGroupId` or `adId`; choose `since`, `until`, `granularity` and `segment` (country, device or
   platform). No rows means no delivery in that window, never present zeros as measured performance. Conversions count
-  click-through plus view-through, and the reply's `attribution` names the windows.
+  click-through plus view-through, and the reply's `attribution` names the windows. `reportingTimezone:"UTC"` reports
+  the whole account in UTC days (daily or none, no conversion columns), for example to match a UTC billing period.
 - `openai_ads_conversions`: attributed conversions per campaign, ad group or ad (pass `entityIds`), with the
   click-through and view-through split. Never add view-through to conversions. `recentEvents:true` lists what the
-  pixel received lately, to check the pixel works.
+  pixel received lately, to check the pixel works; test events are left out unless `testEvents` is "only" or
+  "include", and `testSessionId` picks one Pixel test session.
 - `list_openai_ads_audit_logs`: who changed what. Read it first when a campaign starts or stops spending
   unexpectedly. `analyze_campaigns` compares ChatGPT Ads with the user's other ad platforms.
 
@@ -150,7 +157,9 @@ schedule: stop and report what is waiting for a yes.
 `update_openai_ads_object` and `update_openai_ads_account` (edit objects, names and the site URL),
 `create_openai_ads_ad_group` and `create_openai_ads_ad` (add to an existing tree), `openai_ads_bulk` and
 `openai_ads_bulk_job` (up to 1,000 objects in one job), `merge_openai_ads_audiences`, product feeds
-(`list_openai_ads_feeds`, `create_openai_ads_feed`, `update_openai_ads_feed_products`), lead forms and lead sync
+(`list_openai_ads_feeds`, `create_openai_ads_feed`, `update_openai_ads_feed_products`, and
+`update_openai_ads_feed_settings`, whose `fullRefresh:true` deletes products a full upload leaves out and so takes
+`confirm:true`), qualified-leads campaigns (`qualifiedLeads:true` with a `businessAgentId`), lead forms and lead sync
 (`create_openai_ads_lead_form`, `set_openai_ads_lead_sync`, `list_openai_ads_leads`), Business Agents
 (`create_openai_ads_business_agent`, `preview_openai_ads_business_agent`, `openai_ads_agent_insights`) and
 `openai_ads_hotel_report`.

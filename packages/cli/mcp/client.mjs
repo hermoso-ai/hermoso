@@ -55,7 +55,7 @@ function headers(extra = {}) {
   const prof = ctx ? (ctx.profile || '') : pinnedProfile();
   const own = ctx ? (ctx.owner || '') : pinnedOwner();
   const tool = toolCtx.getStore()?.tool || '';
-  const h = { 'Content-Type': 'application/json', ...(prof ? { 'x-heist-user': prof } : {}), ...(own ? { 'x-hermoso-owner': own } : {}), ...(tool ? { 'x-hermoso-tool': tool } : {}), ...extra };
+  const h = { 'Content-Type': 'application/json', ...(prof ? { 'x-hermoso-user': prof } : {}), ...(own ? { 'x-hermoso-owner': own } : {}), ...(tool ? { 'x-hermoso-tool': tool } : {}), ...extra };
   if (ctx) h['x-hermoso-inproc'] = '1';
   if (ctx?.clientIp && /^[0-9a-fA-F.:]{3,64}$/.test(String(ctx.clientIp))) h['x-hermoso-client-ip'] = String(ctx.clientIp);
   if (ctx?.ua) h['x-hermoso-client-ua'] = String(ctx.ua).replace(/[^\x20-\x7e]/g, '').slice(0, 300);
@@ -68,7 +68,7 @@ function headers(extra = {}) {
   return h;
 }
 
-export const CLI_PKG = 'hermoso@0.1.719';
+export const CLI_PKG = 'hermoso@0.1.720';
 export const SIGN_IN_HINT = `Not signed in. Run \`npx -y ${CLI_PKG} auth login\` (it opens a browser; on a machine with none, add --device for a link and a code), or set HERMOSO_TOKEN to an agent key (hmk_…) created at app.hermoso.ai on the MCP & CLI tab, under Terminal & API keys.`;
 export const signedOut = () => !mcpCtx.getStore() && !TOKEN && !/^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:|\/|$)/.test(API_BASE);
 export function signInMessage(status, body, msg, isSignedOut = signedOut()) {
