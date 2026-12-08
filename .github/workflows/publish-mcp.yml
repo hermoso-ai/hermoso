@@ -24,7 +24,32 @@ on:
         default: false
 
 jobs:
+  # Nothing is published from a tree that fails the scrub: no registry entry and no Release, whoever pushed the tag.
+  # Exit 2 (the secret is missing, so the scrub cannot tell) refuses too.
+  scrub:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '22'
+
+      - name: Scrub the tree being published
+        env:
+          HERMOSO_SCRUB_DENYLIST: ${{ secrets.HERMOSO_SCRUB_DENYLIST }}
+        run: |
+          if [ -z "$HERMOSO_SCRUB_DENYLIST" ]; then
+            echo "::error::The HERMOSO_SCRUB_DENYLIST secret is missing: the scrub cannot tell, which is not a pass."
+            exit 2
+          fi
+          node tools/scrub/scrub.mjs --denylist-env HERMOSO_SCRUB_DENYLIST
+
   publish:
+    needs: scrub
     if: ${{ !inputs.backfill }}
     runs-on: ubuntu-latest
     permissions:
@@ -139,6 +164,7 @@ jobs:
           echo "::warning::Published, but could not confirm $NAME @ $V in the registry within 60s. Check https://registry.modelcontextprotocol.io/v0.1/servers?search=$NAME"
 
   github-release:
+    needs: scrub
     if: ${{ github.event_name == 'push' || inputs.backfill }}
     runs-on: ubuntu-latest
     permissions:
