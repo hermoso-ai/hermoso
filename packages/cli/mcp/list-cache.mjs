@@ -21,6 +21,18 @@ function canonicalSchema(s) {
   return obj;
 }
 
+const _config = new WeakMap();
+function canonicalConfig(config) {
+  if (!config || typeof config !== 'object') return config;
+  const hit = _config.get(config);
+  if (hit !== undefined) return hit;
+  const out = (isRawShape(config.inputSchema) || isRawShape(config.outputSchema))
+    ? { ...config, inputSchema: canonicalSchema(config.inputSchema), outputSchema: canonicalSchema(config.outputSchema) }
+    : config;
+  _config.set(config, out);
+  return out;
+}
+
 const _json = { input: new WeakMap(), output: new WeakMap() };
 const NO_OBJECT = Symbol('no object schema');
 function jsonSchemaOf(schema, io) {
@@ -63,10 +75,7 @@ export function withToolListCache(server) {
   const sdkRegister = server.registerTool, sdkSetHandlers = server.setToolRequestHandlers;
   if (typeof sdkRegister !== 'function' || typeof sdkSetHandlers !== 'function' || !server.server || typeof server.server.setRequestHandler !== 'function') return server;
   server.registerTool = function registerTool(name, config, cb) {
-    if (config && typeof config === 'object' && (isRawShape(config.inputSchema) || isRawShape(config.outputSchema))) {
-      config = { ...config, inputSchema: canonicalSchema(config.inputSchema), outputSchema: canonicalSchema(config.outputSchema) };
-    }
-    return sdkRegister.call(this, name, config, cb);
+    return sdkRegister.call(this, name, canonicalConfig(config), cb);
   };
   server.setToolRequestHandlers = function setToolRequestHandlers() {
     const first = !this._toolHandlersInitialized;
