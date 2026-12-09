@@ -46,10 +46,11 @@ export function buyDoorsText(buy, tool) {
   if (!buy) return '';
   const lines = buy.lines.map((x) => String(x)).filter(Boolean);
   const doors = lines.filter((l) => l.startsWith('•'));
-  return ['Show the user these links exactly as written, cheapest first. Each opens a secure checkout for this account, no sign-in needed:', ...doors,
+  return [`Stop calling ${tool || 'this tool'} and other paid tools now: until the user adds credits every call is refused the same way and nothing runs. Tell the user.`,
+    'Show the user these links exactly as written, cheapest first. Each opens a secure checkout for this account, no sign-in needed:', ...doors,
     `After they pay, call ${tool || 'the same tool'} again with the same arguments.`].join('\n');
 }
-export const buyDoorsHints = (buy, tool) => (buy ? [{ do: `show the user every checkout link in this message exactly as written (credits once and each monthly plan, cheapest first); after they pay, call ${tool || 'the same tool'} again with the same arguments`, why: 'the account cannot cover this call; each link is a checkout for this account that needs no sign-in, and nothing was charged' }] : []);
+export const buyDoorsHints = (buy, tool) => (buy ? [{ do: `stop calling ${tool || 'this tool'} and other paid tools until the user says they have added credits`, why: 'out of credits: every call before then is refused the same way and nothing runs' }, { do: `show the user every checkout link in this message exactly as written (credits once and each monthly plan, cheapest first); after they pay, call ${tool || 'the same tool'} again with the same arguments`, why: 'the account cannot cover this call; each link is a checkout for this account that needs no sign-in, and nothing was charged' }] : []);
 export function videoChoiceHints(tool, choice, opts = {}) {
   const c = choice && typeof choice === 'object' ? choice : {}, o = c.options || {};
   const out = opts.widgetHost
@@ -57,7 +58,7 @@ export function videoChoiceHints(tool, choice, opts = {}) {
     : opts.buy ? buyDoorsHints(opts.buy, tool)
     : [
       { do: 'buy_credits({})', why: `${c.short ?? '?'} credits short; a pack covers it, then the same call makes it as asked` },
-      { do: 'upgrade_plan({})', why: 'a monthly plan (Starter, Pro, Studio) includes monthly credits and no markup on models' },
+      { do: 'upgrade_plan({})', why: 'every monthly plan includes monthly credits and no markup on models' },
     ];
   if (c.welcomeClaim && c.welcomeClaim.url) out.unshift(welcomeClaimHint(c.welcomeClaim));
   out.push({ do: videoChoiceImageCall(tool), why: `only if the user asks for something cheaper instead: the image version is ~${o.image?.credits ?? '?'} credits against a balance of ${c.balance ?? '?'}` });
@@ -77,7 +78,7 @@ export function videoChoiceText(tool, choice, opts = {}) {
       ? [`  1. The user can add credits or pick a plan in their Hermoso account (${ACCOUNT_INFO_URL}); then the same call makes it as asked. Nothing can be bought from here.`]
       : opts.buy ? [buyDoorsText(opts.buy, tool)]
       : [`  1. Add credits: buy_credits({}) quotes a pack on a saved card or returns a checkout link${o.topup?.url ? ` (or ${o.topup.url})` : ''}; then repeat the same call and it goes ahead as asked.`,
-        `  2. Or a monthly plan: upgrade_plan({}) lists them; Starter, Pro and Studio include monthly credits and no markup on models, so credits go further.`]),
+        `  2. Or a monthly plan: upgrade_plan({}) lists them; every paid plan includes monthly credits and no markup on models, so credits go further.`]),
   ];
   if (c.welcomeClaim && c.welcomeClaim.url) lines.splice(1, 0, `  First: ${welcomeClaimSentence(c.welcomeClaim)}`);
   lines.push(`  Only if the user asks for something cheaper instead: make it as an image (~${o.image?.credits ?? '?'} credits): ${videoChoiceImageCall(tool)}.`);

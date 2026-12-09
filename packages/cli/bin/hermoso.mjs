@@ -154,7 +154,8 @@ async function main() {
       case 'credits': { const d = await api.apiGet('/api/credits');
         const bal = d.accountBalance ?? d.balance;
         if (bal == null && api.signedOut()) return die(api.SIGN_IN_HINT);
-        return out(`Balance: ${bal ?? '—'} credits`, d); }
+        let _pl = ''; try { _pl = (await import('../mcp/tools.mjs')).planLimitsLine(d); } catch {}
+        return out(`Balance: ${bal ?? '—'} credits${_pl ? `\n${_pl}` : ''}`, d); }
       case 'limits': {
         const reg = await import('../mcp/registry.mjs');
         if (sub === 'set') {
