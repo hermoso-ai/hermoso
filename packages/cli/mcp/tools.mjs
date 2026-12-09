@@ -326,7 +326,7 @@ export function planLimitsLine(d) {
   const L = d && d.planLimits;
   if (L && L.line) parts.push(L.line + (L.over && L.upgradeUrl && !hostHidesCommerce() ? ` Upgrade: ${L.upgradeUrl}` : '') + (L.over && L.chooseUrl ? ` Choose which stay active: ${L.chooseUrl}` : ''));
   const F = d && d.freePeriod;
-  if (F && F.message) parts.push((F.expired ? `${F.message}${F.upgradeUrl && !hostHidesCommerce() ? ` Pick a plan: ${F.upgradeUrl}` : ''}` : `Free period: ${F.daysLeft} day${F.daysLeft === 1 ? '' : 's'} left (ends ${String(F.endsAt).slice(0, 10)}).`) + (F.keepSentence ? ` ${F.keepSentence}` : ''));
+  if (F && F.message) parts.push((F.expired ? `${F.message}${F.upgradeUrl && !hostHidesCommerce() ? ` Pick a plan: ${F.upgradeUrl}` : ''}` : `Free period: ${F.daysLeft} day${F.daysLeft === 1 ? '' : 's'} left (ends ${String(F.endsAt).slice(0, 10)}).${F.notice ? ` ${F.notice}` : ''}`) + (F.keepSentence ? ` ${F.keepSentence}` : ''));
   return parts.join(' ');
 }
 export const SHOPIFY_NO_SALE_TOOLS = Object.freeze(['buy_credits', 'upgrade_plan', 'set_auto_reload']);
@@ -2034,7 +2034,7 @@ export const WIDGET_WITHHELD_WHY = Object.freeze({
   ...Object.fromEntries(SHOPIFY_ADMIN_TOOLS.map((n) => [n, SHOPIFY_ADMIN_WIDGET_WHY])),
   ...Object.fromEntries(META_CATALOG_CONTENT_TOOLS.map((n) => [n, META_CATALOG_CONTENT_WIDGET_WHY])),
   ...Object.fromEntries(SHOPIFY_CART_TOOLS.map((n) => [n, SHOPIFY_CART_WIDGET_WHY])),
-  ...Object.fromEntries(['affiliate_status', 'join_affiliate_program', 'affiliate_payout_setup', 'withdraw_affiliate_earnings', 'claim_referral_code'].map((n) => [n, 'Refer & earn (the referral link, earnings and payouts) is in the Hermoso app: Billing ▸ Refer & earn, or from any other AI host connected to Hermoso.'])),
+  ...Object.fromEntries(['affiliate_status', 'join_affiliate_program', 'affiliate_payout_setup', 'withdraw_affiliate_earnings', 'claim_referral_code'].map((n) => [n, 'Refer & earn (the referral link, earnings and payouts) is not offered inside ChatGPT. Use it from any other AI host connected to Hermoso.'])),
   manage_whatsapp_account: 'it is newer than the ChatGPT tool list, which is at its 1,000-tool limit; WhatsApp notices, message costs, the catalog link and ad conversions work from the Hermoso app (Studio) or any other connected agent',
   manage_whatsapp_ai_agent: 'it runs about sixty operations behind one action argument (settings, knowledge, connectors, evaluations), which ChatGPT requires to be separate tools; set up Meta\'s WhatsApp agent from the Hermoso app (Studio) or any other connected agent, and manage_whatsapp_account here covers WhatsApp notices and costs',
   phone_service_status: PHONE_PLATFORM_WIDGET_WHY,
@@ -6055,7 +6055,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       xCost: z.object({ withLink: z.number().optional(), plain: z.number().optional(), altText: z.number().optional(), sentence: z.string().optional() }).partial().optional().describe('the exact credits one X post costs: withLink (any web address, or a quote post), plain (no link), altText (each image description)'),
       posting: z.any().optional().describe("the posting allowance: {unlimited:true, line} when the plan's monthly allowance applies (planLimits.allowances.monthlyPosts has its numbers), else {used, limit, left, channelsUsed, channelLimit, resets:false, upgradeUrl, line}"),
       planLimits: z.any().optional().describe("the plan's limits (when plan limits are on): {plan, label, socialAccounts:{kind:'capacity', limit, used, paused, pausedList, line}, websites:{kind:'capacity', limit, used, paused, pausedList, line}, allowances:{dailyReads? (period:'day'), monthlyReplies? and monthlyPosts? (period:'month'): {kind:'allowance', period, limit, used (this period), over, price:{units, credits, text}, line}}, over, nextPlan:{id, name, priceUsd}, upgradeUrl, chooseUrl, lines[], line}. A capacity (accounts, websites) is refused past its limit and only an upgrade raises it; an allowance (reads, replies and DMs) never stops: past it, credits are charged per block. Relay `line` as written. Brands and seats are unlimited"),
-      freePeriod: z.any().optional().describe("the Free plan's free period (when it applies): {endsAt, daysLeft, expired, paused[], message, nextPlan, upgradeUrl, keepSentence?, deleteAfter?} — keepSentence/deleteAfter: how long the work is kept after the free period ends, when that rule is on"),
+      freePeriod: z.any().optional().describe("the Free plan's free period (when it applies): {endsAt, daysLeft, expired, paused[], message, nextPlan, upgradeUrl, packsLine, notice?, keepSentence?, deleteAfter?} — packsLine: a credit pack covers AI generation and never unlocks posting, Autopilot, inbox AI or hosting; notice: the pause date for an account that paid but has no plan; keepSentence/deleteAfter: how long the work is kept after the free period ends, when that rule is on"),
     },
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
   }, wrap(async () => {
@@ -6075,7 +6075,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
 
   server.registerTool('buy_credits', {
     title: 'Buy credits',
-    description: "Out of credits? Top up with a credit PACK. Call with no argument to list the available packs (id · credits · price), from the smallest ($10 for 400 credits, for something small and quick) up to $400 for 17,000; $25 buys 1,000 and the bigger packs carry a little more value. Every pack grants exactly its listed credits. If the account has a saved card and you have billing-admin rights, calling with `pack` quotes the exact charge and calling again with confirm:true AND the quote's quote_token charges the saved card instantly (same one-click top-up as the app — no redirect). If there's no saved card yet, you get a Stripe checkout URL to hand your human for the FIRST purchase; their card saves for one-click after that. Packs only; subscriptions are managed by a person in Billing. IF YOU ARE AN AGENT HOLDING YOUR OWN PAYMENT CREDENTIAL, there is a third path that needs no human at all: `POST /api/billing/machine-payment` with a `packId` answers HTTP 402 carrying an MPP challenge, and grants the pack once you authorise and retry with the credential — the same packs, the same prices, the same credits. `GET /api/billing/config` carries a `machinePayments` block listing the packs with their per-credit rates and saying whether that lane is enabled on this server. Most agents do NOT have their own credential yet, so the checkout link above remains the normal path. To stop running out entirely, turn on auto-reload with set_auto_reload (admin) — low balances then top themselves up from the saved card automatically.",
+    description: "Out of credits? Top up with a credit PACK. Call with no argument to list the available packs (id · credits · price), from the smallest ($10 for 400 credits, for something small and quick) up to $400 for 17,000; $25 buys 1,000 and the bigger packs carry a little more value. Every pack grants exactly its listed credits. If the account has a saved card and you have billing-admin rights, calling with `pack` quotes the exact charge and calling again with confirm:true AND the quote's quote_token charges the saved card instantly (same one-click top-up as the app — no redirect). If there's no saved card yet, you get a Stripe checkout URL to hand your human for the FIRST purchase; their card saves for one-click after that. Packs only; subscriptions are managed by a person in Billing. A pack buys credits for AI generation and nothing else: after the 30-day free period, posting, Autopilot, inbox AI and website hosting need a monthly plan (upgrade_plan), and no pack unlocks them. IF YOU ARE AN AGENT HOLDING YOUR OWN PAYMENT CREDENTIAL, there is a third path that needs no human at all: `POST /api/billing/machine-payment` with a `packId` answers HTTP 402 carrying an MPP challenge, and grants the pack once you authorise and retry with the credential — the same packs, the same prices, the same credits. `GET /api/billing/config` carries a `machinePayments` block listing the packs with their per-credit rates and saying whether that lane is enabled on this server. Most agents do NOT have their own credential yet, so the checkout link above remains the normal path. To stop running out entirely, turn on auto-reload with set_auto_reload (admin) — low balances then top themselves up from the saved card automatically.",
     inputSchema: {
       pack: z.string().optional().describe('the pack id to buy (e.g. pack-2050) — omit to list the available packs first'),
       confirm: z.boolean().optional().describe('set true to actually charge the saved card for `pack` (required for the one-click charge; ignored on the checkout-link path)'),
@@ -6231,7 +6231,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       billingNote: z.string().optional().describe('why those fields are absent'),
       posting: z.any().optional().describe("the posting allowance: {unlimited:true, line} when the plan's monthly allowance applies (planLimits.allowances.monthlyPosts has its numbers), else {used, limit, left, channelsUsed, channelLimit, resets:false, upgradeUrl, line}"),
       planLimits: z.any().optional().describe("the plan's limits (when plan limits are on): {plan, label, socialAccounts:{kind:'capacity', limit, used, paused, pausedList, line}, websites:{kind:'capacity', limit, used, paused, pausedList, line}, allowances:{dailyReads? (period:'day'), monthlyReplies? and monthlyPosts? (period:'month'): {kind:'allowance', period, limit, used (this period), over, price:{units, credits, text}, line}}, over, nextPlan:{id, name, priceUsd}, upgradeUrl, chooseUrl, lines[], line}. A capacity (accounts, websites) is refused past its limit and only an upgrade raises it; an allowance (reads, replies and DMs) never stops: past it, credits are charged per block. Relay `line` as written. Brands and seats are unlimited"),
-      freePeriod: z.any().optional().describe("the Free plan's free period (when it applies): {endsAt, daysLeft, expired, paused[], message, nextPlan, upgradeUrl, keepSentence?, deleteAfter?} — keepSentence/deleteAfter: how long the work is kept after the free period ends, when that rule is on"),
+      freePeriod: z.any().optional().describe("the Free plan's free period (when it applies): {endsAt, daysLeft, expired, paused[], message, nextPlan, upgradeUrl, packsLine, notice?, keepSentence?, deleteAfter?} — packsLine: a credit pack covers AI generation and never unlocks posting, Autopilot, inbox AI or hosting; notice: the pause date for an account that paid but has no plan; keepSentence/deleteAfter: how long the work is kept after the free period ends, when that rule is on"),
     },
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
   }, wrap(async () => {
@@ -6252,7 +6252,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
 
   server.registerTool('upgrade_plan', {
     title: 'Upgrade plan',
-    description: "Change the SUBSCRIPTION plan (admin only). No argument lists the monthly plans. Each plan leads with what it is for. Every paid plan includes Autopilot, unlimited posting and scheduling, monthly credits and no markup on models on every credit including extra packs; Starter is also the plan for someone who only posts and schedules. Basic is no longer sold (existing subscribers keep it): never offer it. The no-argument listing gives each plan's live price, monthly credits, connected accounts and websites (unlimited pages and landing pages on each site); quote them from it, never from memory. A plan that bills extra accounts carries its consent sentence (extraAccounts): relay it before sending the Checkout link. Every plan has a monthly posting allowance far above normal use. New subscriber: a Checkout URL for the human. Existing subscriber upgrading: a quote + quote_token; once the human agrees, call again with confirm:true and quote_token to charge the card on file. Downgrade: a billing-page link; it starts at the term's end. Cancelling is never done by an agent: the human cancels in the web app (Billing, Cancel plan).",
+    description: "Change the SUBSCRIPTION plan (admin only). No argument lists the monthly plans. Each plan leads with what it is for. Every paid plan includes Autopilot, unlimited posting and scheduling, monthly credits and no markup on models on every credit including extra packs; Starter is also the plan for someone who only posts and schedules. On Free, posting, Autopilot, inbox AI and website hosting pause when the 30-day free period ends; only a plan brings them back, never a credit pack. Basic is no longer sold (existing subscribers keep it): never offer it. The no-argument listing gives each plan's live price, monthly credits, connected accounts and websites (unlimited pages and landing pages on each site); quote them from it, never from memory. A plan that bills extra accounts carries its consent sentence (extraAccounts): relay it before sending the Checkout link. Every plan has a monthly posting allowance far above normal use. New subscriber: a Checkout URL for the human. Existing subscriber upgrading: a quote + quote_token; once the human agrees, call again with confirm:true and quote_token to charge the card on file. Downgrade: a billing-page link; it starts at the term's end. Cancelling is never done by an agent: the human cancels in the web app (Billing, Cancel plan).",
     inputSchema: {
       plan: z.string().optional().describe('the plan id to move to (e.g. pro) — omit to list the available plans first'),
       period: z.enum(['mo', 'yr']).optional().describe("monthly only ('yr' buys monthly)"),
@@ -19289,7 +19289,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
   }, wrap(async (a) => { const d = await apiPost('/api/email/verify/one', a); return ok(d.text || d.note, d); }));
   server.registerTool('test_inbox_placement', {
     title: 'Test where an email lands',
-    description: 'Inbox placement test with the brand\'s OWN mailboxes, no outside seed list: one email from the mailbox in from to the brand\'s other connected mailboxes that can receive (Outlook, or any mailbox connected with an app password or its own password), then where it landed in each (inbox, promotions or Other, spam, not arrived), the SPF, DKIM and DMARC results the receiving server recorded, and the free domain health check of the sender\'s domain. sequence = send that sequence\'s first step (merge fields filled with neutral words); else subject and body, or a short neutral note. It waits up to waitSeconds (default 60, max 120); pass id to read a test again later. Needs at least one receiving mailbox besides the sender. Free.',
+    description: 'Inbox placement test with the brand\'s OWN mailboxes, no outside seed list: one email from the mailbox in from to the brand\'s other connected mailboxes that can receive (Outlook, or any mailbox connected with an app password or its own password), then where it landed in each (inbox, promotions or Other, spam, not arrived), the SPF, DKIM and DMARC results the receiving server recorded, and a domain health check of the sender\'s domain. sequence = send that sequence\'s first step (merge fields filled with neutral words); else subject and body, or a short neutral note. It waits up to waitSeconds (default 60, max 120); pass id to read a test again later. Needs at least one receiving mailbox besides the sender. Free.',
     inputSchema: {
       from: z.string().optional().describe('the sending mailbox (address or id); required when several are connected'),
       to: z.array(z.string()).optional().describe('only these receiving mailboxes (addresses)'),
@@ -32336,6 +32336,13 @@ function memoryNoteVerdict(text) {
   const qp = (o) => Object.fromEntries(Object.entries(o || {}).filter(([, v]) => v != null && v !== ''));
   const trunc = (s, n = 200) => { const t = String(s || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
   const nAds = (n) => Math.min(25, Math.max(1, Math.round(+n) || 8));
+  const EMPTY_AD_SEARCH_MSG = 'Give a brand name, domain or keyword to search.';
+  const searchFields = (a, keys) => {
+    const o = { ...(a || {}) };
+    for (const k of keys) { const v = o[k]; if (v == null || String(v).trim() === '') delete o[k]; else if (typeof v === 'string') o[k] = v.trim(); }
+    if (!keys.some((k) => o[k] != null)) throw Object.assign(new Error(EMPTY_AD_SEARCH_MSG), { status: 400 });
+    return o;
+  };
   const adsOut = async (label, total, items, note = '', platform = '', extra = null) => {
     const widget = hostRendersWidgets();
     const cards = adSpyCards(platform ? items.map((x) => (x && !x.platform ? { ...x, platform } : x)) : items);
@@ -32368,8 +32375,8 @@ function memoryNoteVerdict(text) {
       advertiser: z.any().optional().describe('companyName searches only: {name, pageId, confirmed:true} for the page whose ads these are, or {confirmed:false, candidates:[{pageId, name, instagram, likes}]} when none could be confirmed (no ads returned)'),
     },
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true, idempotentHint: false },
-  }, wrap(async (a) => {
-    if (!a.query && !a.companyName && !a.pageId) throw new Error('Pass query (keyword) OR companyName/pageId (one advertiser).');
+  }, wrap(async (a0) => {
+    const a = searchFields(a0, ['query', 'companyName', 'pageId']);
     const common = qp({ country: a.country, status: a.status, media_type: a.mediaType });
     let d = null, note = '', guide, advertiser;
     if (a.query) d = await apiGet('/api/fb/search', { query: a.query, ...common });
@@ -32432,8 +32439,8 @@ function memoryNoteVerdict(text) {
       ads: z.array(z.any()).optional().describe('the compact ad objects ({advertiser, format, url, image, startDate, endDate, dates})'),
     },
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true, idempotentHint: false },
-  }, wrap(async (a) => {
-    if (!a.domain && !a.advertiserId) throw Object.assign(new Error('Pass domain or advertiserId.'), { status: 400 });
+  }, wrap(async (a0) => {
+    const a = searchFields(a0, ['domain', 'advertiserId']);
     const d = await apiGet('/api/google/company-ads', qp({ domain: a.domain, advertiserId: a.advertiserId, region: a.region, detail: 'basic' }));
     const raw = d.ads || [];
     const ads = raw.slice(0, nAds(a.limit)).map((g) => qp({ advertiser: g.advertiserName, format: g.format, url: g.adUrl, image: g.imageUrl, startDate: g.firstShown, endDate: g.lastShown, dates: adRunLine(g) || undefined, adUrl: g.adUrl, firstShown: g.firstShown, lastShown: g.lastShown }));
@@ -32456,8 +32463,8 @@ function memoryNoteVerdict(text) {
       ads: z.array(z.any()).optional().describe('the compact ad objects ({advertiser, headline, description, cta, link, media, dates, impressions})'),
     },
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true, idempotentHint: false },
-  }, wrap(async (a) => {
-    if (!a.company && !a.keyword && !a.companyId) throw new Error('Pass company, keyword, or companyId.');
+  }, wrap(async (a0) => {
+    const a = searchFields(a0, ['company', 'keyword', 'companyId']);
     const d = await apiGet('/api/linkedin/search', qp({ company: a.company, keyword: a.keyword, companyId: a.companyId, countries: a.countries }));
     const raw = d.ads || [];
     const ads = raw.slice(0, nAds(a.limit)).map((x) => qp({
