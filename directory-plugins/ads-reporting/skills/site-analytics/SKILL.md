@@ -31,10 +31,14 @@ Every tool here only reads. Nothing on the site, the property or any account cha
 3. Sampled or thresholded data is noted in the reply; say so next to the numbers it affects.
 
 ## Google Search Console
-1. `list_search_console_sites` gives the exact `siteUrl` (sc-domain:example.com or https://example.com/).
+1. `list_search_console_sites` gives the exact `siteUrl` (sc-domain:example.com, https://example.com/, or sc-creator-profile:… for a social profile).
 2. `search_console_performance` with `siteUrl`, `startDate`, `endDate` and `dimensions` (query for the words people
    searched, page for the pages that won the clicks). Final data lags 2 to 3 days and anonymised queries are
    withheld, so the rows are the top ones, not the total.
+3. For traffic from Google's AI features (AI Overviews, AI Mode), add `scope: "generativeAi"` and group by `page`,
+   `country`, `device` or `date`. It covers 18 May 2026 onward, has no query breakdown and no position, and its
+   numbers are AI-feature traffic only, so label them that way. A `sc-creator-profile:` property is a YouTube,
+   Instagram, TikTok or X profile and reads the same way.
 
 ## Search volume
 `google_ads_keyword_ideas` with `keywords` (or a page `url`) returns average monthly searches, competition and

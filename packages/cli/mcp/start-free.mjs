@@ -1,6 +1,12 @@
 
 export const freeCreditsFloor = (total) => `${Math.floor(Math.max(0, Number(total) || 0) / 10) * 10}+`;
 
+export function startCreditsPhrase(facts, earned = 'then earned as the account sets up and creates') {
+  const total = Math.max(0, Number(facts && facts.freeTotal) || 0), signup = Math.max(0, Number(facts && facts.freeSignup) || 0);
+  if (!total) return `free credits to start (${signup ? `${signup.toLocaleString('en-US')} at signup, ` : ''}${earned})`;
+  return `${freeCreditsFloor(total)} credits to start (${signup ? `${signup.toLocaleString('en-US')} at signup, ` : ''}${earned})`;
+}
+
 export function noMarkupPlanNames(billing = {}) {
   const plans = Array.isArray(billing.plans) ? billing.plans : [];
   return plans

@@ -65,6 +65,12 @@ export function videoChoiceHints(tool, choice, opts = {}) {
   if (o.draft && o.draft.model) out.push({ do: videoChoiceDraftCall(tool, o.draft), why: `only if the user asks for something cheaper instead: a light draft on ${o.draft.label || o.draft.model} (${o.draft.durationSeconds}s) is ~${(Number(o.draft.credits) || 0) + (Number(o.draft.planCredits) || 0)} credits and fits the balance` });
   return out;
 }
+export function planRateLine(c) {
+  const p = c && c.planUpsell && typeof c.planUpsell === 'object' ? c.planUpsell : null;
+  if (!p) return '';
+  const n = Math.round(Number(p.onPlanCredits) || 0);
+  return n > 0 ? `On a monthly plan this needs about ${n.toLocaleString('en-US')} credits: every paid plan has no markup on models.` : 'Every paid plan has no markup on models, so the same render uses far fewer credits.';
+}
 export function videoChoiceText(tool, choice, opts = {}) {
   const c = choice && typeof choice === 'object' ? choice : {}, o = c.options || {};
   const d = o.draft && o.draft.model ? o.draft : null;
@@ -76,7 +82,7 @@ export function videoChoiceText(tool, choice, opts = {}) {
     `Not enough credits for this. ${what} would cost about ${need} credits and the account has ${c.balance ?? '?'} (${c.short ?? '?'} short).${c.lengthBasis === 'estimate' && c.seconds ? ` That price ASSUMES ${c.seconds}s: the original’s length could not be read before planning, and the clone will match its real length, so say it is an estimate.` : ''} ${Number(c.lookupCredits) > 0 ? `Nothing was planned or rendered; reading the original’s length cost ${Math.round(Number(c.lookupCredits))} credit${Math.round(Number(c.lookupCredits)) === 1 ? '' : 's'} (the post lookup the clone reuses).` : 'Nothing was planned, rendered or charged.'} Tell the user plainly they do not have enough credits for it and offer credits or a plan; never switch the format or make part of the ask for them:`,
     ...(opts.widgetHost
       ? [`  1. The user can add credits or pick a plan in their Hermoso account (${ACCOUNT_INFO_URL}); then the same call makes it as asked. Nothing can be bought from here.`]
-      : opts.buy ? [buyDoorsText(opts.buy, tool)]
+      : opts.buy ? [...(planRateLine(c) ? [`  ${planRateLine(c)}`] : []), buyDoorsText(opts.buy, tool)]
       : [`  1. Add credits: buy_credits({}) quotes a pack on a saved card or returns a checkout link${o.topup?.url ? ` (or ${o.topup.url})` : ''}; then repeat the same call and it goes ahead as asked.`,
         `  2. Or a monthly plan: upgrade_plan({}) lists them; every paid plan includes monthly credits and no markup on models, so credits go further.`]),
   ];
