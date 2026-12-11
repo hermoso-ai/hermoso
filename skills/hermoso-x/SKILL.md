@@ -6,7 +6,7 @@ description: >-
   thread", "reply to that post", "what did people say about us on X", "how did that post do". NOT for: X ad campaigns
   (use hermoso-x-ads).
 argument-hint: "[what to post or read on X]"
-allowed-tools: Bash(hermoso *) Bash(npx -y hermoso@0.1.723 *)
+allowed-tools: Bash(hermoso *) Bash(npx -y hermoso@0.1.725 *)
 ---
 
 # Hermoso: X
@@ -16,8 +16,8 @@ X is the one channel that bills credits per call, and a post that contains a lin
 run before the user commits.
 
 ## Setup (once)
-- Install the CLI once: `npm install -g hermoso@0.1.723`, then run every command as `hermoso …`, as written below. If you cannot install packages, run each one as `npx -y hermoso@0.1.723 …` instead (always with the version), but know that npx asks the npm registry on every single call, so an agent making many calls can be rate-limited by npm (an HTTP 429 from npm, before Hermoso is ever reached). No MCP server is needed.
-- Sign in once: `npx -y hermoso@0.1.723 auth login` (opens a browser; nothing to paste). On a machine with no browser (a server, chatted over Telegram, Discord or WhatsApp): run `npx -y hermoso@0.1.723 auth login --device --no-wait`, send the user the link and short code it prints, and once they approve run `npx -y hermoso@0.1.723 auth login --device --resume`. No key needed. Only if nobody can open a link: the user creates a key at app.hermoso.ai under **MCP & CLI** and either sets it as the `HERMOSO_TOKEN` environment variable (nothing is stored) or pipes it to `npx -y hermoso@0.1.723 auth login --token -` (it reads the key from stdin, or asks for it without showing it). Never put the key itself on the command line, where it stays in shell history. No account yet? The user signs up at app.hermoso.ai (free to start). Never create an account, choose a plan or pay on the user's behalf unless they explicitly ask you to and approve the plan and its price.
+- Install the CLI once: `npm install -g hermoso@0.1.725`, then run every command as `hermoso …`, as written below. If you cannot install packages, run each one as `npx -y hermoso@0.1.725 …` instead (always with the version), but know that npx asks the npm registry on every single call, so an agent making many calls can be rate-limited by npm (an HTTP 429 from npm, before Hermoso is ever reached). No MCP server is needed.
+- Sign in once: `npx -y hermoso@0.1.725 auth login` (opens a browser; nothing to paste). On a machine with no browser (a server, chatted over Telegram, Discord or WhatsApp): run `npx -y hermoso@0.1.725 auth login --device --no-wait`, send the user the link and short code it prints, and once they approve run `npx -y hermoso@0.1.725 auth login --device --resume`. No key needed. Only if nobody can open a link: the user creates a key at app.hermoso.ai under **MCP & CLI** and either sets it as the `HERMOSO_TOKEN` environment variable (nothing is stored) or pipes it to `npx -y hermoso@0.1.725 auth login --token -` (it reads the key from stdin, or asks for it without showing it). Never put the key itself on the command line, where it stays in shell history. No account yet? The user signs up at app.hermoso.ai (free to start). Never create an account, choose a plan or pay on the user's behalf unless they explicitly ask you to and approve the plan and its price.
 - Every tool is reachable, including the ones this file does not name: `hermoso tools --search <what you want>` finds the tool, `hermoso tools <name>` prints its arguments, `hermoso call <name> --json '{...}'` runs it. A tool you cannot see is still callable, so a name you do not recognise never means a missing feature.
 - Every tool named below runs as `hermoso call <name> --json '{...}'`, for example `hermoso call list_connectors --json '{}'`. `hermoso tools <name>` prints a tool's arguments before you call it.
 
@@ -88,7 +88,7 @@ On Premium, one long post usually reads better and costs less than a thread.
 ## When it fails
 - Not connected: send the user to Connectors to connect X.
 - Several X accounts and no `account`: pass one. Do not retry unchanged.
-- A refusal for text over 280 characters: X Premium is needed on the posting account for long posts. Shorten, split into
+- A refusal for text over 280 characters: X Premium is needed on the posting account for long posts, up to 25,000 characters. Shorten, split into
   a thread, or ask the user.
 - An older connection missing a permission (DMs, bookmarks, follows, hiding replies): the tool says to reconnect X
   once under Connectors, because X grants permissions only when the user authorises.

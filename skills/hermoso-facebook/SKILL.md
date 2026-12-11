@@ -6,7 +6,7 @@ description: >-
   says "post this to Facebook", "schedule a Facebook post", "reply to the comments on my Page", "how did my last
   Facebook post do". NOT for: Facebook or Instagram ads (hermoso-meta-ads), Instagram (hermoso-instagram).
 argument-hint: "[what to post and when, or which post or comments to look at]"
-allowed-tools: Bash(hermoso *) Bash(npx -y hermoso@0.1.723 *)
+allowed-tools: Bash(hermoso *) Bash(npx -y hermoso@0.1.725 *)
 ---
 
 # Hermoso: Facebook Page
@@ -16,8 +16,8 @@ Page and post insights. The thing that most often goes wrong is posting to the w
 named, ask which one and never pick for the user.
 
 ## Setup (once)
-- Install the CLI once: `npm install -g hermoso@0.1.723`, then run every command as `hermoso …`, as written below. If you cannot install packages, run each one as `npx -y hermoso@0.1.723 …` instead (always with the version), but know that npx asks the npm registry on every single call, so an agent making many calls can be rate-limited by npm (an HTTP 429 from npm, before Hermoso is ever reached). No MCP server is needed.
-- Sign in once: `npx -y hermoso@0.1.723 auth login` (opens a browser; nothing to paste). On a machine with no browser (a server, chatted over Telegram, Discord or WhatsApp): run `npx -y hermoso@0.1.723 auth login --device --no-wait`, send the user the link and short code it prints, and once they approve run `npx -y hermoso@0.1.723 auth login --device --resume`. No key needed. Only if nobody can open a link: the user creates a key at app.hermoso.ai under **MCP & CLI** and either sets it as the `HERMOSO_TOKEN` environment variable (nothing is stored) or pipes it to `npx -y hermoso@0.1.723 auth login --token -` (it reads the key from stdin, or asks for it without showing it). Never put the key itself on the command line, where it stays in shell history. No account yet? The user signs up at app.hermoso.ai (free to start). Never create an account, choose a plan or pay on the user's behalf unless they explicitly ask you to and approve the plan and its price.
+- Install the CLI once: `npm install -g hermoso@0.1.725`, then run every command as `hermoso …`, as written below. If you cannot install packages, run each one as `npx -y hermoso@0.1.725 …` instead (always with the version), but know that npx asks the npm registry on every single call, so an agent making many calls can be rate-limited by npm (an HTTP 429 from npm, before Hermoso is ever reached). No MCP server is needed.
+- Sign in once: `npx -y hermoso@0.1.725 auth login` (opens a browser; nothing to paste). On a machine with no browser (a server, chatted over Telegram, Discord or WhatsApp): run `npx -y hermoso@0.1.725 auth login --device --no-wait`, send the user the link and short code it prints, and once they approve run `npx -y hermoso@0.1.725 auth login --device --resume`. No key needed. Only if nobody can open a link: the user creates a key at app.hermoso.ai under **MCP & CLI** and either sets it as the `HERMOSO_TOKEN` environment variable (nothing is stored) or pipes it to `npx -y hermoso@0.1.725 auth login --token -` (it reads the key from stdin, or asks for it without showing it). Never put the key itself on the command line, where it stays in shell history. No account yet? The user signs up at app.hermoso.ai (free to start). Never create an account, choose a plan or pay on the user's behalf unless they explicitly ask you to and approve the plan and its price.
 - Every tool is reachable, including the ones this file does not name: `hermoso tools --search <what you want>` finds the tool, `hermoso tools <name>` prints its arguments, `hermoso call <name> --json '{...}'` runs it. A tool you cannot see is still callable, so a name you do not recognise never means a missing feature.
 - Every tool named below runs as `hermoso call <name> --json '{...}'`, for example `hermoso call list_connectors --json '{}'`. `hermoso tools <name>` prints a tool's arguments before you call it.
 
@@ -103,6 +103,20 @@ Optional on a Page post: `callToAction` (a real button, with `link` or `callToAc
   whether a reply is allowed now, and `reply_to_meta_message` sends a reply. Meta allows replies only within 24 hours
   of the person's last message. Hermoso sends replies only, never first messages.
 - `list_inbox` and `reply_to_inbox_item` cover comments and messages across every connected channel in one list.
+
+## Messenger marketing messages
+The one way to message people first on Messenger: a PAID message to people who opted in. It is an add-on to the Meta
+connection (Connectors > Meta > Enable Messenger marketing); when it is off, the tools answer with that link.
+1. `request_messenger_optin` asks someone already in a conversation, inside the 24-hour window, to subscribe. Never
+   ask them to reply YES in a plain message instead.
+2. `list_messenger_subscribers` lists who opted in. There is no "message everyone".
+3. `create_messenger_marketing_campaign` needs a budget of at least 30 in the ad account's currency, and a new campaign
+   cannot send for about an hour. Reuse one from `list_messenger_marketing_campaigns` when you can.
+4. `send_messenger_marketing_message` with `dryRun:true` first, then for real with `subscriptionTokens` (up to 200) or
+   a subscriber `customAudienceId`. One message per person per 12 hours.
+5. Sent means accepted: `get_messenger_marketing_message_status` reads delivered, read, clicked or failed.
+Meta bills the ad account per delivered message, and serves only businesses in its supported countries (not Canada,
+the EU or the UK).
 
 ## Read results
 - `meta_page_insights` (with `period`): organic reach, views, engagements and follows. A metric Meta did not return

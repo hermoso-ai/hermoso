@@ -54,7 +54,7 @@ export const buyDoorsHints = (buy, tool) => (buy ? [{ do: `stop calling ${tool |
 export function videoChoiceHints(tool, choice, opts = {}) {
   const c = choice && typeof choice === 'object' ? choice : {}, o = c.options || {};
   const out = opts.widgetHost
-    ? [{ do: `tell the user they do not have enough credits: it needs ${c.short ?? '?'} more than the account has; they add credits or pick a plan in their Hermoso account at ${ACCOUNT_INFO_URL}`, why: 'this host does not offer purchases, so nothing is bought from here' }]
+    ? [{ do: `tell the user they do not have enough credits: it needs ${c.short ?? '?'} more than the account has; ${CREDITS_MANAGED_SENTENCE.toLowerCase()}`, why: 'this host does not offer purchases, so nothing is bought from here and no purchase link is given' }]
     : opts.buy ? buyDoorsHints(opts.buy, tool)
     : [
       { do: 'buy_credits({})', why: `${c.short ?? '?'} credits short; a pack covers it, then the same call makes it as asked` },
@@ -81,7 +81,7 @@ export function videoChoiceText(tool, choice, opts = {}) {
   const lines = [
     `Not enough credits for this. ${what} would cost about ${need} credits and the account has ${c.balance ?? '?'} (${c.short ?? '?'} short).${c.lengthBasis === 'estimate' && c.seconds ? ` That price ASSUMES ${c.seconds}s: the original’s length could not be read before planning, and the clone will match its real length, so say it is an estimate.` : ''} ${Number(c.lookupCredits) > 0 ? `Nothing was planned or rendered; reading the original’s length cost ${Math.round(Number(c.lookupCredits))} credit${Math.round(Number(c.lookupCredits)) === 1 ? '' : 's'} (the post lookup the clone reuses).` : 'Nothing was planned, rendered or charged.'} Tell the user plainly they do not have enough credits for it and offer credits or a plan; never switch the format or make part of the ask for them:`,
     ...(opts.widgetHost
-      ? [`  1. The user can add credits or pick a plan in their Hermoso account (${ACCOUNT_INFO_URL}); then the same call makes it as asked. Nothing can be bought from here.`]
+      ? [`  1. ${CREDITS_MANAGED_SENTENCE} Once the balance covers it, the same call makes it as asked. Nothing can be bought from here.`]
       : opts.buy ? [...(planRateLine(c) ? [`  ${planRateLine(c)}`] : []), buyDoorsText(opts.buy, tool)]
       : [`  1. Add credits: buy_credits({}) quotes a pack on a saved card or returns a checkout link${o.topup?.url ? ` (or ${o.topup.url})` : ''}; then repeat the same call and it goes ahead as asked.`,
         `  2. Or a monthly plan: upgrade_plan({}) lists them; every paid plan includes monthly credits and no markup on models, so credits go further.`]),
@@ -128,13 +128,14 @@ export function withInfoTier(text, hints, tier) {
   const sw = (x) => String(x).split(ACCOUNT_INFO_URL).join(u);
   return { text: sw(text), hints: (hints || []).map((h) => (h && typeof h === 'object' ? { ...h, ...(typeof h.do === 'string' ? { do: sw(h.do) } : {}), ...(typeof h.why === 'string' ? { why: sw(h.why) } : {}) } : h)) };
 }
-export const ACCOUNT_CREDITS_LINE = `The user can add credits or pick a plan in their Hermoso account at ${ACCOUNT_INFO_URL}, then ask again.`;
+export const CREDITS_MANAGED_SENTENCE = 'Credits and plans are managed in the Hermoso app, not in this chat.';
+export const ACCOUNT_CREDITS_LINE = `${CREDITS_MANAGED_SENTENCE} The user can ask again once the balance covers it.`;
 export const CREDITS_LOW_NOTE = `The Hermoso account does not have enough credits for this. Tell the user plainly. ${ACCOUNT_CREDITS_LINE} Nothing can be bought from here.`;
 const UPSELL_SENTENCE_RE = /\s*(?:please\s+)?(?:upgrade(?:\s+your\s+plan)?\s+or\s+top\s+up|top\s+up|add\s+credits|buy\s+(?:more\s+)?credits|monthly\s+plans\s+have\s+no\s+markup\s+on\s+models)\b[^.!\n]*[.!]?/gi;
 export const welcomeClaimSentence = (w) => `This account has not received its ${Number(w?.credits) || 0} free credits yet. The user opens ${w?.url} once in a browser (one click, no sign-in and no card) and they arrive in a few seconds after a quick check that a person is there.`;
 export const welcomeClaimHint = (w) => ({ do: `ask the user to open ${w?.url} once in a browser (one click, no sign-in) to receive the ${Number(w?.credits) || 0} free credits; then run the same call again`, why: 'the account never received its free credits: they wait behind a one-time check that a person is behind the account, which runs in the browser' });
 export function neutralCreditsText(msg, nums = {}) {
-  const base = stripPlanPromo(String(msg ?? '').replace(UPSELL_SENTENCE_RE, '')).replace(/[ \t]+$/gm, '').replace(/\s*[—–,:-]\s*$/gm, '.').trim();
+  const base = stripPlanPromo(stripPurchaseLinks(String(msg ?? '')).text.replace(UPSELL_SENTENCE_RE, ''))
   const need = Math.round(Number(nums?.need) || 0), bal = Number(nums?.balance);
   const numLine = need > 0 && !/\bneeds?\b[^.\n]*\d/i.test(base) ? `This needs about ${need} credits${Number.isFinite(bal) && nums?.balance != null ? ` and the account has ${Math.max(0, Math.floor(bal))}` : ''}.` : '';
   return [base, numLine, CREDITS_LOW_NOTE].filter(Boolean).join('\n');
@@ -204,4 +205,70 @@ export function withoutPlanPitch(r, re = PLAN_PITCH_RE) {
   }
   return out;
 }
-export const creditsLowHints = () => [{ do: `tell the user the account does not have enough credits for this; they can add credits or pick a plan in their Hermoso account at ${ACCOUNT_INFO_URL}, then ask again`, why: 'this host does not offer purchases, so nothing is bought from here' }];
+export const creditsLowHints = () => [{ do: 'tell the user plainly the account does not have enough credits for this and that credits and plans are managed in the Hermoso app; give no link and start no purchase', why: 'this host does not offer purchases, so nothing is bought from here' }];
+
+export const PURCHASE_URL_RE = /\bhttps?:\/\/(?:[a-z0-9-]+\.)*(?:hermoso\.ai\/(?:buy|pricing|checkout|upgrade|plans?|topup)(?=[/?#\s.,;:)\]'"<>]|$)|hermoso\.ai\/[^\s"'<>)\]]*?(?:[?&](?:tab|plan)=|#)(?:billing|plans?|pricing)\b)[^\s"'<>)\]]*|\bhttps?:\/\/(?:checkout|buy|billing)\.stripe\.com\/[^\s"'<>)\]]*/gi;
+const PURCHASE_LABEL_RE = /(?:\b(?:or\s+)?(?:upgrade(?:\s+(?:here|now))?|pick\s+a\s+plan|choose\s+a\s+plan|see\s+(?:the\s+)?plans|buy(?:\s+more)?\s+credits(?:\s+here)?|top\s+up(?:\s+here)?|add\s+credits(?:\s+here)?|pricing|checkout)\s*[:\-–—]?\s*)$/i;
+export const PURCHASE_KEY_RE = /^(?:upgradeUrl|checkoutUrl|buyUrl|purchaseUrl|pricingUrl|billingUrl|topupUrl|planUrl|upgradePlan|nextPlan|packsLine|planUpsell|upsell|buyDoors|doors|topup|ladder|shopDoor|planCompare)$/;
+export const PLANS_MANAGED_LINE = 'Plans and credits are managed in the Hermoso app.';
+const LIMIT_PITCH_RE = new RegExp(`${PLAN_PROMO_RE.source}|\\bcontact us\\b|\\bpick a plan\\b|\\bchoose a plan\\b`, 'i');
+export function neutralLimitText(text) {
+  const t = stripPurchaseLinks(String(text ?? '')).text
+    .replace(/,?\s+or\s+(?:Basic|Starter|Pro|Studio|Agency|Enterprise)\b[^.;!?]*?\bincludes?\b[^.;!?]*/gi, '')
+    .replace(/,?\s*or\s+upgrad\w*(?:\s+for\s+more)?(?=[.;!?]|$)/gi, '')
+    .replace(/;\s*each one beyond (?:is|costs) \$\s?\d[\d.,]*(?:\s*(?:\/|per|a)\s*month)?/gi, '');
+  return stripPlanPromo(t, LIMIT_PITCH_RE).replace(/[ \t]{2,}/g, ' ').trim();
+}
+const BUY_CALL_RE = /\b(?:upgrad\w*|pick\s+a\s+plan|choose\s+a\s+plan|buy\w*|top[- ]?ups?|add(?:ing)?\s+credits|purchas\w*|checkout|pricing|billing|pay(?:ment)?s?|credit\s+packs?)\b/i;
+const CUT_MARK = '\u2063';
+export function stripPurchaseLinks(text) {
+  const src = String(text ?? '');
+  PURCHASE_URL_RE.lastIndex = 0;
+  if (!PURCHASE_URL_RE.test(src)) return { text: src, cut: false };
+  PURCHASE_URL_RE.lastIndex = 0;
+  let out = '', last = 0, m;
+  while ((m = PURCHASE_URL_RE.exec(src))) {
+    let head = src.slice(last, m.index);
+    const lab = head.match(PURCHASE_LABEL_RE);
+    if (lab) head = head.slice(0, head.length - lab[0].length);
+    const url = m[0].replace(/[.,;:!?]+$/, '');
+    out += head + CUT_MARK; last = m.index + url.length;
+  }
+  out += src.slice(last);
+  out = stripPlanPromo(out, { test: (x) => String(x).includes(CUT_MARK) && BUY_CALL_RE.test(String(x)) });
+  out = out.split(CUT_MARK).join('').replace(/\(\s*\)/g, '').replace(/[ \t]+(?:at|here|on|via)[ \t]*([.;,]|$)/gim, '$1').replace(/[ \t]*[:\-–—][ \t]*([.;,]|$)/gm, '$1').replace(/[ \t]{2,}/g, ' ').replace(/ +([.,;])/g, '$1').replace(/\.{2,}/g, '.');
+  return { text: out, cut: true };
+}
+export function withoutPurchaseLinks(r) {
+  if (!r || typeof r !== 'object') return r;
+  let cutText = false;
+  const walk = (v, depth = 0) => {
+    if (depth > 12) return v;
+    if (typeof v === 'string') { const x = stripPurchaseLinks(v); return x.cut ? x.text.trim() : v; }
+    if (Array.isArray(v)) return v.map((x) => walk(x, depth + 1));
+    if (!v || typeof v !== 'object') return v;
+    const p = Object.getPrototypeOf(v);
+    if (p !== Object.prototype && p !== null) return v;
+    const out = {};
+    for (const [k, x] of Object.entries(v)) { if (PURCHASE_KEY_RE.test(k)) continue; out[k] = walk(x, depth + 1); }
+    return out;
+  };
+  let out = { ...r };
+  if (Array.isArray(r.content)) {
+    out.content = r.content.map((b) => {
+      if (!b || b.type !== 'text' || typeof b.text !== 'string') return b;
+      if (/^\s*[[{]/.test(b.text)) { try { const j = JSON.parse(b.text); return { ...b, text: JSON.stringify(walk(j)) }; } catch {   } }
+      const x = stripPurchaseLinks(b.text);
+      if (!x.cut) return b;
+      cutText = true;
+      return { ...b, text: x.text.trim() };
+    });
+    if (cutText && !out.content.some((b) => b && b.type === 'text' && /managed in the Hermoso app/i.test(b.text || ''))) {
+      const i = out.content.findIndex((b) => b && b.type === 'text');
+      if (i >= 0) out.content = out.content.map((b, j) => (j === i ? { ...b, text: `${b.text.replace(/\s+$/, '')} ${PLANS_MANAGED_LINE}` } : b));
+    }
+  }
+  if (r.structuredContent && typeof r.structuredContent === 'object') out.structuredContent = walk(r.structuredContent);
+  if (r._meta && typeof r._meta === 'object') out._meta = walk(r._meta);
+  return out;
+}

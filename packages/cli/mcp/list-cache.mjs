@@ -1,10 +1,11 @@
 import { objectFromShape, normalizeObjectSchema } from '@modelcontextprotocol/sdk/server/zod-compat.js';
 import { toJsonSchemaCompat } from '@modelcontextprotocol/sdk/server/zod-json-schema-compat.js';
 import { ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
+import { validateAndWarnToolName } from '@modelcontextprotocol/sdk/shared/toolNameValidation.js';
 
 const EMPTY_OBJECT_JSON_SCHEMA = { type: 'object', properties: {} };
 
-const stats = { shapeBuilt: 0, shapeReused: 0, jsonBuilt: 0, jsonReused: 0, servers: 0 };
+const stats = { shapeBuilt: 0, shapeReused: 0, jsonBuilt: 0, jsonReused: 0, servers: 0, records: 0, sdkRecords: 0 };
 export function toolListCacheStats() { return { ...stats }; }
 
 const zodTypeLike = (v) => v !== null && typeof v === 'object' && typeof v.parse === 'function' && typeof v.safeParse === 'function';
@@ -70,12 +71,60 @@ function listTools(mcp) {
   };
 }
 
+const TASK_FORBIDDEN = { taskSupport: 'forbidden' };
+class RegisteredTool {
+  #mcp; #name;
+  constructor(mcp, name, { title, description, inputSchema, outputSchema, annotations, _meta }, handler) {
+    this.title = title;
+    this.description = description;
+    this.inputSchema = inputSchema || undefined;
+    this.outputSchema = outputSchema || undefined;
+    this.annotations = annotations;
+    this.execution = TASK_FORBIDDEN;
+    this._meta = _meta;
+    this.handler = handler;
+    this.enabled = true;
+    this.#mcp = mcp; this.#name = name;
+  }
+  disable() { return this.update({ enabled: false }); }
+  enable() { return this.update({ enabled: true }); }
+  remove() { return this.update({ name: null }); }
+  update(updates) {
+    const mcp = this.#mcp, name = this.#name;
+    if (typeof updates.name !== 'undefined' && updates.name !== name) {
+      if (typeof updates.name === 'string') validateAndWarnToolName(updates.name);
+      delete mcp._registeredTools[name];
+      if (updates.name) mcp._registeredTools[updates.name] = this;
+    }
+    if (typeof updates.title !== 'undefined') this.title = updates.title;
+    if (typeof updates.description !== 'undefined') this.description = updates.description;
+    if (typeof updates.paramsSchema !== 'undefined') this.inputSchema = objectFromShape(updates.paramsSchema);
+    if (typeof updates.outputSchema !== 'undefined') this.outputSchema = objectFromShape(updates.outputSchema);
+    if (typeof updates.callback !== 'undefined') this.handler = updates.callback;
+    if (typeof updates.annotations !== 'undefined') this.annotations = updates.annotations;
+    if (typeof updates._meta !== 'undefined') this._meta = updates._meta;
+    if (typeof updates.enabled !== 'undefined') this.enabled = updates.enabled;
+    mcp.sendToolListChanged();
+  }
+}
+const recordable = (s) => !s || (typeof s === 'object' && isSchema(s));
+
 export function withToolListCache(server) {
   if (!server || server._hermosoListCache) return server;
   const sdkRegister = server.registerTool, sdkSetHandlers = server.setToolRequestHandlers;
   if (typeof sdkRegister !== 'function' || typeof sdkSetHandlers !== 'function' || !server.server || typeof server.server.setRequestHandler !== 'function') return server;
+  const ownRecords = !!server._registeredTools && typeof server._registeredTools === 'object' && typeof server.sendToolListChanged === 'function';
   server.registerTool = function registerTool(name, config, cb) {
-    return sdkRegister.call(this, name, canonicalConfig(config), cb);
+    const c = canonicalConfig(config);
+    if (!ownRecords || !c || typeof c !== 'object' || !recordable(c.inputSchema) || !recordable(c.outputSchema)) { stats.sdkRecords++; return sdkRegister.call(this, name, c, cb); }
+    if (this._registeredTools[name]) throw new Error(`Tool ${name} is already registered`);
+    validateAndWarnToolName(name);
+    const rec = new RegisteredTool(this, name, c, cb);
+    this._registeredTools[name] = rec;
+    this.setToolRequestHandlers();
+    this.sendToolListChanged();
+    stats.records++;
+    return rec;
   };
   server.setToolRequestHandlers = function setToolRequestHandlers() {
     const first = !this._toolHandlersInitialized;
