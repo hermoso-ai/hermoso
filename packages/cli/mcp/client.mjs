@@ -68,7 +68,7 @@ function headers(extra = {}) {
   return h;
 }
 
-export const CLI_PKG = 'hermoso@0.1.723';
+export const CLI_PKG = 'hermoso@0.1.725';
 export const SIGN_IN_HINT = `Not signed in. Run \`npx -y ${CLI_PKG} auth login\` (it opens a browser; on a machine with none, add --device for a link and a code), or set HERMOSO_TOKEN to an agent key (hmk_…) created at app.hermoso.ai on the MCP & CLI tab, under Terminal & API keys.`;
 export const signedOut = () => !mcpCtx.getStore() && !TOKEN && !/^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:|\/|$)/.test(API_BASE);
 export function signInMessage(status, body, msg, isSignedOut = signedOut()) {

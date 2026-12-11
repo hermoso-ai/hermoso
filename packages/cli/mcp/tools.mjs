@@ -35,7 +35,7 @@ import { toolCostClass, priceDigestFrom, toolPriceText } from './tool-cost.mjs';
 import { spendTool, SPEND_ARG_TEXT, CONTEXT_ARG_TEXT, takeSpendMeta, argsHash, jobKeyRoot, redactContext, contextHeaderValue, quoteFromLegs, quoteText as spendQuoteText } from './spend-guard.mjs';
 import { recordToolOutcome, toolHealth, healthLabel, healthPenalty } from './tool-health.mjs';
 import { recordToolUsage, noteLocalServer } from './tool-usage.mjs';
-import { withoutCharge, withHints, hintsOf, videoChoiceText, videoChoiceHints, neutralCreditsText, creditsLowHints, welcomeClaimHint, finishedRenderKind, withWidgetResultNote, buyDoorsOf, buyDoorsText, buyDoorsHints, withInfoTier, ACCOUNT_INFO_URL, stripPlanPromo, withoutPlanPitch, PLAN_PITCH_RE } from './tool-hints.mjs';
+import { withoutCharge, withHints, hintsOf, videoChoiceText, videoChoiceHints, neutralCreditsText, creditsLowHints, welcomeClaimHint, finishedRenderKind, withWidgetResultNote, buyDoorsOf, buyDoorsText, buyDoorsHints, withInfoTier, ACCOUNT_INFO_URL, stripPlanPromo, withoutPlanPitch, PLAN_PITCH_RE, withoutPurchaseLinks, CREDITS_MANAGED_SENTENCE, neutralLimitText } from './tool-hints.mjs';
 import { registerLibraryApp, installEntrypointIcons, chatgptExtOn, claudeAppOn, EXT_PREFS_KEY, EXT_TOOL_NAMES } from './openai-extensions.mjs';
 import { STATIC_BATCH, normalizeRatios, renderList } from './static-batch.mjs';
 import { findClientLocalMedia, clientLocalMediaError, MEDIA_PARAM_NOTE } from './media-ref.mjs';
@@ -301,15 +301,16 @@ export const CHATGPT_ADD_FULL_STEPS = `Plugins > + > Add custom MCP server > URL
 export const CHATGPT_FULL_CONNECTION_LINE = `Hermoso runs it on its full connection, which the user adds in ChatGPT itself: ${CHATGPT_ADD_FULL_STEPS} (where the ChatGPT plan or workspace allows custom MCP servers). That connection runs every Hermoso tool.`;
 export const CHATGPT_WEB = 'https://app.hermoso.ai';
 const WEB_BILLING = { url: `${CHATGPT_WEB}/?tab=billing`, where: 'Billing' };
+export const CHATGPT_PURCHASE_MANAGED_LINE = 'Credits, plans and billing are managed in the Hermoso app; nothing is bought in ChatGPT.';
 export const PLAN_CANCEL_URL = WEB_BILLING.url;
 export const PLAN_CANCEL_WEB_ONLY = `Cancelling is done by you in the Hermoso web app: Billing → Cancel plan (${PLAN_CANCEL_URL}). An agent cannot cancel a plan: open that page and cancel there. Nothing was changed.`;
 const WEB_CREDIT_LIMIT = { url: `${CHATGPT_WEB}/?tab=settings`, where: 'Settings, Monthly credit limit' };
 const WEB_CREATORS = { url: `${CHATGPT_WEB}/?tab=creators`, where: 'Creator Campaigns' };
 export const CHATGPT_WEB_DOORS = Object.freeze({
-  buy_credits: { kind: 'payment', ...WEB_BILLING },
-  upgrade_plan: { kind: 'payment', ...WEB_BILLING },
-  set_auto_reload: { kind: 'payment', ...WEB_BILLING },
-  billing_status: { kind: 'payment', ...WEB_BILLING },
+  buy_credits: { kind: 'payment', purchase: true, ...WEB_BILLING },
+  upgrade_plan: { kind: 'payment', purchase: true, ...WEB_BILLING },
+  set_auto_reload: { kind: 'payment', purchase: true, ...WEB_BILLING },
+  billing_status: { kind: 'payment', purchase: true, ...WEB_BILLING },
   get_credit_limits: { kind: 'payment', ...WEB_CREDIT_LIMIT },
   set_credit_limit: { kind: 'payment', ...WEB_CREDIT_LIMIT },
   pay_campaign_creators: { kind: 'payment', ...WEB_CREATORS },
@@ -319,6 +320,7 @@ export const CHATGPT_WEB_DOORS = Object.freeze({
 });
 export const chatgptBothWaysLine = (name) => {
   const d = CHATGPT_WEB_DOORS[name];
+  if (d && d.purchase) return CHATGPT_PURCHASE_MANAGED_LINE;
   return d ? `Two ways, both fine: add Hermoso's full connection in ChatGPT itself (${CHATGPT_ADD_FULL_STEPS}, where the ChatGPT plan or workspace allows custom MCP servers), or, since it is a ${d.kind === 'payment' ? 'payment' : 'one-time setup'}, do it once on the Hermoso website: ${d.where}, ${d.url}` + '.' : '';
 };
 export function planLimitsLine(d) {
@@ -327,16 +329,30 @@ export function planLimitsLine(d) {
   if (L && L.line) parts.push(L.line + (L.over && L.upgradeUrl && !hostHidesCommerce() ? ` Upgrade: ${L.upgradeUrl}` : '') + (L.over && L.chooseUrl ? ` Choose which stay active: ${L.chooseUrl}` : ''));
   const F = d && d.freePeriod;
   if (F && F.message) parts.push((F.expired ? `${F.message}${F.upgradeUrl && !hostHidesCommerce() ? ` Pick a plan: ${F.upgradeUrl}` : ''}` : `Free period: ${F.daysLeft} day${F.daysLeft === 1 ? '' : 's'} left (ends ${String(F.endsAt).slice(0, 10)}).${F.notice ? ` ${F.notice}` : ''}`) + (F.keepSentence ? ` ${F.keepSentence}` : ''));
-  return parts.join(' ');
+  return hostHidesCommerce() ? neutralLimitText(parts.join(' ')) : parts.join(' ');
+}
+const NEUTRAL_CREDIT_KEYS = ['accountBalance', 'accountHeld', 'creditsUsed', 'heistCreditsUsed', 'recentCalls', 'xCost', 'posting', 'planLimits', 'freePeriod', 'costModel', 'plan', 'planName', 'welcome'];
+export function commerceNeutralCreditsView(d) {
+  const out = {};
+  const scrub = (v, depth = 0) => {
+    if (depth > 8) return v;
+    if (Array.isArray(v)) return v.map((x) => scrub(x, depth + 1));
+    if (!v || typeof v !== 'object') return v;
+    const o = {};
+    for (const [k, x] of Object.entries(v)) o[k] = (k === 'line' || k === 'overLine' || k === 'message' || k === 'notice') && typeof x === 'string' ? neutralLimitText(x) : k === 'lines' && Array.isArray(x) ? x.map((l) => (typeof l === 'string' ? neutralLimitText(l) : l)).filter((l) => l !== '') : scrub(x, depth + 1);
+    return o;
+  };
+  for (const k of NEUTRAL_CREDIT_KEYS) if (d && d[k] !== undefined) out[k] = scrub(d[k]);
+  return out;
 }
 export const SHOPIFY_NO_SALE_TOOLS = Object.freeze(['buy_credits', 'upgrade_plan', 'set_auto_reload']);
 export async function shopifyOriginLine() {
   try { const st = await apiGet('/api/billing/status'); return st && st.shopifyOrigin && st.shopifyOrigin.line ? String(st.shopifyOrigin.line) : null; } catch { return null; }
 }
-export const CHATGPT_WEB_DOORS_LINE = `Payments and setup also work on ${CHATGPT_WEB}: /?tab=billing (credits, plan), /?tab=settings (limit), /?tab=connectors (keys), /?tab=creators (payouts).`;
+export const CHATGPT_WEB_DOORS_LINE = `Setup also works on ${CHATGPT_WEB}: /?tab=settings (credit limit), /?tab=connectors (keys), /?tab=creators (payouts). ${CHATGPT_PURCHASE_MANAGED_LINE}`;
 export const chatgptLeftOutLine = (left = CHATGPT_ROSTER_LEFT_OUT, n = 1) => {
   const names = left.filter((f) => !/stripe|pay/i.test(f)).slice(0, n).map(leftOutLabel);
-  return `NOT IN THIS APP: buying credits, billing, paying creators, connecting a key${names.length ? `, ${names.join(', ')}` : ''} and more; never say Hermoso lacks it. All run on the full connection, added in ChatGPT: ${CHATGPT_ADD_FULL_STEPS}. ${CHATGPT_WEB_DOORS_LINE}`;
+  return `NOT IN THIS APP: paying creators, connecting a key${names.length ? `, ${names.join(', ')}` : ''} and more; never say Hermoso lacks it. All run on the full connection, added in ChatGPT: ${CHATGPT_ADD_FULL_STEPS}. ${CHATGPT_WEB_DOORS_LINE}`;
 };
 export const WIDGET_INSTRUCTIONS_SHA256 = '90f07bfcd4e5239b6ece6e8e9a9a6529bdc483522cb71cd9ff6eaed329b39e7d';
 export const MCP_INSTRUCTIONS_WIDGET = [
@@ -636,7 +652,7 @@ export async function finishToolKey(claim, st, r, err) {
     } else await toolCtx.run({ tool: claim.tool }, () => apiPost('/api/tool-idempotency/release', { tool: claim.tool, key: claim.key, hash: claim.hash }));
   } catch {   }
 }
-const noPitchOnWidget = (r) => { const o = hostHidesCommerce() ? withoutPlanPitch(r) : r; return hostRendersWidgets() ? withoutCharge(o) : o; };
+const noPitchOnWidget = (r) => { const o = hostHidesCommerce() ? withoutPurchaseLinks(withoutPlanPitch(r)) : r; return hostRendersWidgets() ? withoutCharge(o) : o; };
 async function brokenConnectorNotes(pick = null) {
   try {
     const a = await apiGet('/api/connectors/attention');
@@ -2067,6 +2083,7 @@ export const WIDGET_WITHHELD_WHY = Object.freeze({
   connect_welcome_screen: AGENCY_WIDGET_WHY, manage_connect_domains: AGENCY_WIDGET_WHY, manage_external_ids: AGENCY_WIDGET_WHY, manage_connect_links: AGENCY_WIDGET_WHY, phone_handoff: AGENCY_WIDGET_WHY, manage_hosted_forms: AGENCY_WIDGET_WHY, manage_org_connections: AGENCY_WIDGET_WHY,
   create_tiktok_ads_identity: AGENCY_WIDGET_WHY, search_google_listings: AGENCY_WIDGET_WHY, create_business_location: AGENCY_WIDGET_WHY,
   list_connected_apps: AGENCY_WIDGET_WHY, revoke_connected_app: AGENCY_WIDGET_WHY, list_account_groups: AGENCY_WIDGET_WHY, create_account_group: AGENCY_WIDGET_WHY, update_account_group: AGENCY_WIDGET_WHY, delete_account_group: AGENCY_WIDGET_WHY, list_activity_logs: AGENCY_WIDGET_WHY, list_api_changelog: AGENCY_WIDGET_WHY, create_drive_picker_session: AGENCY_WIDGET_WHY, get_drive_picker_session: AGENCY_WIDGET_WHY, share_drive_file: AGENCY_WIDGET_WHY,
+  review_claude_connections: 'it approves teammates for Claude auto-connect, a Claude Team and Enterprise feature; it works from Claude, the CLI, the API and the app (Team & access)',
   stage_ad_change: AGENCY_WIDGET_WHY, list_ad_changes: AGENCY_WIDGET_WHY, get_ad_change: AGENCY_WIDGET_WHY, confirm_ad_change: AGENCY_WIDGET_WHY, discard_ad_change: AGENCY_WIDGET_WHY, restage_ad_change: AGENCY_WIDGET_WHY,
   list_automations: AGENCY_WIDGET_WHY, get_automation: AGENCY_WIDGET_WHY, set_automation_status: AGENCY_WIDGET_WHY, update_automation: AGENCY_WIDGET_WHY, delete_automation: AGENCY_WIDGET_WHY, automation_runs: AGENCY_WIDGET_WHY, test_automation: AGENCY_WIDGET_WHY, backtest_automation: AGENCY_WIDGET_WHY, automation_controls: AGENCY_WIDGET_WHY, manage_automation_templates: AGENCY_WIDGET_WHY, create_boost_automation: AGENCY_WIDGET_WHY,
   manage_google_ads_campaign_negatives: AGENCY_WIDGET_WHY,
@@ -2820,7 +2837,7 @@ export function handoffAnswer(ctx, env = process.env) {
   const lines = [];
   if (widgetHost) {
     lines.push(`${hereTitle ? `This is ${hereTitle}. ` : ''}Where each part of Hermoso is in ChatGPT. This list runs nothing.`);
-    lines.push(`Everything, including buying credits, plans and billing, paying creators and connecting an account with a key: ${CHATGPT_FULL_CONNECTION_LINE} ${CHATGPT_WEB_DOORS_LINE} Tell the user this rather than that Hermoso cannot do it.`);
+    lines.push(`Everything else, including paying creators and connecting an account with a key: ${CHATGPT_FULL_CONNECTION_LINE} ${CHATGPT_WEB_DOORS_LINE} Tell the user this rather than that Hermoso cannot do it.`);
     lines.push('Hermoso apps in ChatGPT:');
     for (const s of usable) lines.push(`• ${s.id === here ? `${s.title} (this app)` : s.title}${s.link ? `, ${s.link}` : ''}: ${s.id === 'all' ? 'most of Hermoso in one app' : appAreaWords(s.id)}.`);
   } else {
@@ -3146,7 +3163,7 @@ export const SLIM_TOOL_DESCRIPTIONS = Object.freeze({
   make_motion_film: 'Use this when the user asks for motion graphics or an animated video: kinetic typography (animated text), a logo animation or intro, a product launch film, an animated social cut. Pick it for \'animated video\', \'motion graphics\', \'kinetic text\', \'text animation\', \'logo animation\', \'logo intro\', \'animated explainer\' asks. STEPS: without confirm it is a FREE quote that gives both prices (length, the music\'s tempo; the spec in structuredContent): say both; preview:true is a 1-credit contact sheet of the still version; confirm:true renders. Only the user\'s or the brand\'s words appear: never invent a claim, number or review.',
   post_to_youtube: 'Use this when the user wants to upload a video or Short to YouTube. Publishing costs no credits. Publish a finished video to the brand’s connected YouTube channel. Pass a Hermoso render URL (or an upload_file url for a local/external file). PUBLISHES PUBLICLY BY DEFAULT: a plain "post this to YouTube" puts it ON the channel (confirm the title with the user, as for any publish) and notifies subscribers as YouTube does. Pass the privacy the user states instead: "unlisted" (link-only) or "private" (eyes-only). A video meant to run as a YouTube/Google AD should go up "unlisted" — private videos CANNOT be used as ads. Never choose unlisted for music on your own. Needs a connected YouTube channel (Connectors > YouTube).',
   hook_variants: 'HOOK MULTIPLIER: give ONE finished video ad N NEW OPENING HOOKS, N complete versions to A/B test. Pass the video\'s FILE URL (a render, job result, list_library or upload_file). 1-5 versions, default 3. COST: quoteOnly:true returns the exact credits free: state that first. A paid planning read (planCredits) runs next, then each planned version bills like fix_beat for the hook\'s seconds. dryRun:true pays for that read; pass its `plan` back to render exactly those. Returns ONE JOB PER VERSION; call get_job on each until done, never describe a version before its URL arrives.',
-  post_x_article: 'Publish a long-form ARTICLE to the user’s connected X (Twitter) account — X’s own long-form format, which is a different thing from a long POST. THE HARD LIMIT TO PLAN AROUND: X allows only about 10 Article DRAFTS and 5 Article PUBLISHES per account per DAY, it publishes that cap nowhere, and it counts a FAILED attempt against them — so never iterate on an article by republishing it, and use `publish: false` to save a draft for the user to read in X’s own composer when they want to review before it goes out. This PUBLISHES immediately and PUBLICLY: show the user the full text and get an explicit yes first, because a published Article can NEVER be edited (X’s own rule — edit_x_post will refuse it) and the only remedy is to delete and republish, which costs another of the five. Costs credits (X bills per API request, and this is three of them). Needs X connected (Connectors > X).',
+  post_x_article: 'Publish a long-form ARTICLE to the user’s connected X (Twitter) account — X’s own long-form format, which is a different thing from a long POST. THE HARD LIMIT TO PLAN AROUND: X allows only about 10 Article DRAFTS and 5 Article PUBLISHES per account per DAY, it publishes that cap nowhere, and it counts a FAILED attempt against them — so never iterate on an article by republishing it, and use `publish: false` to save a draft for the user to read in X’s own composer when they want to review before it goes out. A saved draft publishes with `draftId` alone. This PUBLISHES immediately and PUBLICLY: show the user the full text and get an explicit yes first, because a published Article can NEVER be edited (X’s own rule — edit_x_post will refuse it) and the only remedy is to delete and republish, which costs another of the five. Costs credits (X bills per API request, and this is three of them). Needs X connected (Connectors > X).',
   render_ad: 'Use this when the user asks for a video ad, Reel, TikTok ad, UGC video or commercial for their business or product It renders a finished ad on a real video model, on their brand (real product photos, brand voice), as an mp4 ready to post: timed shots, clean speech, text set in post, no music, captions or end card unless asked. Pass plan_ad’s full output as `creative` (plan_ad turns a one-line ask into the concept). Most models cap a clip at 15s and the longest at 30s: dryRun:true shows the act split free, before spending. The brand’s saved product photo (get_brand / list_product_photos) is the real product in the shots, with no upload needed. CAST A SAVED CREATOR with `creator` (list_creators) so the same person stars in every ad; otherwise each render casts a new face. The user’s own pictures (creative.inserts, or `inserts`) are laid in full screen at their seconds. An app shown on a device screen with no real screens to lay there returns needsAppScreens, nothing charged: ask, then pass screenChoice or screens. 1–3 min; poll get_job while it renders. Spends credits.',
 });
 export const slimPointer = (name) => ` Full rules: get_instructions({topic:'${name}'}).`;
@@ -3369,6 +3386,7 @@ export const holdHints = (name, why, ctx = null) => {
   if (why === 'unavailable') return [{ do: 'do not offer this capability; carry on with the tools that are listed', why: `${name} is not available in Hermoso yet` }];
   if (why === 'host_policy' && executorLike(name)) return [{ do: 'call the Hermoso tools in your list directly', why: `on this host every Hermoso operation is its own listed tool, so ${name} is not offered` }];
   if (why === 'host_policy' && STORY_FILM_TOOLS.includes(name)) return [{ do: chatgptCreatePublished() ? `tell the user story films are in the "${APP_TITLES.create}" app for ChatGPT` : `tell the user story films are in the "${APP_TITLES.create}" app for ChatGPT once it is published, and on Hermoso's full connection until then (${CHATGPT_ADD_FULL_STEPS})`, why: `${name} is listed in the "${APP_TITLES.create}" ChatGPT app, not in this one` }];
+  if (why === 'host_policy' && chatgptHeldTail(name) && CHATGPT_WEB_DOORS[name]?.purchase) return [{ do: 'tell the user credits, plans and billing are managed in the Hermoso app; give no link and offer no other way to buy here', why: 'a ChatGPT app sells nothing and links to no purchase' }];
   if (why === 'host_policy' && chatgptHeldTail(name) && CHATGPT_WEB_DOORS[name]) return [{ do: `offer both: add Hermoso's full connection in ChatGPT, or do it once on the website at ${CHATGPT_WEB_DOORS[name].url} (${CHATGPT_WEB_DOORS[name].where})`, why: `the full connection is added in ChatGPT: ${CHATGPT_ADD_FULL_STEPS}; this host's policy withholds the tool here, not Hermoso` }];
   if (why === 'host_policy' && chatgptHeldTail(name)) return [{ do: `tell the user this ChatGPT app does not run it and that Hermoso's full connection does; they add it in ChatGPT: ${CHATGPT_ADD_FULL_STEPS}`, why: 'this host\'s own policy withholds it here, not Hermoso' }];
   if (why === 'host_policy') return [{ do: 'carry on with the tools this connection lists', why: `${name} is withheld by this host's own policy, not by Hermoso` }];
@@ -3715,6 +3733,8 @@ export async function warmFocusedScopes({ hosted = true, sliceMs = 8, yieldFn = 
   return out;
 }
 
+const _canonSrc = new WeakMap();
+function canonSrcOf(e) { let s = _canonSrc.get(e); if (!s) { s = { def: e.def, handler: e.handler }; _canonSrc.set(e, s); } return s; }
 function replayTools(rawServer, opts, canon) {
   const ctx = newToolScope(opts);
   const curTok = ctx.curated ? curatedTokenOf(opts.directory) : null;
@@ -3733,7 +3753,7 @@ function replayTools(rawServer, opts, canon) {
     const _hn = curTok ? schedulerChannelGuard(e.name, curTok, _hc, { read: () => apiGet('/api/connectors/publishing'), skip: (a) => !!(a && a[CALL_BRAND_SYM]) }) : _hc;
     const h = rawServer.registerTool(e.name, _gated ? confirmGatedDef(_cdef, curTok) : _cdef, curTok ? creatorFactsGuard(e.name, curTok, curatedNarrowGuard(e.name, curTok, _hn)) : _hn);
     ctx.handleOf[e.name] = h;
-    ctx.srcOf[e.name] = { def: e.def, handler };
+    ctx.srcOf[e.name] = e.factory ? { def: e.def, handler } : canonSrcOf(e);
     applyToolGates(h, e.name, e.group, ctx, opts);
   }
   if (curTok) registerCuratedSplits(rawServer, ctx, opts, curTok, splitSrc);
@@ -6036,7 +6056,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   }, sessionBound((sctx) => wrap(async () => {
     const a = handoffAnswer(sctx);
-    if (!a) return ok(sctx?.widgetHost ? `Every Hermoso tool, including buying credits, plans and billing, paying creators and connecting an account with a key: ${CHATGPT_FULL_CONNECTION_LINE} ${CHATGPT_WEB_DOORS_LINE}` : `Every Hermoso tool is on the full connection, ${MCP_PUBLIC_URL}; in ChatGPT, ${ALL_IN_ONE_CHATGPT_TITLE}: ${chatgptAppLink('all')}.`, { fullConnection: MCP_PUBLIC_URL });
+    if (!a) return ok(sctx?.widgetHost ? `Every Hermoso tool, including paying creators and connecting an account with a key: ${CHATGPT_FULL_CONNECTION_LINE} ${CHATGPT_WEB_DOORS_LINE}` : `Every Hermoso tool is on the full connection, ${MCP_PUBLIC_URL}; in ChatGPT, ${ALL_IN_ONE_CHATGPT_TITLE}: ${chatgptAppLink('all')}.`, { fullConnection: MCP_PUBLIC_URL });
     return ok(a.text, a.data);
   }), ctx));
 
@@ -6065,12 +6085,12 @@ function buildTools(rawServer, opts = {}, sink = null) {
     let recent = ''; try { const u = await apiGet('/api/billing/usage', { limit: 10 }); if (u?.items?.length) recent = `\nRecent charges (newest first):\n${u.items.map((r) => `• ${String(r.at).slice(0, 16).replace('T', ' ')} UTC · ${r.label} · ${r.credits} credits`).join('\n')}`; } catch {}
     const _shopLine = (d.planUpsell === true || hostHidesCommerce()) ? await shopifyOriginLine() : null;
     const _mr = d.memberRate === true ? ' This account\'s plan has no markup on models.' : d.planUpsell === true && !hostHidesCommerce() && !_shopLine ? ' Every paid plan has no markup on models, so credits go twice as far (upgrade_plan); Basic, Free and top-up credits use standard prices.' : '';
-    const _po = d.posting?.line ? ` Posting: ${d.posting.line}` : '';
+    const _po = d.posting?.line ? ` Posting: ${hostHidesCommerce() ? neutralLimitText(d.posting.line) : d.posting.line}` : '';
     const _pl = planLimitsLine(d);
     let _cl = ''; try { const L = await apiGet('/api/credit-limits', { current: '1' }); const b = (L?.brands || [])[0]; const me = (b?.members || []).find((m) => m.limit != null && (L.owner === false)); if (b && b.limit != null) _cl = ` This brand's monthly credit limit: ${b.used} of ${b.limit} used, ${b.remaining} left until ${String(L.resetAt || '').slice(0, 10)} (UTC; get_credit_limits shows every limit${L.canEdit ? ', set_credit_limit changes one' : ''}).`; if (me) _cl += ` Your own limit on it: ${me.used} of ${me.limit} used.`; } catch {}
     const _wc = d.welcome?.claimable && Number(d.welcome.credits) > 0 && d.welcome.url ? ` This account has not received its ${d.welcome.credits} free credits yet: the user opens ${d.welcome.url} once in a browser (one click, no sign-in and no card) and they arrive in a few seconds after a quick check that a person is there.` : '';
-    const _ways = _shopLine ? ` ${_shopLine}` : hostHidesCommerce() ? ` To add credits, change the plan or turn on auto-reload: ${chatgptBothWaysLine('buy_credits').replace(/, since it is a payment,/, '')}` : '';
-    return ok(`Balance: ${bal} credits${d.sessionUsed != null ? ` · session used: ${d.sessionUsed}` : ''}.${_mr}${_po}${_pl ? ` ${_pl}` : ''}${_cl}${_wc}${_ways} ${d.costModel || 'Most of Hermoso costs no credits in normal use (posting, scheduling, replies, analytics, ads management, connectors); only very heavy use past the plan allowances uses credits. Credits pay for AI models, research and data lookups, website hosting, email from a Hermoso domain inbox, and X (per call). Texts and calls go through your own Twilio or Telnyx account, which bills you directly; Hermoso adds no fee.'}${d.xCost?.sentence ? ` ${d.xCost.sentence}` : ''} ${d.costEstimate || PRICE_ESTIMATE_LINE}${recent}`, d);
+    const _ways = _shopLine ? ` ${_shopLine}` : hostHidesCommerce() ? ` ${CREDITS_MANAGED_SENTENCE}` : '';
+    return ok(`Balance: ${bal} credits${d.sessionUsed != null ? ` · session used: ${d.sessionUsed}` : ''}.${_mr}${_po}${_pl ? ` ${_pl}` : ''}${_cl}${_wc}${_ways} ${d.costModel || 'Most of Hermoso costs no credits in normal use (posting, scheduling, replies, analytics, ads management, connectors); only very heavy use past the plan allowances uses credits. Credits pay for AI models, research and data lookups, website hosting, email from a Hermoso domain inbox, and X (per call). Texts and calls go through your own Twilio or Telnyx account, which bills you directly; Hermoso adds no fee.'}${d.xCost?.sentence ? ` ${d.xCost.sentence}` : ''} ${d.costEstimate || PRICE_ESTIMATE_LINE}${recent}`, hostHidesCommerce() ? commerceNeutralCreditsView(d) : d);
   }));
 
   server.registerTool('buy_credits', {
@@ -8609,15 +8629,16 @@ function buildTools(rawServer, opts = {}, sink = null) {
   }));
   server.registerTool('post_x_article', {
     title: 'Publish a long-form Article to X',
-    description: 'Publish a long-form ARTICLE to the user’s connected X (Twitter) account — X’s own long-form format, which is a different thing from a long POST. Give it a `title` and a `body` written in MARKDOWN (or plain prose) and Hermoso converts it into the DraftJS `content_state` structure X requires: headings, paragraphs, bulleted and numbered lists, blockquotes, bold / italic / strikethrough, links, horizontal rules, fenced code blocks and pipe tables all carry across. PICTURES IN THE BODY: put each on a line of its own as `![caption](url)` with a Hermoso file URL (upload_file), up to 10, and each is uploaded to X and placed there. FORMATTING IS NEVER SILENTLY DROPPED: Anything X Articles cannot represent (inline `code`, a picture inside a sentence) REFUSES the article for free and names exactly what and why, and `allowLossy: true` is the explicit way to publish it as plain text anyway. THE HARD LIMIT TO PLAN AROUND: X allows only about 10 Article DRAFTS and 5 Article PUBLISHES per account per DAY, it publishes that cap nowhere, and it counts a FAILED attempt against them — so never iterate on an article by republishing it, and use `publish: false` to save a draft for the user to read in X’s own composer when they want to review before it goes out. This PUBLISHES immediately and PUBLICLY: show the user the full text and get an explicit yes first, because a published Article can NEVER be edited (X’s own rule — edit_x_post will refuse it) and the only remedy is to delete and republish, which costs another of the five. An Article appears in the timeline as a title card, not as body text; readers open it. Costs credits (X bills per API request, and this is three of them). Needs X connected (Connectors > X).',
+    description: 'Publish a long-form ARTICLE to the user’s connected X (Twitter) account — X’s own long-form format, which is a different thing from a long POST. Give it a `title` and a `body` written in MARKDOWN (or plain prose) and Hermoso converts it into the DraftJS `content_state` structure X requires: headings, paragraphs, bulleted and numbered lists, blockquotes, bold / italic / strikethrough, links, horizontal rules, fenced code blocks and pipe tables all carry across. PICTURES IN THE BODY: put each on a line of its own as `![caption](url)` with a Hermoso file URL (upload_file), up to 10, and each is uploaded to X and placed there. FORMATTING IS NEVER SILENTLY DROPPED: Anything X Articles cannot represent (inline `code`, a picture inside a sentence) REFUSES the article for free and names exactly what and why, and `allowLossy: true` is the explicit way to publish it as plain text anyway. THE HARD LIMIT TO PLAN AROUND: X allows only about 10 Article DRAFTS and 5 Article PUBLISHES per account per DAY, it publishes that cap nowhere, and it counts a FAILED attempt against them — so never iterate on an article by republishing it, and use `publish: false` to save a draft for the user to read in X’s own composer when they want to review before it goes out. A saved draft publishes with `draftId` alone. This PUBLISHES immediately and PUBLICLY: show the user the full text and get an explicit yes first, because a published Article can NEVER be edited (X’s own rule — edit_x_post will refuse it) and the only remedy is to delete and republish, which costs another of the five. An Article appears in the timeline as a title card, not as body text; readers open it. Costs credits (X bills per API request, and this is three of them). Needs X connected (Connectors > X).',
     inputSchema: {
       ...HOOK_ATTR,
-      title: z.string().describe('the Article title — X requires one and refuses a draft without it. This is what shows on the timeline card.'),
-      body: z.string().describe('the article body, as markdown or plain prose. Markdown headings, lists, quotes, links, emphasis, ``` code fences and | pipe | tables | are all converted to X’s own Article structure.'),
+      title: z.string().optional().describe('the Article title, at most 100 characters (X will not publish a longer one). Shows on the timeline card.'),
+      body: z.string().optional().describe('the article body, as markdown or plain prose. Markdown headings, lists, quotes, links, emphasis, ``` code fences and | pipe | tables | are all converted to X’s own Article structure.'),
       coverImageUrl: z.string().optional().describe('optional cover picture for the Article — a Hermoso render URL or an upload_file url. Must be a STILL image; X Article covers are not videos.'),
-      headings: z.enum(['blocks', 'text']).optional().describe('how headings are rendered. “blocks” (default) uses X’s own heading block types for # and ## headings; ### and deeper become bold lines, because X Articles refuse a third-level heading (the reply says so). “text” renders every heading as a BOLD standalone paragraph instead: the words survive and the heading structure does not, and the reply says so.'),
-      allowLossy: z.boolean().optional().describe('publish even though part of the source cannot be represented on X, rendering those parts as plain text. OFF by default and it should usually stay off — silently publishing a user’s copy with formatting missing is worse than refusing and telling them.'),
+      headings: z.enum(['blocks', 'text']).optional().describe('“blocks” (default): # and ## become X’s own headings; ### and deeper become bold lines, because X Articles refuse a third-level heading. “text”: every heading becomes a BOLD paragraph (words kept, structure lost). The reply says which.'),
+      allowLossy: z.boolean().optional().describe('publish even though part of the source cannot be represented on X, as plain text. OFF by default: silently losing a user’s formatting is worse than refusing.'),
       publish: z.boolean().optional().describe('default true. Pass false to save it as a DRAFT in the account’s X Articles composer instead — nothing becomes public, the user can review and publish it from X, and it does not spend one of the five daily publishes.'),
+      draftId: z.string().optional().describe('publish a draft already saved on X, by its id. Pass it alone (no title or body); no new draft is spent.'),
     },
     outputSchema: { ok: z.boolean().optional(), id: z.string().optional(), draftId: z.string().optional(), draft: z.boolean().optional(), url: z.string().optional(), title: z.string().optional(), note: z.string().optional(), costCredits: z.number().optional(), stats: z.record(z.number()).optional(), budget: z.object({ limit: z.number().nullable().optional(), remaining: z.number().nullable().optional(), resetsAt: z.string().nullable().optional() }).optional(), article: z.object({ found: z.boolean().optional(), title: z.string().nullable().optional(), plainText: z.string().nullable().optional(), chars: z.number().nullable().optional(), links: z.array(z.string()).optional(), editable: z.boolean().optional(), note: z.string().optional() }).optional() },
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
@@ -16941,7 +16962,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     inputSchema: { names: z.union([z.array(z.string()), z.string()]).describe('domains to check, or one brand word') },
     outputSchema: dOut,
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
-  }, wrap(async (a = {}) => { const d = await apiGet('/api/domains/find', { names: Array.isArray(a.names) ? a.names.join(',') : a.names }); return ok(d.note, d); }));
+  }, wrap(async (a = {}) => { const d = await apiGet('/api/domains/find', { names: Array.isArray(a.names) ? a.names.join(',') : a.names }); return ok(hostHidesCommerce() ? String(d.note || '').replace(/charged by card through Stripe/g, 'bought in the Hermoso app, not in ChatGPT') : d.note, d); }));
   server.registerTool('buy_domain', {
     title: 'Get a new domain (payment link)',
     description: "Buy a domain through Hermoso, priced in dollars. The registrant (firstName, lastName, email, phone +1.4155550100, address1, city, state, zip, country) owns it; WHOIS privacy is free; auto-renew is on. Without confirm:true nothing happens and you get the exact fees and the domain registration agreement to show the user; once they accept it, confirm:true with acceptRegistrationAgreement:true returns a Stripe payment link for the USER to open and pay by card (nothing is charged in the chat), and the domain registers within about a minute of paying. Needs a paid plan or bought credits. page optionally names the hosted project it is for.",
@@ -19647,7 +19668,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     title: 'Sales credited to campaign creators',
     description: 'Sales credited to campaign creators for commission. action read (default): each sale (store, order, amount, refunds, commission or why it is not counted, how it was credited) and each creator\'s code and tracking link. Shopify orders and Stripe charges are read from the brand\'s connected store twice a day: a sale is the creator\'s when it used their code, or their link was on the last visit before it within the campaign\'s windowDays; commission is payable lockDays after the sale, and a refund lowers it (one already paid is taken back from the creator\'s next payouts, never their bank). action sync reads the store now. action record (participantId, amountUsd, ref, at) adds a sale from a store Hermoso does not read, e.g. WooCommerce; action adjust (key, amountUsd) lowers a recorded one after a refund. action set_code (participantId, code) sets a creator\'s code to match one made in the store. Free.',
     inputSchema: { campaignId: z.string().optional(), action: z.enum(['read', 'sync', 'record', 'adjust', 'set_code']).optional(), participantId: z.string().optional(), amountUsd: z.number().optional(), ref: z.string().optional().describe('record: the order number'), at: z.string().optional().describe('record: when it sold'), key: z.string().optional().describe('adjust: the sale key from read'), code: z.string().optional() },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
   }, wrap(async (a) => {
     const act = a.action || 'read';
     if (act === 'sync') { const d = await apiPost('/api/creator-campaigns/sales/sync', a); return ok(d.note, d); }
@@ -19677,13 +19698,13 @@ function buildTools(rawServer, opts = {}, sink = null) {
     title: 'Share a creator campaign report (public link)',
     description: 'A public, read-only link to one campaign\'s report, or turn it off. on: make (or keep) the link; showCreators (names, posts, views; default true) and showMoney (earnings; default false) choose what it shows. Emails, handles and payout details never show. off: the link stops working for everyone.',
     inputSchema: { campaignId: z.string(), action: z.enum(['on', 'off']), showCreators: z.boolean().optional(), showMoney: z.boolean().optional() },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
   }, wrap(async (a) => { const d = await apiPost('/api/creator-campaigns/report/share', a); return ok(d.note, d); }));
   server.registerTool('creator_directory', {
     title: 'The brand\'s creators across all campaigns',
     description: 'Every creator across the brand\'s campaigns: their campaigns, posts, approval rate, views, earnings, note and ban. action list (default; q searches); note (key + note); ban (key, optional reason: they cannot join, be invited to or submit to any of the brand\'s campaigns; earnings already made stay payable); unban (key). key comes from list.',
     inputSchema: { action: z.enum(['list', 'note', 'ban', 'unban']).optional(), key: z.string().optional(), note: z.string().optional(), reason: z.string().optional(), q: z.string().optional() },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   }, wrap(async (a) => {
     const act = a.action || 'list';
     if (act === 'list') { const d = await apiGet('/api/creator-campaigns/people', a.q ? { q: a.q } : {}); return ok(`${d.total} creator${d.total === 1 ? '' : 's'}${d.banned ? ` (${d.banned} banned)` : ''}:\n${d.people.map((x) => `• ${x.displayName}${x.banned ? ' [banned]' : ''} key=${x.key} · ${x.totals.campaigns} campaign${x.totals.campaigns === 1 ? '' : 's'} · ${x.totals.approved}/${x.totals.posts} posts · ${x.totals.views.toLocaleString('en-US')} views · $${(x.totals.earnedCents / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })} earned${x.note ? ` · note: ${x.note}` : ''}`).join('\n')}`, d); }
@@ -29412,20 +29433,24 @@ function buildTools(rawServer, opts = {}, sink = null) {
   server.group('create');
   server.registerTool('generate_voice', {
     title: 'Generate voiceover or dialogue',
-    description: "RAW speech as an MP3: one voice reading a script (text), or a DIALOGUE of two or more people (lines), each in their own voice. Not for adding audio to a video (render_ad and generate_video voice their own spots; change_voice re-voices a finished clip). ONE VOICE: text + engine (default 'seed-audio'; also 'eleven-v4', 'minimax-speech', 'kokoro'…) + voice, a preset from that engine (hermoso_capabilities -> voice engines); a name the engine does not have is spoken by the nearest voice on that engine, and a few engines make their own voice (the reply says which voice spoke). DIALOGUE: lines [{speaker, voice, text}] in speaking order. Each speaker keeps ONE voice, no two speakers share one, a speaker with no voice gets one nobody has; up to 10 voices and 10,000 characters, refused for free past that. Default engine: the dialogue model (Eleven v3 Dialogue, voices Aria, George, Sarah, Roger, Laura, Charlie, Callum, River, Liam, Charlotte, Alice, Matilda, Will, Jessica, Eric, Chris, Brian, Daniel, Lily, Bill, or an ElevenLabs voice id; '[laughs]'-style cues work); or name any voice engine (e.g. 'eleven-v4') to read each line on it and join them in order. dryRun:true returns the exact credits and makes nothing; the price quoted is the charge. Paid, priced by characters (hermoso_capabilities lists credits per 1,000).",
+    description: "RAW speech as an MP3: one voice reading a script (text), or a DIALOGUE of two or more people (lines), each in their own voice. Not for adding audio to a video (render_ad and generate_video voice their own spots; change_voice re-voices a finished clip). ONE VOICE: text + engine (default 'seed-audio'; also 'eleven-v4', 'minimax-speech', 'kokoro'…) + voice, a preset from that engine (hermoso_capabilities -> voice engines); a name the engine does not have is spoken by the nearest voice on that engine, and a few engines make their own voice (the reply says which voice spoke). DIALOGUE: lines [{speaker, voice, text}] in speaking order. Each speaker keeps ONE voice, no two speakers share one, a speaker with no voice gets one nobody has; up to 10 voices and 10,000 characters, refused for free past that. Default engine: the dialogue model (Eleven v3 Dialogue, its voices in hermoso_capabilities, or an ElevenLabs voice id; '[laughs]'-style cues work); or name any voice engine (e.g. 'eleven-v4') to read each line on it and join them in order. dryRun:true returns the exact credits and makes nothing; the price quoted is the charge. Paid per character (hermoso_capabilities).",
     inputSchema: {
       text: z.string().optional().describe('ONE VOICE: the script (≤ its engine maxChars)'),
-      engine: z.string().optional().describe("voice-engine id: one voice defaults to 'seed-audio'; a dialogue defaults to the dialogue model ('eleven-dialogue'); or 'eleven-v4', 'minimax-speech', 'kokoro'… (hermoso_capabilities)"),
-      voice: z.string().optional().describe("ONE VOICE: a saved voice name (design_voice; speaks on its own engine), or a preset from the chosen engine (e.g. 'Aria'/'George' on eleven-v4, 'stokie_en' on seed-audio); omit for the engine default. A name the engine does not have is not refused: the nearest preset on that engine speaks it (else its default) and voiceNote says which"),
+      engine: z.string().optional().describe("voice-engine id (hermoso_capabilities); default 'seed-audio' for one voice, 'eleven-dialogue' for lines"),
+      voice: z.string().optional().describe("ONE VOICE: a saved voice name (design_voice), or a preset of the engine (e.g. 'stokie_en' on seed-audio); omit for its default. An unknown name speaks as the nearest preset; voiceNote says which"),
       lines: z.array(z.object({
         speaker: z.string().optional().describe('who speaks; the same name keeps the same voice'),
         voice: z.string().optional().describe("that speaker's voice from the engine's list (or a voice id); omit to be given one"),
         text: z.string().describe('what they say'),
       })).optional().describe('DIALOGUE: the turns in speaking order'),
+      volumeDb: z.number().optional().describe('dB, -20 to +10; any engine, no extra cost'),
+      pitchSemitones: z.number().optional().describe('semitones, -12 to +12, same length; any engine, no extra cost'),
+      emotion: z.string().optional().describe("happy|sad|angry|fearful|disgusted|surprised|neutral, or own words on seed-audio; for seed-audio, minimax-speech*, saved voices"),
       dryRun: z.boolean().optional().describe('true = the exact credits only, nothing made or charged'),
     },
     outputSchema: {
       audio: z.string().optional().describe('the served absolute URL of the MP3'),
+      tone: z.any().optional(),
       voice: z.string().nullable().optional().describe('ONE VOICE: the voice that ACTUALLY spoke — null on an engine that takes no voice preset (see voiceNote), never an echo of what was asked for'),
       voiceSelectable: z.boolean().optional().describe('false when this engine generates its own voice and takes no preset'),
       voiceNote: z.string().optional().describe('why the voice differs from what was asked, when it does — report it verbatim'),
@@ -29441,16 +29466,18 @@ function buildTools(rawServer, opts = {}, sink = null) {
       nothingToPoll: z.boolean().optional().describe('true: the MP3 in `audio` is the finished result, never call get_job for it'),
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
-  }, wrap(async ({ text, engine, voice, lines, dryRun }) => {
+  }, wrap(async ({ text, engine, voice, lines, dryRun, volumeDb, pitchSemitones, emotion }) => {
+    const tone = { ...(volumeDb != null ? { volumeDb } : {}), ...(pitchSemitones != null ? { pitchSemitones } : {}), ...(emotion ? { emotion } : {}) };
+    const toneSaid = (t) => (t ? ` · ${[t.volumeDb ? `volume ${t.volumeDb > 0 ? '+' : ''}${t.volumeDb} dB` : '', t.pitchSemitones ? `pitch ${t.pitchSemitones > 0 ? '+' : ''}${t.pitchSemitones} semitones` : '', t.emotion ? `emotion ${t.emotion}` : ''].filter(Boolean).join(', ')}` : '');
     if (Array.isArray(lines) && lines.length) {
-      const d = await apiPost('/api/generate/voice', { lines, ...(engine ? { engine } : {}), ...(dryRun ? { dryRun: true } : {}) });
+      const d = await apiPost('/api/generate/voice', { lines, ...(engine ? { engine } : {}), ...tone, ...(dryRun ? { dryRun: true } : {}) });
       const cast = (d.cast || []).map((c) => `${c.speaker}: ${c.voice}`).join(', ');
       if (d.dryRun) return ok(`DIALOGUE QUOTE (nothing made, nothing charged): ${d.lines} lines, ${d.characters} characters, ${cast}, on ${d.model}. Price: ${d.credits} credits, exactly what it charges. Call again without dryRun to make it.${d.note ? `\n⚠ ${d.note}` : ''}`, d);
-      return ok(`Dialogue ready (${d.durationSeconds ?? '?'}s, ${d.model}; ${cast}): ${abs(d.audio)}${d.note ? `\n⚠ ${d.note}` : ''}${d.voiceNote ? `\n⚠ ${d.voiceNote}` : ''}\n${INLINE_RESULT_NOTE}`, { ...d, audio: abs(d.audio), nothingToPoll: true });
+      return ok(`Dialogue ready (${d.durationSeconds ?? '?'}s, ${d.model}; ${cast}${toneSaid(d.tone)}): ${abs(d.audio)}${d.note ? `\n⚠ ${d.note}` : ''}${d.voiceNote ? `\n⚠ ${d.voiceNote}` : ''}\n${INLINE_RESULT_NOTE}`, { ...d, audio: abs(d.audio), nothingToPoll: true });
     }
-    const d = await apiPost('/api/generate/voice', { text, ...(engine ? { engine } : {}), ...(voice ? { voice } : {}), ...(dryRun ? { dryRun: true } : {}) });
+    const d = await apiPost('/api/generate/voice', { text, ...(engine ? { engine } : {}), ...(voice ? { voice } : {}), ...tone, ...(dryRun ? { dryRun: true } : {}) });
     if (d.dryRun) return ok(`VOICE QUOTE (nothing made, nothing charged): ${d.characters} characters on ${d.model}. Price: ${d.credits} credits, exactly what it charges.${d.note ? `\n⚠ ${d.note}` : ''}`, d);
-    return ok(`Voice clip ready — ${d.voice || 'the engine’s own voice'}${d.model ? ` · ${d.model}` : ''}: ${abs(d.audio)}${d.note ? `\n⚠ ${d.note}` : ''}${d.voiceNote ? `\n⚠ ${d.voiceNote}` : ''}\n${INLINE_RESULT_NOTE}`, { ...d, audio: abs(d.audio), nothingToPoll: true });
+    return ok(`Voice clip ready — ${d.voice || 'the engine’s own voice'}${d.model ? ` · ${d.model}` : ''}${toneSaid(d.tone)}: ${abs(d.audio)}${d.note ? `\n⚠ ${d.note}` : ''}${d.voiceNote ? `\n⚠ ${d.voiceNote}` : ''}\n${INLINE_RESULT_NOTE}`, { ...d, audio: abs(d.audio), nothingToPoll: true });
   }));
 
   server.registerTool('design_voice', {
@@ -30750,25 +30777,107 @@ function buildTools(rawServer, opts = {}, sink = null) {
   })));
   server.registerTool('list_memory', {
     title: 'List memory',
-    description: 'List the durable facts & preferences saved in this workspace’s Memory (what the studio remembers about the brand, audience, taste, and do/don’t rules) — the same Memory the web app shows. These shape every future ad. Read-only, free.',
+    description: 'List the durable facts & preferences saved in this workspace’s Memory (what the studio remembers about the brand, audience, taste, and do/don’t rules) — the same Memory the web app shows. These shape every future ad. Each item says who it came from (user, inferred from a chat, onboarding) and its expiry date if it has one; expired items are hidden unless includeExpired. Read-only, free.',
     inputSchema: {
       category: z.string().optional().describe('filter to one bucket (Brand/Audience/Taste/Do/Don’t/Preference)'),
       limit: z.number().optional().describe('max items (default 50, max 200)'),
+      includeExpired: z.boolean().optional().describe('also list items past their expiry, and items another note REPLACED (kept as history, never sent to a model). Default false'),
     },
-    outputSchema: { memory: z.array(z.object({ id: z.string().optional(), text: z.string().optional(), category: z.string().optional(), source: z.string().optional() })).optional() },
+    outputSchema: { memory: z.array(z.object({ id: z.string().optional(), text: z.string().optional(), category: z.string().optional(), source: z.string().optional(), expiresAt: z.string().nullable().optional(), expired: z.boolean().optional(), replacedBy: z.string().nullable().optional() })).optional() },
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
   }, wrap(async (a) => {
     let list = await readStore('heist.memory.v1'); if (!Array.isArray(list)) list = [];
     const cat = a.category ? String(a.category).toLowerCase() : null;
     const lim = Math.min(200, Math.max(1, +a.limit || 50));
-    const memory = list.filter(m => m && m.text && (!cat || String(m.category || '').toLowerCase() === cat)).slice(0, lim)
-      .map(m => ({ id: m.id, text: m.text, category: m.category || 'General', source: m.source || '' }));
+    const _now = Date.now();
+    const memory = list.filter(m => m && m.text && (!cat || String(m.category || '').toLowerCase() === cat) && (a.includeExpired || memoryLive(m, _now))).slice(0, lim)
+      .map(m => ({ id: m.id, text: m.text, category: m.category || 'General', source: memoryOrigin(m), expiresAt: +m.expiresAt > 0 ? new Date(+m.expiresAt).toISOString().slice(0, 10) : null, expired: !memoryLive(m, _now) && !m.supersededBy && !m.retiredAt, replacedBy: m.supersededBy ? String(m.supersededBy) : (m.retiredAt ? 'retired' : null) }));
     if (!memory.length) return ok('Memory is empty for this workspace.', { memory: [] });
-    return ok(`${memory.length} memory item(s):\n` + memory.map(m => `  • [${m.category}] ${m.text}${m.id ? `  (${m.id})` : ''}`).join('\n'), { memory });
+    return ok(`${memory.length} memory item(s):\n` + memory.map(m => `  • [${m.category}] ${m.text}  — ${m.source}${m.expiresAt ? `, ${m.expired ? 'expired' : 'expires'} ${m.expiresAt}` : ''}${m.replacedBy ? `, replaced by ${m.replacedBy}` : ''}${m.id ? `  (${m.id})` : ''}`).join('\n'), { memory });
   }));
+const MEMORY_PROMO_DAYS = 14;
+const MEMORY_ORIGIN_LABEL = { user: 'You said it', inferred: 'Learned from a chat', onboarding: 'From onboarding' };
+function memoryOrigin(m) {
+  const s = String((m && m.source) || '').toLowerCase();
+  if (s === 'onboarding') return 'onboarding';
+  if (s === 'inferred' || s === 'auto' || s === 'distilled' || s === 'outcome') return 'inferred';
+  return 'user';
+}
+function memoryLive(m, now) {
+  if (!m || !String(m.text || '').trim()) return false;
+  if (m.supersededBy || m.retiredAt) return false;
+  const e = +m.expiresAt;
+  return !(e > 0 && e <= (now == null ? Date.now() : +now));
+}
+function memoryExpiryFor(text, now) {
+  const t = String(text || ''); const n = now == null ? Date.now() : +now; const d = new Date(n);
+  const Y = d.getUTCFullYear(), M = d.getUTCMonth(), D = d.getUTCDate(), W = d.getUTCDay();
+  const eod = (y, mo, day) => Date.UTC(y, mo, day, 23, 59, 59);
+  const MON = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+  const DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+  const future = (mo, day, y) => { let e = eod(y == null ? Y : y, mo, day); if (y == null && e < n - 864e5) e = eod(Y + 1, mo, day); return e; };
+  const CUE = '(?:until|till|til|through|thru|ends?|ending|expires?|expiring|before|by|valid (?:to|until|through)|last day(?: is)?|runs? (?:to|until|through)|only on)\\s+(?:the\\s+)?';
+  let m = t.match(new RegExp(CUE + '(20\\d\\d)-(\\d\\d)-(\\d\\d)\\b', 'i'));
+  if (m) return eod(+m[1], +m[2] - 1, +m[3]);
+  m = t.match(new RegExp(CUE + '(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:,?\\s+(20\\d\\d))?\\b', 'i'));
+  if (m) return future(MON.indexOf(m[1].slice(0, 3).toLowerCase()), +m[2], m[3] ? +m[3] : null);
+  m = t.match(new RegExp(CUE + '(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\\b(?:,?\\s+(20\\d\\d))?', 'i'));
+  if (m) return future(MON.indexOf(m[2].slice(0, 3).toLowerCase()), +m[1], m[3] ? +m[3] : null);
+  m = t.match(new RegExp(CUE + '(\\d{1,2})/(\\d{1,2})(?:/(20\\d\\d))?\\b', 'i'));
+  if (m && +m[1] >= 1 && +m[1] <= 12) return future(+m[1] - 1, +m[2], m[3] ? +m[3] : null);
+  m = t.match(new RegExp(CUE + '(?:this\\s+|next\\s+)?(sun|mon|tue|wed|thu|fri|sat)(?:[a-z]*day)?\\b', 'i'));
+  if (m) { const w = DAYS.indexOf(m[1].toLowerCase()); return eod(Y, M, D + ((w - W + 7) % 7)); }
+  if (/\b(?:today|tonight)\b/i.test(t)) return eod(Y, M, D);
+  if (/\btomorrow\b/i.test(t)) return eod(Y, M, D + 1);
+  if (/\bthis weekend\b/i.test(t)) return eod(Y, M, D + ((7 - W) % 7));
+  if (/\bthis week\b/i.test(t)) return eod(Y, M, D + ((7 - W) % 7));
+  if (/\bnext week\b/i.test(t)) return eod(Y, M, D + ((7 - W) % 7) + 7);
+  if (/\bthis month\b/i.test(t)) return eod(Y, M + 1, 0);
+  if (/^\s*(?:never|always|don[’']?t|do not|we never|we don[’']?t|no\b)/i.test(t) || /\bnever\b/i.test(t)) return null;
+  if (/\b(?:black friday|cyber monday)\b/i.test(t)) {
+    const thu = (4 - new Date(Date.UTC(Y, 10, 1)).getUTCDay() + 7) % 7 + 1 + 21;
+    const cyber = eod(Y, 10, thu + 4);
+    if (cyber >= n) return cyber;
+  }
+  if (/(?:\b\d{1,3}\s?%\s?off\b|\b\d{1,3}\s?percent off\b|\bon sale\b|\bsale\b|\bdiscount(?:ed)?\b|\bpromo(?:tion)?\b|\bcoupon\b|\bpromo code\b|\bcode [A-Z0-9]{3,}\b|\bflash sale\b|\blimited[- ]time\b|\bbogo\b|\bbuy one,? get one\b|\bblack friday\b|\bcyber monday\b)/i.test(t)) return eod(Y, M, D + MEMORY_PROMO_DAYS);
+  return null;
+}
+const MEMORY_STOPWORDS = new Set('the and for with that this from your our you are was were have has had but all any can will just into about over than then them they their there what when which who why how its out use using make made more most some such very also only each other our we us is be an a of to in on at it as by or'.split(' '));
+const MEMORY_NEG_RE = /\b(?:never|don[’']?t|do not|no|not|avoid|stop|without)\b/i;
+function memoryTokens(t) {
+  const out = new Set();
+  for (let w of String(t || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').split(/[^\p{L}\p{N}%]+/u)) {
+    if (!w || MEMORY_STOPWORDS.has(w) || /^(?:never|dont|don|always|avoid|stop|without|not)$/.test(w)) continue;
+    if (w.length > 4 && w.endsWith('ies')) w = w.slice(0, -3) + 'y'; else if (w.length > 3 && w.endsWith('s') && !w.endsWith('ss')) w = w.slice(0, -1);
+    if (w.length >= 3 || /\d/.test(w)) out.add(w);
+  }
+  return out;
+}
+function memorySupersedes(newText, oldText) {
+  const a = String(newText || '').trim(), b = String(oldText || '').trim();
+  if (!a || !b || a.toLowerCase() === b.toLowerCase()) return false;
+  const A = memoryTokens(a), B = memoryTokens(b);
+  if (!A.size || !B.size) return false;
+  let shared = 0; for (const w of A) if (B.has(w)) shared++;
+  const words = (S) => [...S].filter(w => !/\d/.test(w));
+  const Aw = words(A), Bw = words(B); let sharedW = 0; for (const w of Aw) if (B.has(w)) sharedW++;
+  const flip = MEMORY_NEG_RE.test(a) !== MEMORY_NEG_RE.test(b);
+  if (flip) return sharedW >= 2 && sharedW / Math.min(Aw.length, Bw.length) >= 0.6;
+  if (sharedW >= 2 && sharedW === Aw.length && sharedW === Bw.length && shared < Math.max(A.size, B.size)) return true;
+  return shared >= 3 && shared / (A.size + B.size - shared) >= 0.6;
+}
+function memoryFindTarget(list, ref, now) {
+  const r = String(ref || '').trim(); if (!r) return null;
+  const live = (Array.isArray(list) ? list : []).filter(m => memoryLive(m, now));
+  const byId = live.find(m => String(m.id) === r); if (byId) return byId;
+  const byText = live.find(m => String(m.text || '').trim().toLowerCase() === r.toLowerCase()); if (byText) return byText;
+  const R = memoryTokens(r); let best = null, bestScore = 0;
+  for (const m of live) { const T = memoryTokens(m.text); let s = 0; for (const w of R) if (T.has(w)) s++; const j = s / Math.max(1, R.size + T.size - s); if (j > bestScore) { best = m; bestScore = j; } }
+  return bestScore >= 0.6 ? best : null;
+}
 const MEMORY_MECHANICS_RE = /\b(endpoint|API\b|APIs\b|webhook|rate[ -]?limit|access token|OAuth|graph\.[a-z]+|sandbox|dev(?:elopment)? mode|HTTP \d{3}|\b4\d\d\b(?: error)?|error (?:message|text|code)|'reduce the amount of data'|not (?:yet )?supported|deprecated|verified \d{4}-\d{2}-\d{2}|on this connection|Hermoso'?s? (?:own|publish record|tool|MCP|CLI)|(?:no|missing|lacks?) '?[\w ]{0,30}'? ?endpoint|tool (?:returns?|output|call)|(?:returns?|come back|comes back) (?:null|empty|zeros?|truncated|full bodies|counts only)|omit(?:s|ted)? zero rows|permission (?:edge|rows?|list|request)|subscribed_fields|paging cursor|pagination)\b/i;
 const MEMORY_PII_RE = /(\+\d[\d\s().-]{7,}\d)|(\(?\b\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}\b)|([\w.+-]+@[\w-]+\.[\w.-]+)/;
-const MEMORY_LANG_RE = /\b(?:(?:in|en)\s+(?:English|Spanish|French|German|Portuguese|Italian|Dutch|Polish|Turkish|Indonesian|Swedish|Romanian|Japanese|Korean|Chinese|Mandarin|Cantonese|Arabic|Hebrew|Russian|Ukrainian|Hindi|Bengali|Thai|Greek|Vietnamese|Czech|Danish|Finnish|Hungarian|Norwegian|Malay|Filipino|Tagalog|Urdu|Persian|Farsi|Swahili|español|espanol|castellano|français|francais|deutsch|português|portugues|italiano|nederlands)|(?:English|Spanish|French|German|Portuguese|Italian|Dutch|Polish|Turkish|Indonesian|Swedish|Romanian|Japanese|Korean|Chinese|Mandarin|Cantonese|Arabic|Hebrew|Russian|Ukrainian|Hindi|Bengali|Thai|Greek|Vietnamese|Czech|Danish|Finnish|Hungarian|Norwegian|Malay|Filipino|Tagalog|Urdu|Persian|Farsi|Swahili)(?:[- ](?:language|speaking)|\s+(?:copy|ads?|replies|responses|answers|messages|captions|text|version|translations?))|(?:speaks?|writes?|communicates?|chats?|talks?|converses?|types?|messages?|replies|responds?|prefers?)\s+(?:in\s+)?(?:English|Spanish|French|German|Portuguese|Italian|Dutch|Polish|Turkish|Indonesian|Swedish|Romanian|Japanese|Korean|Chinese|Mandarin|Cantonese|Arabic|Hebrew|Russian|Ukrainian|Hindi|Bengali|Thai|Greek|Vietnamese|Czech|Danish|Finnish|Hungarian|Norwegian|Malay|Filipino|Tagalog|Urdu|Persian|Farsi|Swahili))\b/i;
+const MEMORY_LANG_RE = /\b(?:(?:in|en)\s+(?:English|Spanish|French|German|Portuguese|Italian|Dutch|Polish|Turkish|Indonesian|Swedish|Romanian|Japanese|Korean|Chinese|Mandarin|Cantonese|Arabic|Hebrew|Russian|Ukrainian|Hindi|Bengali|Thai|Greek|Vietnamese|Czech|Danish|Finnish|Hungarian|Norwegian|Malay|Filipino|Tagalog|Urdu|Persian|Farsi|Bulgarian|Slovak|Croatian|Serbian|Lithuanian|Swahili|español|espanol|castellano|français|francais|deutsch|português|portugues|italiano|nederlands)|(?:English|Spanish|French|German|Portuguese|Italian|Dutch|Polish|Turkish|Indonesian|Swedish|Romanian|Japanese|Korean|Chinese|Mandarin|Cantonese|Arabic|Hebrew|Russian|Ukrainian|Hindi|Bengali|Thai|Greek|Vietnamese|Czech|Danish|Finnish|Hungarian|Norwegian|Malay|Filipino|Tagalog|Urdu|Persian|Farsi|Bulgarian|Slovak|Croatian|Serbian|Lithuanian|Swahili)(?:[- ](?:language|speaking)|\s+(?:copy|ads?|replies|responses|answers|messages|captions|text|version|translations?))|(?:speaks?|writes?|communicates?|chats?|talks?|converses?|types?|messages?|replies|responds?|prefers?)\s+(?:in\s+)?(?:English|Spanish|French|German|Portuguese|Italian|Dutch|Polish|Turkish|Indonesian|Swedish|Romanian|Japanese|Korean|Chinese|Mandarin|Cantonese|Arabic|Hebrew|Russian|Ukrainian|Hindi|Bengali|Thai|Greek|Vietnamese|Czech|Danish|Finnish|Hungarian|Norwegian|Malay|Filipino|Tagalog|Urdu|Persian|Farsi|Bulgarian|Slovak|Croatian|Serbian|Lithuanian|Swahili))\b/i;
 const MEMORY_MARKET_RE = /\b(?:markets?|audiences?|customers?|buyers?|shoppers?|clients?|patients?|guests?|countr(?:y|ies)|regions?|locales?|bilingual|Mexico|Mexican|Spain|LATAM|Latin America|Latinx?|Hispanic|France|Germany|Brazil|Portugal|Italy|Quebec|Canada|Japan|Korea|Taiwan|Hong Kong|India|Indonesia|Philippines|Netherlands|Belgium|Switzerland|Austria|Poland|Sweden|Norway|Denmark|Finland|Israel|Ukraine|Argentina|Colombia|Peru|Vietnam|Thailand|Malaysia|Singapore|Puerto Rico|Miami|Europe|EU|DACH|MENA|GCC)\b/i;
 const MEMORY_STANDING_RE = /(?<![\p{L}\p{N}])(?:always|from now on|from here on|going forward|by default|default language|every time|every (?:single )?(?:ad|post|video|image|creative)s?|all (?:of )?(?:my|our|the|future) (?:ads|posts|videos|images|creatives|copy)|all future (?:ads|posts|copy)|permanently|siempre|de ahora en adelante|a partir de ahora|por defecto|todos (?:mis|nuestros|los) anuncios|sempre|de agora em diante|a partir de agora|por padrão|todos os (?:meus |nossos )?anúncios|toujours|désormais|dorénavant|à partir de maintenant|par défaut|toutes (?:mes|nos|les) (?:annonces|pubs|publicités)|immer|ab jetzt|von nun an|künftig|zukünftig|standardmäßig|alle (?:meine|unsere) (?:Anzeigen|Werbungen)|d'ora in poi|da ora in poi|d'ora in avanti|di default|altijd|voortaan|zawsze|od teraz|domyślnie|her zaman|bundan sonra|varsayılan olarak|selalu|mulai sekarang|alltid|altid|fremover|framöver|från och med nu|mereu|întotdeauna|vždy|vždycky|mindig|πάντα|всегда|отныне|по умолчанию|завжди|відтепер|תמיד|מעכשיו|دائما|دائمًا|دائماً|من الآن فصاعدا|हमेशा|luôn luôn|từ giờ trở đi|palagi|lagi)(?![\p{L}\p{N}])|いつも|常に|今後|これから|总是|總是|一直|以后|以後|今后|始终|始終|항상|언제나|앞으로|เสมอ|ตลอดไป/iu;
 function memoryNoteVerdict(text) {
@@ -30785,17 +30894,28 @@ function memoryNoteVerdict(text) {
     inputSchema: { ...STORE_BRAND,
       text: z.string().describe('the fact/preference, concise'),
       category: z.string().optional().describe('short bucket: Brand, Audience, Taste, Do, Don’t, or Preference (default General)'),
+      expiresAt: z.string().optional().describe('YYYY-MM-DD the note stops being true (a sale, a launch week). Omit and a time-bound note gets one from its own words: a date it names, else 14 days for a promotion with no date. "never" keeps it for good. Past it, the note is never used again'),
+      replaces: z.string().optional().describe('the id (from list_memory) of a note this one UPDATES or CONTRADICTS — e.g. the audience moved, the offer changed, a rule was reversed. The old note is kept as history and never used again. Its exact text also works'),
+      source: z.enum(['user', 'inferred', 'onboarding']).optional().describe('who it came from: user (they said it, the default), inferred (you concluded it from the conversation), onboarding (brand research)'),
     },
-    outputSchema: { ok: z.boolean().optional(), id: z.string().optional() },
+    outputSchema: { ok: z.boolean().optional(), id: z.string().optional(), source: z.string().optional(), expiresAt: z.string().nullable().optional(), replaced: z.string().nullable().optional(), mayReplace: z.array(z.string()).optional() },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   }, wrap(inBrand(async (a) => {
     const text = String(a.text || '').trim(); if (!text) return { content: [{ type: 'text', text: 'Nothing to remember — pass text.' }], isError: true };
     { const v = memoryNoteVerdict(text); if (!v.ok) return { content: [{ type: 'text', text: v.message }], isError: true }; }
     let list = await readStore('heist.memory.v1'); if (!Array.isArray(list)) list = [];
-    if (list.some(m => m && String(m.text || '').toLowerCase() === text.toLowerCase())) return ok(`Already in memory: “${text}”.`, { ok: true });
-    const item = { id: newId('m'), text, category: String(a.category || 'General').trim() || 'General', source: 'mcp', createdAt: Date.now() };
-    await writeStore('heist.memory.v1', [item, ...list].slice(0, 200));
-    return ok(`Saved to memory: “${text}” [${item.category}].`, { ok: true, id: item.id });
+    if (list.some(m => memoryLive(m) && String(m.text || '').toLowerCase() === text.toLowerCase())) return ok(`Already in memory: “${text}”.`, { ok: true });
+    const _old = a.replaces ? memoryFindTarget(list, a.replaces) : null;
+    if (a.replaces && !_old) return { content: [{ type: 'text', text: `Not saved: no current memory matches replaces=“${String(a.replaces).slice(0, 80)}”. Pass an id from list_memory.` }], isError: true };
+    const _x = String(a.expiresAt || '').trim();
+    if (_x && !/^never$/i.test(_x) && !/^\d{4}-\d{2}-\d{2}$/.test(_x)) return { content: [{ type: 'text', text: 'expiresAt is a date as YYYY-MM-DD, or "never".' }], isError: true };
+    const _exp = /^never$/i.test(_x) ? null : _x ? Date.parse(_x + 'T23:59:59Z') : memoryExpiryFor(text);
+    const item = { id: newId('m'), text, category: String(a.category || 'General').trim() || 'General', source: memoryOrigin({ source: a.source || 'user' }), createdAt: Date.now(), ...(_exp ? { expiresAt: _exp } : {}) };
+    const _next = list.map(m => (_old && m === _old ? { ...m, supersededBy: item.id, supersededAt: Date.now() } : m));
+    await writeStore('heist.memory.v1', [item, ..._next].slice(0, 200));
+    const _day = _exp ? new Date(_exp).toISOString().slice(0, 10) : null;
+    const _may = _old ? [] : list.filter(m => memoryLive(m) && memorySupersedes(text, m.text)).map(m => String(m.id)).slice(0, 3);
+    return ok(`Saved to memory: “${text}” [${item.category}], ${item.source}${_day ? `, expires ${_day} (pass expiresAt to change it, or "never")` : ', no expiry'}.${_old ? ` It replaces “${String(_old.text).slice(0, 100)}” (${_old.id}), kept as history and no longer used.` : ''}${_may.length ? ` It may update ${_may.join(', ')}; call remember again with replaces to retire the old one.` : ''}`, { ok: true, id: item.id, source: item.source, expiresAt: _day, replaced: _old ? String(_old.id) : null, mayReplace: _may });
   })));
   server.registerTool('forget', {
     title: 'Forget a memory',
@@ -30814,26 +30934,28 @@ function memoryNoteVerdict(text) {
 
   server.registerTool('tidy_memory', {
     title: 'Tidy the Memory list',
-    description: 'Clean up and consolidate the workspace Memory: drops entries that are about how Hermoso, a tool, a connector or a platform API behaves (product behaviour, not the brand), drops phone numbers and emails, and merges near-duplicate facts into one sentence each. Call with no argument to get the PROPOSAL (what would be removed and merged, with reasons) — nothing changes. Call again with confirm:true to apply it through the same typed writers the app uses (deletes carry tombstones so they stay deleted on every device). One model call, billed at its token cost.',
+    description: 'Clean up and consolidate the workspace Memory: drops entries that are about how Hermoso, a tool, a connector or a platform API behaves (product behaviour, not the brand), drops phone numbers and emails, drops items past their expiry date, retires a note a newer one updates or contradicts (kept as history), and merges near-duplicate facts into one sentence each. Call with no argument to get the PROPOSAL (what would be removed and merged, with reasons) — nothing changes. Call again with confirm:true to apply it through the same typed writers the app uses (deletes carry tombstones so they stay deleted on every device). One model call, billed at its token cost.',
     inputSchema: { ...STORE_BRAND, confirm: z.boolean().optional().describe('true to APPLY the proposal; omit to only see it') },
-    outputSchema: { scanned: z.number().optional(), remove: z.array(z.any()).optional(), merge: z.array(z.any()).optional(), applied: z.boolean().optional() },
+    outputSchema: { scanned: z.number().optional(), remove: z.array(z.any()).optional(), merge: z.array(z.any()).optional(), supersede: z.array(z.any()).optional(), applied: z.boolean().optional() },
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   }, wrap(inBrand(async (a) => {
     let list = await readStore('heist.memory.v1'); if (!Array.isArray(list)) list = [];
     if (!list.length) return ok('Memory is empty — nothing to tidy.', { scanned: 0, remove: [], merge: [], applied: false });
-    const r = await apiPost('/api/memory/tidy', { items: list.map(m => ({ id: m.id, text: m.text, category: m.category })) });
-    const d = r?.data || { remove: [], merge: [] };
+    const r = await apiPost('/api/memory/tidy', { items: list.filter(m => m && !m.supersededBy && !m.retiredAt).map(m => ({ id: m.id, text: m.text, category: m.category, createdAt: m.createdAt, ...(+m.expiresAt > 0 ? { expiresAt: +m.expiresAt } : {}) })) });
+    const d = (r && Array.isArray(r.remove) ? r : r?.data) || { remove: [], merge: [] };
     const byId = new Map(list.map(m => [String(m.id), m]));
     const lines = [];
     for (const x of d.remove || []) lines.push(`- remove [${x.reason}]: ${String(byId.get(x.id)?.text || x.id).slice(0, 140)}`);
     for (const m of d.merge || []) lines.push(`- merge ${m.ids.length} → “${m.text.slice(0, 140)}”`);
+    for (const x of d.supersede || []) lines.push(`- replaced: “${String(byId.get(String(x.id))?.text || x.id).slice(0, 100)}” → by “${String(byId.get(String(x.by))?.text || x.by).slice(0, 100)}”`);
     if (!lines.length) return ok(`Scanned ${list.length} memories — nothing to remove or merge.`, { scanned: list.length, remove: [], merge: [], applied: false });
-    if (!a.confirm) return ok(`Proposal over ${list.length} memories (nothing changed — call again with confirm:true to apply):\n${lines.join('\n')}`, { scanned: list.length, remove: d.remove, merge: d.merge, applied: false });
+    if (!a.confirm) return ok(`Proposal over ${list.length} memories (nothing changed — call again with confirm:true to apply):\n${lines.join('\n')}`, { scanned: list.length, remove: d.remove, merge: d.merge, supersede: d.supersede || [], applied: false });
     const gone = new Set([...(d.remove || []).map(x => String(x.id)), ...(d.merge || []).flatMap(m => m.ids.map(String))]);
     for (const id of gone) await tombstone('heist.memory.v1', id);
-    const merged = (d.merge || []).map(m => ({ id: newId('m'), text: m.text, category: m.category || 'General', source: 'tidy', createdAt: Date.now() }));
-    await writeStore('heist.memory.v1', [...merged, ...list.filter(m => m && !gone.has(String(m.id)))].slice(0, 200));
-    return ok(`Tidied: removed ${gone.size - (d.merge || []).flatMap(m => m.ids).length}, merged ${(d.merge || []).length} group(s). ${list.length} → ${list.length - gone.size + merged.length} memories.\n${lines.join('\n')}`, { scanned: list.length, remove: d.remove, merge: d.merge, applied: true });
+    const merged = (d.merge || []).map(m => { const e = memoryExpiryFor(m.text); return { id: newId('m'), text: m.text, category: m.category || 'General', source: 'user', createdAt: Date.now(), ...(e ? { expiresAt: e } : {}) }; });
+    const _sup = new Map((d.supersede || []).filter(x => !gone.has(String(x.id)) && !gone.has(String(x.by))).map(x => [String(x.id), String(x.by)]));
+    await writeStore('heist.memory.v1', [...merged, ...list.filter(m => m && !gone.has(String(m.id))).map(m => (_sup.has(String(m.id)) ? { ...m, supersededBy: _sup.get(String(m.id)), supersededAt: Date.now() } : m))].slice(0, 200));
+    return ok(`Tidied: removed ${gone.size - (d.merge || []).flatMap(m => m.ids).length}, merged ${(d.merge || []).length} group(s), retired ${_sup.size} replaced note(s). ${list.length} → ${list.length - gone.size + merged.length} memories.\n${lines.join('\n')}`, { scanned: list.length, remove: d.remove, merge: d.merge, supersede: d.supersede || [], applied: true });
   })));
 
   const SWIPE_KEY = 'adInspo.swipefile.v1';
@@ -31722,13 +31844,16 @@ function memoryNoteVerdict(text) {
     title: 'List team members',
     description: 'List this profile’s members: email, role, areas off, status. Read-only, free.',
     inputSchema: {},
-    outputSchema: { members: z.array(z.any()).optional(), roles: z.any().optional() },
+    outputSchema: { members: z.array(z.any()).optional(), roles: z.any().optional(), claudeRequests: z.array(z.any()).nullable().optional() },
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
   }, wrap(async () => {
     const d = await apiGet('/api/team/members');
     const lines = (d.members || []).map(m => `  • ${m.email} — ${m.roleLabel || m.role || 'member'}${m.status ? ` (${m.status})` : ''}${m.isYou ? ' (you)' : ''}${m.disabledAreas && m.disabledAreas.length ? `; turned off: ${m.disabledAreas.join(', ')}` : ''}`);
     const aps = (d.approvers || []).map(x => `  • ${x.name ? `${x.name} <${x.email}>` : x.email} — approver (no login; approves held posts from their email)`);
-    return ok(`${(d.members || []).length} member(s):\n${lines.join('\n') || '  (none)'}${aps.length ? `\n${aps.length} approver(s):\n${aps.join('\n')}` : ''}`, d);
+    const crs = Array.isArray(d.claudeRequests) ? d.claudeRequests : null;
+    const crLines = (crs || []).map(r => `  • ${r.email} — ${r.status === 'pending' ? (r.changed ? 'waiting (new Claude account)' : 'waiting for approval') : r.status === 'approved' ? (r.existing ? 'approved (connected before approvals)' : 'approved') : 'denied'} [id ${r.id}]`);
+    const crText = crs === null ? '\nClaude connections: could not be read just now.' : crLines.length ? `\n${crLines.length} Claude connection(s) (decide with review_claude_connections):\n${crLines.join('\n')}` : '';
+    return ok(`${(d.members || []).length} member(s):\n${lines.join('\n') || '  (none)'}${aps.length ? `\n${aps.length} approver(s):\n${aps.join('\n')}` : ''}${crText}`, d);
   }));
   server.registerTool('invite_member', {
     title: 'Invite a teammate',
@@ -31787,6 +31912,31 @@ function memoryNoteVerdict(text) {
     if (a.confirm !== true) return ok(`This will set ${a.email || '(no email)'} to ${a.role}${Array.isArray(a.disabledAreas) && a.role !== 'admin' ? (a.disabledAreas.length ? ` with ${a.disabledAreas.join(', ')} turned off` : ' with every area on') : ''}. Confirm with the user, then call again with confirm:true.`, { ok: false });
     const d = await apiPost('/api/team/role', { email: a.email, role: a.role, ...(Array.isArray(a.disabledAreas) ? { disabledAreas: a.disabledAreas } : {}) });
     return ok(d.message || `${d.email || a.email} is now ${d.role || a.role}.`, { ok: true, email: d.email || a.email, role: d.role || a.role, disabledAreas: d.disabledAreas || [] });
+  }));
+  server.group('channel_admin');
+  server.registerTool('review_claude_connections', {
+    title: 'Approve or deny teammates\u2019 Claude connections',
+    description: 'Claude auto-connect: a teammate\u2019s first Claude connection to a shared brand waits until an owner or admin of that brand approves it. action list (default): the requests you can decide (email, brand, status, id) and your own. approve / deny: one request by id (from list) \u2014 approve lets them in at Claude\u2019s next try, deny refuses it (and ends a connection already approved). Not your own request. Confirm with the user first, then confirm:true. Free.',
+    inputSchema: {
+      action: z.enum(['list', 'approve', 'deny']).optional().describe('list (default), approve or deny'),
+      id: z.string().optional().describe('approve/deny: the request id from list'),
+      ownerId: z.string().optional().describe('approve/deny: the ownerId list printed beside it (a brand shared with you); omit on your own account'),
+      confirm: z.boolean().optional().describe('approve/deny: true only after the user agreed'),
+    },
+    outputSchema: { review: z.array(z.any()).optional(), mine: z.array(z.any()).nullable().optional(), waiting: z.number().optional(), ok: z.boolean().optional(), request: z.any().optional(), needsConfirm: z.boolean().optional() },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+  }, wrap(async (a) => {
+    const action = String(a.action || 'list');
+    const line = (r) => `  \u2022 ${r.email || '(no email)'} on ${r.brandName || 'a brand'} \u2014 ${r.status === 'pending' ? (r.changed ? 'waiting (new Claude account)' : 'waiting for approval') : r.status === 'approved' ? (r.existing ? 'approved (connected before approvals)' : 'approved') : 'denied'} [id ${r.id}${r.ownerId ? `, ownerId ${r.ownerId}` : ''}]`;
+    if (action === 'list') {
+      const d = await apiGet('/api/team/claude-requests');
+      const rv = d.review || [], mine = Array.isArray(d.mine) ? d.mine.filter(r => r.status !== 'approved') : null;
+      return ok(`${d.note || ''}${rv.length ? `\n${rv.map(line).join('\n')}` : ''}${mine === null ? '\nYour own requests could not be read just now.' : mine.length ? `\nYour own:\n${mine.map(r => `  \u2022 ${r.brandName || 'a brand'} \u2014 ${r.status === 'denied' ? 'denied by an owner or admin' : 'waiting for approval'}`).join('\n')}` : ''}`.trim(), { review: rv, mine: d.mine ?? null, waiting: d.waiting || 0 });
+    }
+    if (!a.id) return { content: [{ type: 'text', text: 'Name the request: its id from review_claude_connections with action list.' }], isError: true };
+    if (a.confirm !== true) return ok(`This will ${action} the Claude connection request ${a.id}${action === 'approve' ? ': that teammate can then use Hermoso in Claude on that brand' : ': that teammate cannot use Hermoso in Claude on that brand, and a connection they already had stops within a minute'}. Confirm with the user, then call again with confirm:true.`, { ok: false, needsConfirm: true });
+    const d = await apiPost('/api/team/claude-requests/decide', { id: a.id, decision: action, ...(a.ownerId ? { ownerId: a.ownerId } : {}) });
+    return ok(d.message || `Done: ${d.request?.status || action}.`, { ok: true, request: d.request });
   }));
 
   server.group('channel_admin');
@@ -32923,8 +33073,8 @@ function memoryNoteVerdict(text) {
     if (!operation) {
       const c = await apiGet('/api/social/catalog', { platform });
       if (!Array.isArray(c?.operations)) return ok(`Unknown platform "${platform}". Platforms: ${(c?.platforms || []).join(', ')}. Nothing was fetched and no credits were spent.`, c);
-      const rows = c.operations.map((o) => `  ${o.operation} (${(o.params || []).map((x) => x.name + (x.required ? '*' : '')).join(', ') || 'no params'})${o.label ? ` — ${o.label}` : ''}`);
-      return ok(`${c.platform} operations (* = required param). Nothing was fetched and no credits were spent:\n${rows.join('\n')}\nCall fetch_social_data again with platform, operation and params.`, c);
+      const rows = c.operations.map((o) => `  ${o.operation} (${(o.params || []).map((x) => x.name + (x.required ? '*' : '') + (Array.isArray(x.values) && x.values.length ? `=${x.values.join('|')}` : '')).join(', ') || 'no params'})${o.label ? ` — ${o.label}` : ''}`);
+      return ok(`${c.platform} operations (* = required param; a=b|c = one of those values). Nothing was fetched and no credits were spent:\n${rows.join('\n')}\nCall fetch_social_data again with platform, operation and params.`, c);
     }
     const d = await apiGet('/api/social/run', { ...qp(params || {}), platform, operation });
     const raw = JSON.stringify(d);

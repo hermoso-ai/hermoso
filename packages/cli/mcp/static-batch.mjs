@@ -61,6 +61,28 @@ export function matchCatalogProduct(catalog, name) {
   return best;
 }
 
+const fold = (w) => (w.length > 4 && w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w);
+const VAGUE = /^(ad|ads|advert|image|photo|picture|post|video|gift|new|our|your|my|this|that|from|plan|above|make|render|one|product|products|item|edition|set|pack|bundle|size|mini|large|small|original|classic)$/;
+export function productNamedIn(catalog, text, { brandName = '' } = {}) {
+  const none = { row: null, ambiguous: [] };
+  const rows = (Array.isArray(catalog) ? catalog : []).filter((r) => r && String(r.title || '').trim());
+  const asked = new Set(tokens(text).map(fold));
+  if (!rows.length || !asked.size) return none;
+  const brandToks = new Set(tokens(brandName).map(fold));
+  const own = rows.map((r) => [...new Set(tokens(r.title).map(fold).filter((t) => t.length > 2 && !/\d/.test(t) && !VAGUE.test(t) && !brandToks.has(t)))]);
+  const df = new Map(); own.forEach((ts) => ts.forEach((t) => df.set(t, (df.get(t) || 0) + 1)));
+  const cap = rows.length === 1 ? 1 : Math.max(1, Math.floor(rows.length / 2));
+  const scored = rows.map((r, i) => {
+    const mine = own[i].filter((t) => (df.get(t) || 0) <= cap);
+    const hit = mine.filter((t) => asked.has(t)).length;
+    return { r, hit, score: mine.length ? hit / mine.length : 0 };
+  }).filter((s) => s.hit >= 2 || (s.hit >= 1 && s.score >= 0.5));
+  if (!scored.length) return none;
+  scored.sort((a, b) => b.hit - a.hit || b.score - a.score);
+  const top = scored.filter((s) => s.hit === scored[0].hit && s.score === scored[0].score);
+  return top.length > 1 ? { row: null, ambiguous: top.map((s) => s.r.title) } : { row: scored[0].r, ambiguous: [] };
+}
+
 export function resolveProducts(brand, products) {
   const catalog = catalogOf(brand);
   const asked = Array.isArray(products) ? products.map((p) => String(p || '').trim()).filter(Boolean) : [];
