@@ -1,0 +1,23 @@
+{
+  "name": "hermoso-plugins",
+  "owner": {
+    "name": "Hermoso AI",
+    "email": "hello@hermoso.ai",
+    "url": "https://hermoso.ai"
+  },
+  "metadata": {
+    "description": "Hermoso's focused Claude plugins, each connected to one Hermoso MCP connection. Add it with /plugin marketplace add https://raw.githubusercontent.com/hermoso-ai/hermoso/main/directory-plugins/marketplace.json"
+  },
+  "plugins": [
+    {
+      "name": "hermoso-seo-ai-search",
+      "source": {
+        "source": "git-subdir",
+        "url": "hermoso-ai/hermoso",
+        "path": "directory-plugins/seo-ai-search",
+        "ref": "main"
+      },
+      "description": "Get your website found in search engines and named in AI answers: see whether AI assistants name, cite or recommend your brand for your buyers' questions, audit any page, write llms.txt and structured data, research keywords, write briefs and blog posts and publish them after you approve them, and submit pages to Google, Bing and IndexNow. Requires a Hermoso account (free to start)."
+    }
+  ]
+}
