@@ -47,6 +47,13 @@ function jsonSchemaOf(schema, io) {
   return out;
 }
 
+export function warmListedSchemas(def) {
+  const c = canonicalConfig(def);
+  if (!c || typeof c !== 'object') return;
+  jsonSchemaOf(c.inputSchema, 'input');
+  if (c.outputSchema) jsonSchemaOf(c.outputSchema, 'output');
+}
+
 function listTools(mcp) {
   return {
     tools: Object.entries(mcp._registeredTools)

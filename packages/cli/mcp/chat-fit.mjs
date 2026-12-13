@@ -1,0 +1,196 @@
+const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+const blank = (v) => v === null || v === undefined || v === '' || (Array.isArray(v) && !v.length) || (isObj(v) && !Object.keys(v).length);
+const pick = (o, keys) => { const r = {}; for (const k of keys) if (isObj(o) && !blank(o[k])) r[k] = o[k]; return r; };
+const without = (o, keys) => Object.fromEntries(Object.entries(o).filter(([k, v]) => !keys.includes(k) && !blank(v)));
+const cut = (s, n) => { const t = String(s ?? ''); if (t.length <= n) return t; const c = t.slice(0, n), i = c.lastIndexOf(' '); return (i > n * 0.6 ? c.slice(0, i) : c).trimEnd() + '…'; };
+const rows = (v) => (Array.isArray(v) ? v.filter(isObj) : []);
+const said = (text, o, keys) => Object.fromEntries(Object.entries(o).filter(([k, v]) => !(keys.includes(k) && typeof v === 'string' && v.length > 3 && text.includes(v.replace(/…$/, '').split('\n')[0].slice(0, 60)))));
+const cr = (m) => (m && m.credits != null ? m.credits : '?');
+
+function capabilities(text, d) {
+  const o = d.options; if (!isObj(o) || !rows(o.image?.models).length || !rows(o.video?.models).length) return null;
+  const im = rows(o.image.models), vm = rows(o.video.models), en = rows(o.voice?.engines), lm = rows(o.llm?.models), mu = rows(o.music?.models), sfx = rows(o.sfx?.engines);
+  const secs = (m) => { const ds = (m.durations || []).map(Number).filter((x) => m.credits?.[x] != null); if (!ds.length) return isObj(m.credits) ? '' : ` ${cr(m)}`; const pts = [...new Set([ds[0], ds.includes(10) ? 10 : ds[Math.floor(ds.length / 2)], ds[ds.length - 1]])]; return ' ' + pts.map((x) => `${x}s=${m.credits[x]}`).join(' '); };
+  const lines = [
+    'MODELS AND PRICES, in credits (estimates; a render is charged its actual cost). For the exact price of one job, call its own tool with get_cost:true.',
+    `Image, per picture: ${im.map((m) => `${m.id} ${cr(m)}`).join(', ')}. Default: ${im[0].id}.`,
+    `Video, shortest, middle and longest clip: ${vm.map((m) => `${m.id}${secs(m)}${m.audio ? '' : ' (silent)'}`).join('; ')}. Default: ${vm[0].id}.`,
+    en.length ? `Voice, per 1,000 characters: ${en.map((e) => `${e.id} ${e.creditsPer1k ?? '?'}`).join(', ')}.` : '',
+    mu.length ? `Music: ${mu.map((m) => `${m.id} ${m.credits15s != null ? `${m.credits15s} for 15s` : cr(m)}`).join(', ')}.` : '', sfx.length ? `Sound effects: ${sfx.map((e) => e.id).join(', ')}.` : '',
+    lm.length ? `Writing: ${lm.map((m) => m.id + (m.paidOnly ? ' (paid plans)' : '')).join(', ')}.` : '',
+    d.editCredits != null ? `One image edit: ${d.editCredits}.` : '',
+    'Left out here: each model\'s sizes, shapes, other lengths and reference limits. Calling a tool with get_cost:true checks one setting and its price for free.',
+  ].filter(Boolean);
+  const conn = /\nConnected channels \(usable NOW\):[^\n]*/.exec(text); if (conn) lines.push(conn[0].trim());
+  return { text: lines.join('\n'), data: { ...pick(d, ['image', 'video', 'canEdit', 'canAvatar', 'editCredits']), options: {
+    image: { models: im.map((m) => ({ ...pick(m, ['id', 'label', 'credits']), ...(m.best ? { best: true } : {}), ...(m.hiRes ? { hiRes: true } : {}), ...(m.refs?.max ? { refs: { max: m.refs.max } } : {}) })) },
+    video: { models: vm.map((m) => ({ ...pick(m, ['id', 'label', 'durations', 'credits']), ...(m.best ? { best: true } : {}), ...(m.audio ? { audio: true } : {}), ...(m.refs?.required ? { refs: { required: true } } : {}) })) },
+    ...(en.length ? { voice: { engines: en.map((e) => ({ ...pick(e, ['id', 'label', 'creditsPer1k']), voices: (e.voices || []).slice(0, 4) })) } } : {}),
+    ...(lm.length ? { llm: { models: lm.map((m) => ({ ...pick(m, ['id', 'label', 'credits']), ...(m.paidOnly ? { paidOnly: true } : {}) })) } } : {}) } } };
+}
+function postPerformance(text, d) {
+  if (!Array.isArray(d.groups)) return null;
+  const good = rows(d.groups).filter((g) => !g.suppressed), thin = d.groups.length - good.length, small = (p) => (isObj(p) ? { ...pick(p, ['id', 'url', 'subject', 'recipe', 'media', 'score', 'reach', 'engagement', 'rate']), ...(p.caption ? { caption: cut(p.caption, 90) } : {}) } : undefined);
+  let gone = 0; const t = String(text).split('\n').filter((l) => { const thinLine = /^• .*(only \d+ measured post|need \d+ before this is a finding)/.test(l); if (thinLine) gone++; return !thinLine; }).join('\n').replace(/\n{3,}/g, '\n\n');
+  const note = gone || thin ? `Left out here: ${Math.max(gone, thin)} groups with too few measured posts to compare, and the weekly numbers behind OVER TIME. Ask about one channel with channel, or another grouping with axis (subject, recipe, media, hour).` : '';
+  return { text: [t, note].filter(Boolean).join('\n\n'), data: { ...without(d, ['groups', 'trend', 'leaderboard', 'health', 'daily', 'archive', 'policyNote', 'excludedPolicy', 'followers', 'stories']), groups: good.slice(0, 12).map((g) => without(g, ['rows', 'absentWhy', 'suppressed'])), groupsTooSmallToCompare: thin,
+    leaderboard: rows(d.leaderboard).map((l) => ({ ...pick(l, ['channel', 'rankedBy', 'measured']), best: rows(l.best).slice(0, 1).map(small), worst: rows(l.worst).slice(0, 1).map(small) })) } };
+}
+const ONLY_THESE = /\. These are the ONLY ones usable here; any other [^.]{1,60} on this connection is not shared and must never be named or offered\./g;
+function connectors(text, d) {
+  if (!Array.isArray(d.connectors)) return null;
+  text = text.replace(/^(\s*• \S+ — )(?:[a-z ]+ shared with this profile: )?(.*?)\s*\(active\)/gm, '$1$2');
+  const many = (text.match(ONLY_THESE) || []).length, words = many ? `${text.replace(ONLY_THESE, '')}\nWhere accounts are named above, only those are shared with this brand: never name or offer another one on that connection.` : text;
+  return { text: `${words}\nLeft out here: the settings behind each connection. list_connector_accounts with a provider returns one connection's accounts.`, data: { ...pick(d, ['brand', 'connectLink', 'summary', 'workspace']), connectors: rows(d.connectors).map((c) => {
+    const label = String(c.agentLabel || c.label || ''), shown = label.replace(ONLY_THESE, ''), names = rows(c.sharedAccounts).slice(0, 10).map((a) => a.name || a.label || a.id).filter((n) => n && !words.includes(String(n)));
+    return { ...pick(c, ['provider', 'status', 'error', 'reason', 'note', 'connectUrl']), ...(c.connected === false ? { connected: false } : {}), ...(c.needsReconnect ? { needsReconnect: true } : {}), ...(c.permissionsOutOfDate || !blank(c.scopeDrift) ? { permissionsOutOfDate: true } : {}), ...(shown && !words.includes(shown) ? { agentLabel: cut(shown, 200) } : {}), ...(names.length ? { accounts: names } : {}) };
+  }) } };
+}
+function scheduled(text, d) {
+  if (!Array.isArray(d.scheduled) || !isObj(d.metaFields)) return null;
+  return { text: `${text}\nLeft out here: what each channel accepts (schedule_post checks a post against its channels before it is queued). A long post is cut in this list; list_scheduled with its id returns it whole.`, data: { ...without(d, ['metaFields', 'why', 'carousel', 'unsupported', 'limits', 'textMax', 'photoFormats', 'capabilities', 'idFields', 'optionalFields', 'multiAccount', 'mediaRequired', 'visibilities', 'scheduled', 'history', 'channelOrder', 'labels']),
+    scheduled: rows(d.scheduled).map((s) => ({ ...without(s, ['mediaUrl', 'message', 'messageChars']), message: cut(s.message, 110) })),
+    history: rows(d.history).map((h) => ({ ...without(h, ['mediaUrl', 'message', 'messageChars', 'results', 'media']), message: cut(h.message, 80), results: rows(h.results).map((x) => (x.ok ? pick(x, ['channel', 'ok', 'url']) : { channel: x.channel, ok: false, ...without(x, ['ok', 'id', 'channel']) })) })) } };
+}
+function published(text, d) {
+  if (!Array.isArray(d.posts)) return null; const ps = rows(d.posts);
+  return { text: `${text}\nLeft out here: each post's media files, and the end of a caption that stops in "…". Ask for one channel, or a smaller limit (10 or fewer), to get them whole.`, data: { ...without(d, ['posts', 'windows']), posts: ps.map((p) => said(text, { ...pick(p, ['id', 'channel', 'url', 'publishedAt']), ...(p.caption ? { caption: cut(p.caption, 80) } : {}), ...(p.engagement?.present ? { engagement: without(p.engagement, ['present']) } : {}) }, ['url', 'caption'])) } };
+}
+function inbox(text, d) {
+  if (!Array.isArray(d.items)) return null;
+  return { text: `${text}\nLeft out here: the earlier messages of each conversation, and the end of a message that stops in "…". list_inbox with conversationId, or a smaller limit (5 or fewer), returns them whole.`, data: { ...without(d, ['items']), items: rows(d.items).map((i) => ({ ...pick(i, ['id', 'source', 'author', 'at', 'conversation', 'answered', 'postId', 'rating']), ...(i.canReply === false ? { canReply: false } : {}), ...(i.text ? { text: cut(i.text, 200) } : {}), ...(isObj(i.account) ? { account: i.account.label || i.account.id } : i.account ? { account: i.account } : {}) })) } };
+}
+function campaigns(text, d) {
+  if (!Array.isArray(d.rows) || !isObj(d.analysis)) return null;
+  const live = rows(d.rows).filter((r) => Number(r.spend) > 0 || Number(r.impressions) > 0 || Number(r.clicks) > 0), still = d.rows.length - live.length, keep = live.sort((a, b) => (Number(b.spend) || 0) - (Number(a.spend) || 0)).slice(0, 25);
+  const note = `Left out here: ${[still ? `${still} campaign${still === 1 ? '' : 's'} with no delivery in these days` : '', live.length > keep.length ? `${live.length - keep.length} with the smallest spend` : '', 'how each platform counts'].filter(Boolean).join(', ')}. Ask about one platform to get every row of it.`;
+  return { text: `${text}\n${note}`, data: { ...pick(d, ['window', 'level', 'unreadable']), ...(() => { const n = (Array.isArray(d.notes) ? d.notes : []).filter((x) => typeof x === 'string' && !text.includes(x.slice(0, 60))); return n.length ? { notes: n } : {}; })(), rows: keep.map((r) => pick(r, ['ref', 'platform', 'id', 'name', 'accountId', 'accountName', 'status', 'currency', 'spend', 'impressions', 'clicks', 'conversions', 'conversionValue', 'ctr', 'cpc', 'cpa', 'roas', 'frequency'])), rowsWithoutDelivery: still } };
+}
+function brand(text, d) {
+  if (!isObj(d.brand)) return null; const heavy = ['playbook', 'suggestions', 'studioRecs', 'discoveryCache', 'videoStructures'].filter((k) => !blank(d.brand[k])); if (!heavy.length) return null;
+  return { text: `${text}\nLeft out here: the research behind the profile (${heavy.join(', ')}). The ad tools already use it. It cannot be read in this chat; the brand's page in the Hermoso app shows it.`, data: { ...d, brand: without(d.brand, [...heavy, '_fieldAt']) } };
+}
+function jobs(text, d) {
+  if (!Array.isArray(d.jobs)) return null;
+  return { text: `${text}\nLeft out here: each job's full result. get_job with its id returns one.`, data: { ...without(d, ['jobs']), jobs: rows(d.jobs).slice(0, 40).map((j) => { const r = isObj(j.result?.data) ? j.result.data : (isObj(j.result) ? j.result : {}); const url = [r.video, r.image, r.audio, r.url].find((u) => typeof u === 'string' && /^(https?:|\/generated\/)/.test(u)); return { ...pick(j, ['id', 'type', 'status', 'label', 'progress', 'createdAt', 'error']), ...(url ? { url } : {}) }; }) } };
+}
+const bodyOf = (b) => (typeof b === 'string' ? b : b?.text || '');
+function slimAd(ad) {
+  const s = ad.snapshot, card = rows(s.cards).find((c) => c.resized_image_url || c.original_image_url || c.video_sd_url || c.video_hd_url) || rows(s.cards)[0], im = rows(s.images)[0], vi = rows(s.videos)[0];
+  const pic = (x) => ({ ...(x.resized_image_url || x.original_image_url ? { resized_image_url: x.resized_image_url || x.original_image_url } : {}) }), mov = (x) => ({ ...(x.video_sd_url || x.video_hd_url ? { video_sd_url: x.video_sd_url || x.video_hd_url } : {}), ...(x.video_preview_image_url ? { video_preview_image_url: x.video_preview_image_url } : {}) });
+  return { ...pick(ad, ['ad_archive_id', 'page_name', 'is_active', 'start_date_string', 'end_date_string', 'publisher_platform', 'url', 'total_active_time']), ...(rows(s.cards).length > 1 ? { versions: rows(s.cards).length } : {}),
+    snapshot: { ...pick(s, ['cta_text', 'display_format']), ...(s.link_url ? { link_url: String(s.link_url).split('?')[0] } : {}), ...(s.title ? { title: cut(s.title, 120) } : {}), ...(bodyOf(s.body) ? { body: { text: cut(bodyOf(s.body), 300) } } : {}), ...(s.link_description ? { link_description: cut(s.link_description, 120) } : {}),
+      ...(vi ? { videos: [mov(vi)] } : im ? { images: [pic(im)] } : card ? { cards: [{ ...pic(card), ...mov(card), ...(card.title ? { title: cut(card.title, 100) } : {}) }] } : {}) } };
+}
+const isRawAd = (v) => isObj(v) && isObj(v.snapshot) && (v.ad_archive_id || v.adArchiveID || v.page_name);
+const slimAds = (v, d = 0) => (d > 6 ? v : isRawAd(v) ? slimAd(v) : Array.isArray(v) ? v.map((x) => slimAds(x, d + 1)) : isObj(v) ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, k === 'hermosoCards' ? x : slimAds(x, d + 1)])) : v);
+const hasRawAd = (v, d = 0) => d < 6 && (isRawAd(v) || (Array.isArray(v) ? v.slice(0, 40).some((x) => hasRawAd(x, d + 1)) : isObj(v) && Object.entries(v).some(([k, x]) => k !== 'hermosoCards' && hasRawAd(x, d + 1))));
+function ads(text, d) {
+  if (!hasRawAd(d)) return null;
+  const note = 'Left out here: the other pictures of an ad with several versions (versions says how many), and text past 300 characters (it ends in "…"). Each ad\'s url opens the whole ad in the ad library.';
+  let t = text; try { const j = JSON.parse(text); t = isObj(j) ? JSON.stringify({ ...j, left_out_here: note }) : `${text}\n${note}`; } catch { t = `${text}\n${note}`; }
+  return { text: t, data: slimAds(d) };
+}
+export const WHOLE_UNDER = 7_000;
+const FIT = { hermoso_capabilities: capabilities, post_performance: postPerformance, list_connectors: connectors, list_scheduled: scheduled, list_published_posts: published, list_inbox: inbox, get_brand: brand, list_jobs: jobs, analyze_campaigns: campaigns, pull_competitor_ads: ads, research_ads: ads, search_meta_ads: ads, competitor_teardown: ads, find_proven_formats: ads, list_swipefile: ads };
+export const FITTED_TOOLS = Object.freeze(Object.keys(FIT));
+export function chatReplyHost(store, remote) {
+  if (!remote || !store || store.surface === 'v1' || store.connectPromptQuiet === true) return false;
+  const c = String(store.client || ''); if (/codex|code|cli|cursor|agent/i.test(c.replace(/openai|anthropic/gi, ''))) return false;
+  return /^(openai-mcp|chatgpt)/i.test(c) || /^(anthropic\/claudeai|claude-ai|claude\.ai)/i.test(c);
+}
+export function someoneToAsk(store, remote) {
+  if (!store || store.surface === 'v1' || store.connectPromptQuiet === true) return false;
+  return chatReplyHost(store, remote) || /claude-code|claude code|codex|cursor|vscode|visual studio code|windsurf|cline|zed|gemini-cli|goose/i.test(String(store.client || ''));
+}
+const PART_PRICED = new Set(['resize_ad', 'headline_variants', 'localize_ad', 'edit_image']);
+function withoutPartPrices(result) {
+  const d = result?.structuredContent; if (!isObj(d) || !Array.isArray(d.items)) return result;
+  return { ...result, structuredContent: { ...d, items: d.items.map((x) => { if (!isObj(x)) return x; const { credits, ...rest } = x; return rest; }) } };
+}
+export const CHAT_MAX = 8_000, ONCE_OVER = 2_500;
+const ACT = /(?:^|_)(?:id|ids|url|uri|href|link|cursor|status|state|provider|channel|platform|type|kind|code|ref|handle|slug|confirm|credits|price|total|count)$|(?:Id|Ids|ID|Url|URL|Cursor|Link|Status|Code|Credits|Price|Total|Count)$/;
+const WARNS = /warn|error|notice|note|reason|missing|refus|fail|unread|need|confirm|expire|limit|truncat|left_?out|hint|next|revoke|reconnect|outOfDate/i;
+const WARN_LINE = /⚠|\bwarning\b|could ?n[o'’]t|cannot|can['’]t|failed|\berror\b|not (?:read|delivered|published|connected|approved|available)|refus|expire|reconnect|\bcredits?\b|\bprice\b|left out/i;
+const flat = (s) => String(s).replace(/\s+/g, ' ');
+const forms = (n) => [String(n), n.toLocaleString('en-US'), n.toFixed(2), String(Math.round(n * 100) / 100), n.toLocaleString('en-US', { maximumFractionDigits: 2 })];
+function saidNumber(v, words, key) {
+  const names = String(key || '').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().split(/[^a-z]+/).filter((w) => w.length > 2); if (!names.length) return false;
+  for (const f of new Set(forms(v))) for (let i = words.indexOf(f); i >= 0; i = words.indexOf(f, i + 1)) { if (/[\d.,]/.test(words[i - 1] || '') && /\d/.test(words[i - 2] || words[i - 1] || '')) continue; if (/\d/.test(words[i + f.length] || '')) continue; const near = words.slice(Math.max(0, i - 40), i + f.length + 24).toLowerCase(); if (names.some((n) => near.includes(n.slice(0, 5)))) return true; }
+  return false;
+}
+function once(v, words, key, d) {
+  if (d > 9) return v;
+  if (Array.isArray(v)) { const a = v.map((x) => once(x, words, key, d + 1)); return a.every((x) => x === undefined) && a.length ? undefined : a.map((x) => (x === undefined ? null : x)).filter((x) => x !== null); }
+  if (isObj(v)) { const o = {}; for (const [k, x] of Object.entries(v)) { if (k === 'hermosoCards') { o[k] = x; continue; } const y = once(x, words, k, d + 1); if (y !== undefined) o[k] = y; } return Object.keys(o).length || !Object.keys(v).length ? o : undefined; }
+  if (key && (ACT.test(key) || WARNS.test(key))) return v;
+  if (typeof v === 'string') { const s = flat(v).trim(); return s.length > 3 && words.includes(s.length > 160 ? s.slice(0, 120) : s) && (s.length <= 160 || words.includes(s.slice(-40))) ? undefined : v; }
+  if (typeof v === 'number' && Number.isFinite(v) && (Math.abs(v) >= 100 || !Number.isInteger(v))) return saidNumber(v, words, key) ? undefined : v;
+  return v;
+}
+const size = (text, d) => text.length + JSON.stringify(d).length;
+const actsOnly = (v, d, key = '') => {
+  if (d > 9) return undefined;
+  if (Array.isArray(v)) { const a = v.map((x) => actsOnly(x, d + 1, key)).filter((x) => x !== undefined); return a.length || !v.length ? a : undefined; }
+  if (isObj(v)) { const o = {}; for (const [k, x] of Object.entries(v)) { const y = k === 'hermosoCards' ? x : actsOnly(x, d + 1, k); if (y !== undefined) o[k] = y; } return Object.keys(o).length ? o : undefined; }
+  return (key && (ACT.test(key) || WARNS.test(key))) || typeof v === 'boolean' ? v : undefined;
+};
+function biggestList(d) {
+  let best = null; const walk = (o, depth) => { if (depth > 4 || !isObj(o)) return; for (const [k, v] of Object.entries(o)) { if (k === 'hermosoCards') continue; if (Array.isArray(v) && v.length > 3) { const n = JSON.stringify(v).length; if (!best || n > best.n) best = { n, o, k, items: v }; } else walk(v, depth + 1); } };
+  walk(d, 0); return best;
+}
+function wordList(text) {
+  const lines = text.split('\n'), item = /^\s*(?:[•\-*]|\d+[.)]|L\d+\.)\s/; let best = null, run = null;
+  const close = (end) => { if (run) { run.end = end; if (run.items.length > 5 && (!best || run.chars > best.chars)) best = run; } run = null; };
+  lines.forEach((l, i) => { const ind = l.match(/^\s*/)[0].length; if (item.test(l) && (!run || ind <= run.ind)) { if (!run) run = { start: i, ind, items: [], chars: 0 }; run.items.push([i]); run.chars += l.length; } else if (run && l.trim() && ind > run.ind) { run.items[run.items.length - 1].push(i); run.chars += l.length; } else if (run && l.trim()) close(i); });
+  close(lines.length); return best && { lines, ...best };
+}
+const WHOLE_WORDS = new Set(['list_connectors']);
+function fitAny(tool, text, d, meta) {
+  const start = size(text, d); if (start < ONCE_OVER) return null;
+  let words = text; const dump = /^[[{]/.test(text.trim()) && (() => { try { JSON.parse(text); return false; } catch { return true; } })();
+  if (dump) words = '';
+  const cards = isObj(d) && d.hermosoCards; let data = meta.card && !cards ? d : words ? (once(d, flat(words), '', 0) ?? {}) : d;
+  if (meta.readOnly === true && size(words, data) > CHAT_MAX) {
+    const left = [];
+    if (!(meta.card && !cards) && (wordList(words)?.chars || 0) > 1500) { const lean = actsOnly(data, 0) ?? {}; if (size('', data) - size('', lean) > 400) { data = lean; left.push('the raw figures behind this'); } }
+    const room = () => CHAT_MAX - 400 - size(words, data);
+    if (!(meta.card && !cards)) for (let pass = 0; pass < 6 && room() < 0; pass++) {
+      const b = biggestList(data), w = wordList(words); if (!b || (w && w.chars > b.n)) break;
+      const all = b.items.length, per = b.n / all, want = Math.max(3, Math.floor((b.n + room()) / per)); if (want >= all) break;
+      data = structuredClone(data); const c = biggestList(data); c.o[c.k] = c.items.slice(0, want); left.push(`${all - want} of ${all} ${c.k}`);
+    }
+    for (let pass = 0; pass < 4 && room() < 0 && !WHOLE_WORDS.has(tool); pass++) {
+      const w = wordList(words); if (!w) break; let over = -room(), gone = 0; const drop = new Set();
+      for (let i = w.items.length - 1; i >= 3 && over > 0; i--) { const s = w.items[i].map((n) => w.lines[n]).join('\n'); if (WARN_LINE.test(s)) continue; for (const n of w.items[i]) drop.add(n); over -= s.length + 1; gone++; }
+      if (!gone) break; left.push(`${gone} of the ${w.items.length} listed above`); words = w.lines.filter((_, n) => !drop.has(n)).join('\n');
+    }
+    if (left.length) {
+      const p = meta.props || [], narrow = ['channel', 'platform', 'platforms', 'provider', 'source', 'kind', 'status', 'query', 'days', 'since', 'id', 'brand'].filter((k) => p.includes(k)).slice(0, 4), n = (biggestList(data)?.items || []).length || 10;
+      if (isObj(data)) { data = { ...data }; for (const k of ['nextCursor', 'nextOffset', 'cursor']) delete data[k]; }
+      const pages = p.includes('limit') && ['cursor', 'offset', 'page', 'after', 'pageToken'].some((k) => p.includes(k)), size1 = Math.max(1, Math.min(n, 25));
+      const how = [pages ? `${tool} with limit: ${size1} gives them page by page` : '', narrow.length ? `${tool} with ${narrow.join(' or ')} gives one part` : ''].filter(Boolean).join('; or ');
+      words = `${words}${words ? '\n' : ''}Left out here, to fit in this chat: ${left.join('; ')}. ${how ? `To get them: ${how}.` : 'Ask about one of them by name to get it.'}`;
+    }
+  }
+  if (dump) words = words || 'The answer is in the data.';
+  return size(words, data) < start ? { text: words, data } : null;
+}
+export function fitForChat(tool, result, meta = null) {
+  try {
+    if (PART_PRICED.has(tool)) result = withoutPartPrices(result);
+    const d0 = result?.structuredContent; if (!result || result.isError || !isObj(d0)) return result;
+    const blocks = Array.isArray(result.content) ? result.content : [], i = blocks.findIndex((b) => b?.type === 'text' && String(b.text || '').length > 20); let text = i >= 0 ? String(blocks[i].text) : '', data = d0, done = false;
+    const others = blocks.reduce((s, b, n) => s + (n !== i && b?.type === 'text' ? String(b.text || '').length : 0), 0);
+    const f = FIT[tool]; if (f && size(text, data) >= WHOLE_UNDER) { const out = f(text, data); if (out && size(out.text, out.data) < size(text, data)) { text = out.text; data = out.data; done = true; } }
+    if (meta && i >= 0) { const out = fitAny(tool, text, data, meta); if (out && others < CHAT_MAX && (typeof meta.valid !== 'function' || meta.valid(out.data))) { text = out.text; data = out.data; done = true; } }
+    return done ? { ...result, content: i >= 0 ? blocks.map((b, n) => (n === i ? { ...b, text } : b)) : blocks, structuredContent: data } : result;
+  } catch { return result; }
+}
+export function replySize(r) { try { const text = (Array.isArray(r?.content) ? r.content : []).reduce((s, b) => s + (b?.type === 'text' ? String(b.text || '').length : 0), 0), data = r?.structuredContent ? JSON.stringify(r.structuredContent).length : 0; return { text, data, all: text + data }; } catch { return { text: 0, data: 0, all: 0 }; } }
+
+export function cardDataOn(accountId, env = (typeof process !== 'undefined' ? process.env?.HERMOSO_CARD_META : '')) { const v = String(env || '').split(',').map((x) => x.trim()).filter(Boolean); return v.includes('all') || (!!accountId && v.includes(String(accountId))); }
+export function cardDataAside(r) {
+  const d = r?.structuredContent; if (!isObj(d) || !isObj(d.hermosoCards) || r.isError) return r;
+  const { hermosoCards, ...rest } = d; return { ...r, structuredContent: rest, _meta: { ...(r._meta || {}), hermosoCards } };
+}

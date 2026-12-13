@@ -7,6 +7,7 @@ import { envSetting } from './env-setting.mjs';
 import { youtubeFileJobInput, youtubeRefusalText, YOUTUBE_TRANSCRIPT_HELPS_JOBS } from './youtube-file-source.mjs';
 
 export const mcpCtx = new AsyncLocalStorage();
+export const zoneOfCall = (body) => { for (const m of Array.isArray(body) ? body : [body]) { const z = m?.params?._meta?.['openai/userLocation']?.timezone; if (typeof z === 'string' && z.length <= 64) return z; } return ''; };
 
 export const API_BASE = (envSetting('API_BASE') || 'https://app.hermoso.ai').replace(/\/+$/, '');
 const TOKEN = envSetting('TOKEN') || '';
@@ -32,10 +33,11 @@ export const ENV_PREFIX = 'HERMOSO';
 export const toolCtx = new AsyncLocalStorage();
 
 export const brandScope = new AsyncLocalStorage();
-const scopedBrand = (p) => {
-  const b = brandScope.getStore()?.brand;
-  return typeof b === 'string' && b.trim() && !/^\/api\/apple-ads\//.test(String(p || '')) ? b.trim() : '';
+const scopedBrand = () => {
+  const b = brandScope.getStore()?.brand || toolCtx.getStore()?.quoteBrand;
+  return typeof b === 'string' && b.trim() ? b.trim() : '';
 };
+const brandWord = (p) => (/^\/api\/apple-ads\//.test(String(p || '')) ? 'brand' : 'brandId');
 const scopedAccount = () => { const a = toolCtx.getStore()?.account; return typeof a === 'string' && a.trim() ? a.trim() : ''; };
 const withAccountScope = (p) => {
   const a = scopedAccount();
@@ -43,9 +45,10 @@ const withAccountScope = (p) => {
   return `${p}${String(p).includes('?') ? '&' : '?'}account=${encodeURIComponent(a)}`;
 };
 export const withBrandScope = (p) => {
-  const b = scopedBrand(p);
-  if (!b || /[?&]brandId=/.test(String(p))) return withAccountScope(p);
-  return withAccountScope(`${p}${String(p).includes('?') ? '&' : '?'}brandId=${encodeURIComponent(b)}`);
+  const b = scopedBrand();
+  const w = brandWord(p);
+  if (!b || new RegExp(`[?&]${w}=`).test(String(p))) return withAccountScope(p);
+  return withAccountScope(`${p}${String(p).includes('?') ? '&' : '?'}${w}=${encodeURIComponent(b)}`);
 };
 
 let _selfHeaders = null;
@@ -57,6 +60,7 @@ function headers(extra = {}) {
   const tool = toolCtx.getStore()?.tool || '';
   const h = { 'Content-Type': 'application/json', ...(prof ? { 'x-hermoso-user': prof } : {}), ...(own ? { 'x-hermoso-owner': own } : {}), ...(tool ? { 'x-hermoso-tool': tool } : {}), ...extra };
   if (ctx) h['x-hermoso-inproc'] = '1';
+  { let z = ctx ? ctx.tz || '' : ''; if (!ctx) { try { z = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch { z = ''; } } if (/^[A-Za-z][A-Za-z0-9_+\-/]{1,62}$/.test(z)) h['x-hermoso-agent-tz'] = z; }
   if (ctx?.clientIp && /^[0-9a-fA-F.:]{3,64}$/.test(String(ctx.clientIp))) h['x-hermoso-client-ip'] = String(ctx.clientIp);
   if (ctx?.ua) h['x-hermoso-client-ua'] = String(ctx.ua).replace(/[^\x20-\x7e]/g, '').slice(0, 300);
   else h['x-hermoso-local'] = '1';
@@ -68,7 +72,7 @@ function headers(extra = {}) {
   return h;
 }
 
-export const CLI_PKG = 'hermoso@0.1.725';
+export const CLI_PKG = 'hermoso@0.1.726';
 export const SIGN_IN_HINT = `Not signed in. Run \`npx -y ${CLI_PKG} auth login\` (it opens a browser; on a machine with none, add --device for a link and a code), or set HERMOSO_TOKEN to an agent key (hmk_…) created at app.hermoso.ai on the MCP & CLI tab, under Terminal & API keys.`;
 export const signedOut = () => !mcpCtx.getStore() && !TOKEN && !/^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:|\/|$)/.test(API_BASE);
 export function signInMessage(status, body, msg, isSignedOut = signedOut()) {
@@ -96,7 +100,8 @@ async function unwrap(res, { read = false } = {}) {
   try {
     const sib = body && typeof body === 'object' ? Number(body.creditsUsed) : NaN;
     const inner = !read && body && body.data && typeof body.data === 'object' && !Array.isArray(body.data) ? Number(body.data.creditsUsed) : NaN;
-    const c = Number.isFinite(sib) ? sib : inner;
+    const head = Number(res?.headers?.get?.('x-hermoso-charged') || NaN);
+    const c = head > 0 ? head : Number.isFinite(sib) ? sib : inner;
     const st = toolCtx.getStore(); if (st && Number.isFinite(c) && c > 0) st.apiCharged = (st.apiCharged || 0) + c;
   } catch {}
   return body && Object.prototype.hasOwnProperty.call(body, 'data') ? body.data : body;
@@ -216,8 +221,12 @@ async function fetchWriteOnce(url, init) {
 }
 
 export async function apiPost(p, body = {}) {
+  const st = toolCtx.getStore();
+  if (st?.allowDuplicate === true && body && typeof body === 'object' && !Array.isArray(body) && body.allowDuplicate === undefined) body = { ...body, allowDuplicate: true };
   const res = await fetchWrite(`${API_BASE}${withBrandScope(p)}`, { method: 'POST', headers: headers(), body: JSON.stringify(body) });
-  return unwrap(res);
+  const out = await unwrap(res);
+  if (st && out && typeof out === 'object' && out.alreadyRunning && typeof out.alreadyRunning === 'object' && out.alreadyRunning.jobId) (st.alreadyRunning ||= []).push(out.alreadyRunning);
+  return out;
 }
 
 export async function apiPatch(p, body = {}) {
@@ -249,8 +258,8 @@ async function fetchStoreSuffix() {
   return w.storeSuffix;
 }
 export async function storeSuffix() {
-  const scope = brandScope.getStore();
-  if (scope && scopedBrand('/api/workspace')) {
+  const _tc = toolCtx.getStore(), scope = brandScope.getStore() || (_tc?.quoteBrand ? _tc : null);
+  if (scope && scopedBrand()) {
     if (scope._storeSuffix === undefined) scope._storeSuffix = await fetchStoreSuffix();
     return scope._storeSuffix;
   }
@@ -361,7 +370,8 @@ export async function submitJob(type, input, { label = '' } = {}) {
     throw quoteStopError();
   }
   const idem = st?.idemKey ? { idempotencyKey: `${st.idemJobKey}.${(st.idemJobs = (st.idemJobs || 0) + 1)}`, toolIdemKey: st.idemKey } : {};
-  return apiPost('/api/jobs', { type, input, label, ...idem });
+  const ask = st?.callId && /^[A-Za-z0-9_.:-]{4,80}$/.test(st.callId) ? { askId: st.callId } : {};
+  return apiPost('/api/jobs', { type, input, label, ...idem, ...ask });
 }
 export async function getJob(id) { return apiGet(`/api/jobs/${encodeURIComponent(id)}`); }
 export const JOB_READ_GRACE_MS = 12_000;
@@ -401,6 +411,7 @@ export function jobMissMessage(id) {
 export async function pollJob(id, { intervalMs = 3000, timeoutMs = 10 * 60 * 1000, onTick, getJobFn = getJob, graceMs = JOB_MISS_GRACE_MS } = {}) {
   const startedAt = Date.now();
   const deadline = startedAt + timeoutMs;
+  let lastJob = null;
   let missSince = null;
   for (;;) {
     let job;
@@ -414,10 +425,10 @@ export async function pollJob(id, { intervalMs = 3000, timeoutMs = 10 * 60 * 100
       if (Date.now() > deadline) throw Object.assign(new Error('Render timed out — check `hermoso jobs get ' + id + '`'), { jobId: id });
       continue;
     }
-    onTick?.(job);
+    onTick?.(job); lastJob = job;
     if (job.status === 'done') return { job, result: jobResult(job) };
     if (job.status === 'error') throw Object.assign(new Error(job.error || 'Render failed'), { _viaApi: true, ...(job.errorMeta?.videoChoice && typeof job.errorMeta.videoChoice === 'object' ? { videoChoice: job.errorMeta.videoChoice, status: 402 } : {}), ...(job.errorMeta?.buy && typeof job.errorMeta.buy === 'object' && job.errorMeta.buy.pack ? { buy: job.errorMeta.buy, status: 402 } : {}), ...(job.errorMeta?.welcomeClaim && typeof job.errorMeta.welcomeClaim === 'object' && job.errorMeta.welcomeClaim.url ? { welcomeClaim: { credits: Number(job.errorMeta.welcomeClaim.credits) || 0, url: String(job.errorMeta.welcomeClaim.url) }, status: 402 } : {}) });
-    if (Date.now() > deadline) throw Object.assign(new Error('Render timed out — check `hermoso jobs get ' + id + '`'), { jobId: id });
+    if (Date.now() > deadline) throw Object.assign(new Error('Render timed out — check `hermoso jobs get ' + id + '`'), { jobId: id, job: lastJob });
     await new Promise(r => setTimeout(r, Math.min(intervalMs, Math.max(50, deadline - Date.now()))));
   }
 }

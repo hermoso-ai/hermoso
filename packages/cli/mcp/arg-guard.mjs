@@ -10,6 +10,15 @@ export function argGuardMode(v = (typeof process !== 'undefined' ? process.env?.
   const s = String(v || '').trim().toLowerCase();
   return s === 'reject' || s === 'off' || s === 'warn' ? s : 'typo';
 }
+const PRODUCT_KEY = /^products?$|^product[_-]?(photo|image|url|name)s?$/i;
+const PRODUCT_INSTEAD = Object.freeze({
+  edit_image: 'edit_image changes the picture you give it and cannot bring in a product photo. To put the product in, call generate_image with refImages: [this picture, the product photo] and say the change in prompt.',
+  resize_ad: 'resize_ad keeps the ad as it is, its product included. To change the product first, call generate_image with refImages: [this ad, the product photo], then resize the result.',
+});
+export function productInstead(tool, unknown = []) {
+  const k = (Array.isArray(unknown) ? unknown : []).find((x) => PRODUCT_KEY.test(x));
+  return k && PRODUCT_INSTEAD[tool] ? `Nothing was run and nothing was charged: \`${k}\` is not something ${tool} can use. ${PRODUCT_INSTEAD[tool]} If the picture already shows the right product, call again without \`${k}\`.` : '';
+}
 export function argGuardRefuses(mode, unknown = [], declared = []) {
   if (!unknown.length || mode === 'off' || mode === 'warn') return false;
   if (mode === 'reject') return true;
@@ -75,6 +84,70 @@ export function didYouMean(key, declared = []) {
   return bd <= Math.max(2, Math.floor(k.length / 3)) ? best : '';
 }
 
+const _flagWord = (k) => String(k || '').toLowerCase().replace(/[^a-z]/g, '');
+const ASK_STRONG = /^(is|as|do|just|only|please)*(dry(run)?|noop|whatif|simulat(e|ed|ion)|(test|trial|mock|preview|validat(e|ion)|check|estimate|quote|price|cost|simulation)(run|only|mode|first)|(get|show|check|return|calc|calculate|estimate|only|tell)(the|me|my)?(cost|price|pricing|quote|estimate|credits)s?(only|first)?|(cost|price|credit)s?(check|estimate|quote|preview)|readonly|(dont|donot|do?not|no|skip|without)(run|running|post|posting|publish|publishing|send|sending|execute|executing|submit|submitting|spend|spending|charge|charging|delete|deleting))(run|only|mode)?$/;
+const ASK_WEAK = new Set(['preview', 'test', 'testing', 'istest', 'validate', 'validation', 'check', 'price', 'pricing', 'cost', 'costs', 'quote', 'estimate', 'draft', 'isdraft', 'asdraft', 'saveasdraft', 'draftmode', 'justpreview', 'onlypreview', 'justtest', 'sandbox', 'rehearse', 'rehearsal', 'mock', 'trial', 'practice', 'pretend', 'demo']);
+const ASK_NEGATED = new Set(['execute', 'publish', 'published', 'publishnow', 'send', 'sendnow', 'post', 'postnow', 'live', 'golive', 'commit', 'apply', 'run', 'submit', 'confirm', 'confirmed', 'proceed', 'forreal']);
+const ASK_MODE_KEYS = new Set(['mode', 'runmode', 'executionmode', 'executemode', 'status', 'action', 'intent']);
+const _isNo = (v) => v === undefined || v === null || v === false || v === 0 || (typeof v === 'string' && /^(false|0|no|off|none|null|undefined|)$/i.test(v.trim()));
+const _isYes = (v) => v === true || v === 1 || (typeof v === 'string' && /^(true|1|yes|on)$/i.test(v.trim()));
+const _near = (w) => w.length >= 6 && ['dryrun', 'getcost', 'validateonly', 'previewonly', 'quoteonly'].some((s) => lev(w, s) <= 1) || w === 'dryrn';
+export const saysNotForReal = (key) => { const w = _flagWord(key); return !!w && (ASK_STRONG.test(w) || _near(w)); };
+const SURE = /^(is)?(dryrun|getcost|validateonly|validationonly|simulate|simulateonly|simulation)$/;
+export const surelyNotForReal = (key, value) => ruleOn() && SURE.test(_flagWord(key)) && _isYes(value);
+const ruleOn = () => !/^(off|0|false)$/i.test(String((typeof process !== 'undefined' && process.env?.HERMOSO_NOT_FOR_REAL) || '').trim());
+export function notForReal(key, value) {
+  const w = _flagWord(key);
+  if (!w || !ruleOn()) return false;
+  if (ASK_STRONG.test(w) || _near(w)) return !_isNo(value);
+  if (ASK_WEAK.has(w)) return _isYes(value);
+  if (ASK_NEGATED.has(w)) return value === false || (typeof value === 'string' && /^(false|no)$/i.test(value.trim()));
+  if (ASK_MODE_KEYS.has(w) && typeof value === 'string') { const v = _flagWord(value); return ASK_STRONG.test(v) || _near(v) || ASK_WEAK.has(v); }
+  return false;
+}
+export const asksPrice = (key) => /cost|price|pricing|quote|estimate|credit/.test(_flagWord(key));
+export function unheardNotForReal(raw, parsed, depth = 0) {
+  if (!raw || typeof raw !== 'object' || depth > 5) return [];
+  const out = [];
+  if (Array.isArray(raw)) {
+    if (parsed !== undefined && (!Array.isArray(parsed) || parsed.length !== raw.length)) return [];
+    raw.slice(0, 200).forEach((v, i) => out.push(...unheardNotForReal(v, parsed === undefined ? undefined : parsed[i], depth + 1)));
+    return [...new Set(out)];
+  }
+  const heard = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : null;
+  if (parsed !== undefined && !heard) return [];
+  for (const k of Object.keys(raw)) {
+    if (depth === 0 && (k.startsWith('_') || META_ARGS.includes(k))) continue;
+    const has = !!heard && Object.prototype.hasOwnProperty.call(heard, k);
+    if (!has && notForReal(k, raw[k])) out.push(k);
+    else if (raw[k] && typeof raw[k] === 'object') out.push(...unheardNotForReal(raw[k], has ? heard[k] : undefined, depth + 1));
+  }
+  return [...new Set(out)];
+}
+export function namedArgKeys(schema) {
+  if (!schema || typeof schema !== 'object') return [];
+  if (typeof schema.safeParse !== 'function') { const pr = schema.properties && typeof schema.properties === 'object' ? schema.properties : null; if (pr) return Object.keys(pr); if (schema.type === 'object') return []; return Object.keys(schema); }
+  const d = schema._zod?.def || schema._def || {}, shape = typeof schema.shape === 'object' ? schema.shape : typeof d.shape === 'function' ? d.shape() : d.shape;
+  if (shape && typeof shape === 'object') return Object.keys(shape);
+  return d.innerType || d.in || d.schema ? namedArgKeys(d.innerType || d.in || d.schema) : [];
+}
+export function askedOnly(schema, raw, parsed) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return [];
+  const named = new Set(namedArgKeys(schema));
+  return [...new Set([...unheardNotForReal(Object.fromEntries(Object.entries(raw).filter(([k]) => !named.has(k))), {}), ...unheardNotForReal(raw, parsed)])];
+}
+export function notForRealNote(tool, keys = [], declared = [], { cost = '' } = {}) {
+  const name = tool || 'this tool', many = keys.length > 1;
+  const keepBack = /^(post_to_|post_x_|schedule_post)/.test(name) && keys.some((k) => /draft|publish|post|send|live/.test(_flagWord(k)) && !/^(dont|donot|no|skip|without)/.test(_flagWord(k)) && !asksPrice(k));
+  const price = keys.some(asksPrice), has = (k) => (Array.isArray(declared) && declared.includes(k) ? k : '');
+  const instead = price ? has('get_cost') || has('dryRun') || has('dry_run') || has('validateOnly') : has('dryRun') || has('dry_run') || has('validateOnly') || has('previewOnly') || has('get_cost');
+  return `NOTHING WAS DONE: ${name} did not run, so nothing was posted, sent, changed or charged. ${keys.map((k) => `\`${k}\``).join(' and ')} ${many ? 'ask' : 'asks'} for ${price ? 'a price' : 'a trial run'}, not the real thing, and ${name} does not take ${many ? 'them' : 'it'}.`
+    + (cost ? ` ${cost}` : '')
+    + (keepBack ? ' To keep the post as a draft, use manage_post_drafts; to have it go out later, use schedule_post.' : instead ? ` For that, call it with ${instead}: true.` : '')
+    + ` To do it for real, get the user's yes first, then call it again without ${keys.map((k) => `\`${k}\``).join(' and ')}.`;
+}
+export const notForRealData = (keys = []) => ({ error: 'nothing_done', nothingDone: true, askedOnly: [...keys] });
+
 export function unknownArgsNote(tool, unknown = [], declared = [], { rejected = false } = {}) {
   if (!unknown.length) return '';
   const named = unknown.map((k) => { const m = didYouMean(k, declared); return `\`${k}\`${m ? ` (did you mean \`${m}\`?)` : ''}`; }).join(', ');
@@ -88,7 +161,27 @@ export const ARG_RENAMES = Object.freeze({
   call_tool: Object.freeze({ arguments: 'args', params: 'args', parameters: 'args', input: 'args' }),
   upload_file: Object.freeze({ filename: 'name', fileName: 'name', file_name: 'name' }),
 });
+const POST_WORDS = ['message', 'text', 'caption', 'content', 'body'], isPostTool = (t) => /^(post_to_[a-z_]+|schedule_post)$/.test(String(t || ''));
+export function postArgRenames(tool, declared, args) {
+  if (!isPostTool(tool) || !Array.isArray(declared) || !args || typeof args !== 'object' || Array.isArray(args)) return [];
+  const has = (k) => Object.prototype.hasOwnProperty.call(args, k), out = [];
+  const to = ['message', 'text'].find((k) => declared.includes(k));
+  if (to && !has(to)) { const from = POST_WORDS.filter((k) => has(k) && !declared.includes(k) && typeof args[k] === 'string'); if (from.length === 1) out.push({ from: from[0], to }); }
+  if (has('imageUrl') && !declared.includes('imageUrl') && declared.includes('imageUrls') && !has('imageUrls') && typeof args.imageUrl === 'string') out.push({ from: 'imageUrl', to: 'imageUrls', as: 'list' });
+  if (has('imageUrls') && !declared.includes('imageUrls') && declared.includes('imageUrl') && !has('imageUrl') && Array.isArray(args.imageUrls) && args.imageUrls.length === 1) out.push({ from: 'imageUrls', to: 'imageUrl', as: 'one' });
+  return out;
+}
+export function settleAccountsArg(tool, args) {
+  if (tool !== 'schedule_post' || !args || typeof args !== 'object' || args.accounts == null) return args;
+  let a = args.accounts; const ch = Array.isArray(args.channels) ? args.channels.filter((c) => typeof c === 'string') : typeof args.channels === 'string' ? [args.channels] : [];
+  if ((typeof a === 'string' || Array.isArray(a)) && ch.length === 1) a = { [ch[0]]: a };
+  if (!a || typeof a !== 'object' || Array.isArray(a)) return args;
+  let changed = a !== args.accounts; const o = {};
+  for (const [k, v] of Object.entries(a)) { if (typeof v === 'string' && v !== 'all') { o[k] = v.split(',').map((x) => x.trim()).filter(Boolean); changed = true; } else o[k] = v; }
+  return changed ? { ...args, accounts: o } : args;
+}
 export function argRenames(tool, declared, args) {
+  const posts = postArgRenames(tool, declared, args); if (posts.length) return posts;
   const map = ARG_RENAMES[String(tool || '')];
   if (!map || !Array.isArray(declared) || !args || typeof args !== 'object' || Array.isArray(args)) return [];
   const out = [];
@@ -102,7 +195,7 @@ export function argRenames(tool, declared, args) {
 export function applyArgRenames(args, renames = []) {
   if (!renames.length) return args;
   const c = { ...args };
-  for (const { from, to } of renames) { c[to] = c[from]; delete c[from]; }
+  for (const { from, to, as } of renames) { c[to] = as === 'list' ? [c[from]] : as === 'one' ? c[from][0] : c[from]; delete c[from]; }
   return c;
 }
 export const RENAMED_ARGS_SYM = Symbol.for('hermoso.renamedArgs');
@@ -113,10 +206,12 @@ export function renamedArgsNote(tool, renames = []) {
 
 export const BRAND_ARG_KEYS = Object.freeze(['brand', 'brandId', 'brand_id']);
 export const CALL_BRAND_SYM = Symbol.for('hermoso.callBrand');
+export const CALL_BRAND_TOOLS = Object.freeze(['generate_image', 'generate_video', 'render_ad', 'make_template_ad', 'make_motion_film', 'make_thumbnail', 'generate_avatar', 'edit_image', 'clone_static', 'resize_ad', 'headline_variants', 'hook_variants', 'multiply_ad', 'make_static_ads', 'edit_video', 'add_subtitles', 'dub_video', 'upscale_video', 'reframe_video', 'post_edit', 'stitch_video', 'generate_voice']);
 const _brandVal = (v) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, 120) : '');
 export function callBrandPlan(tool, declared, args, { profileBrand = false } = {}) {
   if (!Array.isArray(declared) || !args || typeof args !== 'object' || Array.isArray(args)) return null;
-  if (/apple_ads/.test(String(tool || ''))) return null;
+  if (/apple_ads/.test(String(tool || ''))) { const b = declared.includes('brand') ? '' : _brandVal(args.brand); return b ? { brand: b, drop: ['brand'] } : null; }
+  if (CALL_BRAND_TOOLS.includes(String(tool || '')) && !profileBrand) declared = declared.filter((k) => k !== 'brand');
   const sent = BRAND_ARG_KEYS.filter((k) => Object.prototype.hasOwnProperty.call(args, k) && !declared.includes(k));
   if (!sent.length) return null;
   const vals = [...new Set(sent.map((k) => _brandVal(args[k])).filter(Boolean))];

@@ -1,3 +1,4 @@
+import { connectLinksText } from './connect-links.mjs';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { ResourceTemplate } from '@modelcontextprotocol/sdk/server/mcp.js';
@@ -119,6 +120,8 @@ export const CLAUDE_APP_HOST_RE = /claude-?ai\b/i;
 export const CLAUDE_APP_UA_RE = /^Claude-User\b/i;
 export const claudeAppHost = ({ client, ua } = {}) =>
   CLAUDE_APP_HOST_RE.test(String(client ?? '')) || CLAUDE_APP_HOST_RE.test(String(ua ?? '')) || CLAUDE_APP_UA_RE.test(String(ua ?? ''));
+export const claudeAppScopeBlocks = ({ app, directory } = {}) => !!(directory || (app && app !== 'create'));
+export const CREATE_APP_TOOLS = Object.freeze(['show_ad_results', 'library_app_data', 'schedule_post_from_app']);
 export const claudeAppOn = ({ env = process.env, client, ua, widgetHost, scoped } = {}) =>
   !widgetHost && !scoped && String(env?.[CLAUDE_APP_ENV] ?? '').trim() === '1' && claudeAppHost({ client, ua });
 
@@ -126,6 +129,7 @@ const ICON_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" wi
   + '<g stroke="currentColor" stroke-width="1.33">'
   + [0, 45, 90, 135].map((r) => `<ellipse cx="10" cy="6" rx="2.6" ry="5.2" transform="rotate(${r} 10 10)"/>`).join('')
   + '</g><circle cx="10" cy="10" r="1.3" fill="currentColor"/></svg>';
+export const APP_MARK_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="512" height="512"><rect x="0" y="0" width="100" height="100" rx="24" fill="#FC734D"></rect><g transform="translate(20,20) scale(0.6)"><g fill="#FFFFFF" fill-opacity="0.94"><ellipse cx="50" cy="30" rx="13" ry="27" transform="rotate(0 50 50)"></ellipse><ellipse cx="50" cy="30" rx="13" ry="27" transform="rotate(45 50 50)"></ellipse><ellipse cx="50" cy="30" rx="13" ry="27" transform="rotate(90 50 50)"></ellipse><ellipse cx="50" cy="30" rx="13" ry="27" transform="rotate(135 50 50)"></ellipse></g><circle cx="50" cy="50" r="9" fill="#FC734D"></circle></g></svg>';
 export const ENTRY_ICON = Object.freeze({ src: 'data:image/svg+xml;base64,' + Buffer.from(ICON_SVG).toString('base64'), mimeType: 'image/svg+xml', sizes: ['any'] });
 
 const APP_STYLE = String.raw`<style>
@@ -164,7 +168,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
 .bsw{position:relative;display:inline-flex;align-items:center;gap:8px;max-width:100%;height:34px;padding:0 10px 0 5px;border-radius:10px;font-weight:600}
 .bsw.multi:hover{background:var(--card)}
 .bsw .bm{flex:none;width:24px;height:24px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;overflow:hidden;background:var(--card2);color:var(--accent)}
-.bsw .bm img{width:100%;height:100%;object-fit:contain;background:#fff}.bsw .bm svg{width:18px;height:18px}
+.bsw .bm img{width:100%;height:100%;object-fit:contain;background:#fff}.bsw .bm svg{width:24px;height:24px}
 .bsw .bn{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bsw .chev{flex:none;color:var(--muted);display:inline-flex}.bsw .chev svg{width:14px;height:14px}
 .bsw select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:var(--cur);font-size:16px}
@@ -173,8 +177,9 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
 .tright{display:flex;align-items:center;gap:2px;flex:none;margin-left:auto}
 .bal{display:inline-flex;align-items:center;gap:7px;height:28px;padding:0 10px;border-radius:999px;font-size:12.5px;font-weight:600;color:var(--fg);background:var(--card);border:1px solid var(--line);margin-right:4px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .bal i{width:7px;height:7px;border-radius:2px;background:var(--cta);transform:rotate(45deg)}
-@media (max-width:560px){.brand{max-width:none;flex:1}.tabs{order:3;justify-content:flex-start;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -12px;padding:0 12px;width:calc(100% + 24px);flex:none;-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent)}.tabs::-webkit-scrollbar{display:none}.tab{flex:none}.bal{margin-right:0}}
+@media (max-width:660px){.brand{max-width:none;flex:1}.tabs{order:3;justify-content:flex-start;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -12px;padding:0 12px;width:calc(100% + 24px);flex:none;-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent)}.tabs::-webkit-scrollbar{display:none}.tab{flex:none}.bal{margin-right:0}}
 .tab{border:0;background:transparent;color:var(--muted);border-radius:8px;height:32px;padding:0 11px;font-weight:500}
+@media (min-width:661px) and (max-width:719px){.tabs{flex-wrap:nowrap;gap:0}.tab{padding:0 clamp(5px,calc((100vw - 500px)/22),9px);white-space:nowrap}.brand{max-width:clamp(84px,calc(100vw - 510px),170px)}.bal{margin-right:0;padding:0 8px}}
 .tab:hover{color:var(--fg);background:var(--card)}
 .tab[aria-selected=true]{color:var(--fg);background:var(--card2)}
 .btn,.seg button,.chip{border:1px solid var(--ring);background:transparent;color:var(--fg);border-radius:999px;padding:4px 11px}
@@ -1867,7 +1872,7 @@ const APP_SCRIPT = String.raw`<script>
 </script>`;
 
 export const LIBRARY_APP_HTML = ('<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">\n'
-  + APP_STYLE + '</head><body>\n' + APP_BODY + '\n' + APP_SCRIPT + '</body></html>').replace('%%BLOOM%%', ICON_SVG.replace(/'/g, '"').replace('width="20" height="20"', 'width="34" height="34"')).replace('%%GEIST%%', GEIST_LATIN_WOFF2_B64);
+  + APP_STYLE + '</head><body>\n' + APP_BODY + '\n' + APP_SCRIPT + '</body></html>').replace('%%BLOOM%%', APP_MARK_SVG.replace('width="512" height="512"', 'width="34" height="34"')).replace('%%GEIST%%', GEIST_LATIN_WOFF2_B64);
 
 export const LIBRARY_APP_URI = `ui://hermoso/library-${createHash('sha1').update(LIBRARY_APP_HTML).digest('hex').slice(0, 10)}.html`;
 const LIBRARY_ANY_HASH = 'ui://hermoso/library-{hash}.html';
@@ -1893,7 +1898,7 @@ export const neutralNote = (t) => {
   return s.slice(0, 240);
 };
 
-export const PANEL_HIDDEN_JOB_TYPES = Object.freeze(['dbretention', 'heavyusage', 'storagemeter', 'warecretention', 'zrpurge', 'landretry', 'ledgerrepair', 'convwatch', 'posttrack', 'blogsyndicate', 'postfailmail', 'branddraftrepair', 'cctrack', 'ccpayout', 'ccnotify', 'shopifykeepalive', 'shopredact', 'latelanding', 'storysweep', 'ttpublicurl', 'whatsappcoexsync', 'purge', 'agentidle', 'welcomewait', 'agentsetupmail', 'uploadretention', 'postedmediaretention', 'storagesweep', 'miniappretention', 'connectordrift', 'modelwatch', 'specwatch', 'faceassetsweep', 'searchvis', 'mcpcanary', 'welcomeads', 'lifecycleedu', 'connhealth', 'chargednothing', 'badoutcome', 'reviewask', 'emailfeedback', 'weeklyposts', 'winback', 'commentpoll', 'agentwatch', 'mcpidle', 'phonemeter', 'journeywatch', 'journeysynth', 'freetrialmail', 'nntmail']);
+export const PANEL_HIDDEN_JOB_TYPES = Object.freeze(['seorecheck', 'dbretention', 'heavyusage', 'storagemeter', 'warecretention', 'zrpurge', 'landretry', 'ledgerrepair', 'convwatch', 'posttrack', 'blogsyndicate', 'postfailmail', 'branddraftrepair', 'cctrack', 'ccpayout', 'ccnotify', 'shopifykeepalive', 'shopredact', 'latelanding', 'storysweep', 'ttpublicurl', 'whatsappcoexsync', 'purge', 'agentidle', 'welcomewait', 'agentsetupmail', 'uploadretention', 'postedmediaretention', 'storagesweep', 'miniappretention', 'connectordrift', 'modelwatch', 'specwatch', 'faceassetsweep', 'searchvis', 'mcpcanary', 'welcomeads', 'lifecycleedu', 'connhealth', 'chargednothing', 'badoutcome', 'reviewask', 'emailfeedback', 'weeklyposts', 'winback', 'commentpoll', 'agentwatch', 'mcpidle', 'phonemeter', 'journeywatch', 'journeysynth', 'freetrialmail', 'nntmail']);
 export const RENDER_JOB_TYPES = Object.freeze(['image', 'video', 'avatar', 'twin', 'stitch', 'slideshow', 'videoedit', 'reframe', 'upscale', 'videobg', 'angles', 'dub', 'lineswap', 'voiceswap', 'motion', 'multiply', 'motionmoving', 'clipper', 'subtitles', 'explainer', 'thumbnail', 'clonestatic', 'singingad', 'templatead', 'videofinish', 'fixbeat', 'hypermotion', 'postedit', 'repurpose', 'repurposeimage', 'draftfinish', 'insertscene', 'reangle', 'reanglefinal', 'reanglestill', 'layerize', 'productmove', 'faceswapvideo', 'track', 'model3d', 'latelanding', 'watch', 'postrefill', 'weekplan']);
 export const isRenderJob = (j) => !!j && (typeof j.render === 'boolean' ? j.render : RENDER_JOB_TYPES.includes(j.type));
 export const liveRenderCount = (jobs) => (Array.isArray(jobs) ? jobs.filter((j) => isRenderJob(j) && (j.status === 'queued' || j.status === 'running')).length : 0);
@@ -2137,11 +2142,13 @@ export function libraryPayload(reads = {}, { view = 'library', origins = [], pro
       const ORDER = { channels: 0, ads: 1, data: 2 };
       out.connections = ids.map((p) => {
         const c = on.get(p); const info = providerInfo(p);
-        return { provider: p, name: info.name, group: info.group, connected: !!c, label: c?.agentLabel ? clip(c.agentLabel, 80) : '', needsReconnect: !!(c && (c.scopeDrift?.status === 'missing' || /error|expired|invalid/i.test(String(c.status || '')))), connectUrl: tpl.replace('{provider}', encodeURIComponent(p)) };
+        return { provider: p, name: info.name, group: info.group, connected: !!c, label: c?.agentLabel ? clip(c.agentLabel, 80) : '', needsReconnect: !!(c && (c.needsReconnect === true || (Array.isArray(c.deadAccounts) && c.deadAccounts.length) || c.scopeDrift?.status === 'missing' || /error|expired|invalid/i.test(String(c.status || '')))), ...(c && Array.isArray(c.deadAccounts) && c.deadAccounts.length === 1 && c.deadAccounts[0].name ? { label: clip(`Reconnect ${c.deadAccounts[0].name}`, 80) } : {}), connectUrl: tpl.replace('{provider}', encodeURIComponent(p)) + (c && Array.isArray(c.deadAccounts) && c.deadAccounts.length === 1 ? `&reconnect=${encodeURIComponent(c.deadAccounts[0].id)}` : '') };
+      }).map((c) => {
+        if (c.connected && !c.needsReconnect) delete c.connectUrl; if (!c.label) delete c.label; if (!c.needsReconnect) delete c.needsReconnect; return c;
       }).sort((a, b) => (ORDER[a.group] - ORDER[b.group]) || (Number(b.connected) - Number(a.connected)) || a.name.localeCompare(b.name));
       out.channels = [...new Set(out.connections.filter((c) => c.connected).flatMap((c) => CHANNELS_OF[c.provider] || []))].filter((id) => id !== 'google_business').map((id) => ({ id, label: CHANNEL_LABEL[id] }));
       try { out.connectionsUrl = `${new URL(tpl.replace('{provider}', 'x')).origin}/#connectors`; } catch {}
-      out.adPlatforms = Object.entries(ADS_PLATFORMS).filter(([, P]) => ids.includes(P.provider)).map(([k, P]) => ({ platform: k, label: P.label, provider: P.provider, connected: on.has(P.provider), connectUrl: tpl.replace('{provider}', encodeURIComponent(P.provider)) }));
+      out.adPlatforms = Object.entries(ADS_PLATFORMS).filter(([, P]) => ids.includes(P.provider)).map(([k, P]) => ({ platform: k, label: P.label, provider: P.provider, connected: on.has(P.provider), ...(on.has(P.provider) ? {} : { connectUrl: tpl.replace('{provider}', encodeURIComponent(P.provider)) }) }));
       if (view === 'home') out.connectCard = homeConnectCard(out.connections, d.channelOrder);
     }
   }
@@ -2246,7 +2253,7 @@ function resultItem(x, { abs, picture, poster, own }) {
     ...(notices.length ? { notices } : {}),
   };
 }
-export const libraryText = (p) => {
+export const libraryText = (p, more = {}) => {
   const bits = [];
   if (p.brand?.name) bits.push(`Profile: ${p.brand.name}.`);
   if (Array.isArray(p.items)) bits.push(p.items.length ? `${p.items.length} Library asset${p.items.length === 1 ? '' : 's'}, newest first.` : 'The Library is empty.');
@@ -2259,6 +2266,7 @@ export const libraryText = (p) => {
   if (Array.isArray(p.connections)) bits.push(`${p.connections.filter((c) => c.connected).length} of ${p.connections.length} accounts connected.`);
   if (Array.isArray(p.ads)) bits.push(p.ads.length ? `${p.ads.reduce((n, g) => n + g.campaigns.length, 0)} ad campaigns across ${[...new Set(p.ads.map((g) => g.label))].join(', ')}.` : 'No ad platform is connected.');
   if ('profile' in p) bits.push(p.profile ? `Saved profile: ${p.profile.name}.` : 'No profile saved yet.');
+  if (p.view === 'setup' && more.links) bits.push(more.links);
   const notes = Object.entries(p.notes || {}); const reasons = [...new Set(notes.map(([, v]) => v))];
   if (notes.length && reasons.length === 1) bits.push(`${notes.map(([k]) => k).join(', ')} could not be read: ${reasons[0]}`);
   else for (const [k, v] of notes) bits.push(`${k} could not be read: ${v}`);
@@ -2426,6 +2434,7 @@ async function readResults(jobIds, urls, call, extra) {
   return { items: [...items, ...urls.map((url) => ({ url }))] };
 }
 
+export const CLAUDE_RESULTS_DESC = "Show the user an image or video in this chat, one or several: the picture is drawn and the video plays right here. Call it once for every render, as soon as the render starts (it shows the progress and then the finished result in the same place) or when the finished file comes back. Pass the job ids the renders returned and/or finished media URLs. A link alone neither shows nor plays in this app. Also use it when the user asks to see or play something already made. Read-only: it starts no render and posts nothing.";
 const READ_ONLY_HINTS = Object.freeze({ readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false });
 const appMeta = () => ({ ui: { resourceUri: LIBRARY_APP_URI } });
 const APP_ONLY = Object.freeze({ ui: { visibility: ['app'] } });
@@ -2641,7 +2650,7 @@ function buildLibraryToolDefs() {
 }
 
 export function registerLibraryApp(server, deps) {
-  const { resourceMeta, origins = [], proxyBase = '', abs = (u) => u, call = async () => null, prefs = null, markHomeConnectCard = null } = deps || {};
+  const { resourceMeta, origins = [], proxyBase = '', abs = (u) => u, call = async () => null, prefs = null, markHomeConnectCard = null, recordUse = null, connectIds = [] } = deps || {};
   const host = deps?.host === 'claude' ? 'claude' : 'chatgpt';
   const meta = libraryResourceMeta(resourceMeta, origins, host);
   const description = meta['openai/widgetDescription'];
@@ -2651,6 +2660,15 @@ export function registerLibraryApp(server, deps) {
     { description, mimeType: LIBRARY_APP_MIME, _meta: meta },
     async (uri) => ({ contents: [{ uri: String(uri), mimeType: LIBRARY_APP_MIME, text: LIBRARY_APP_HTML, _meta: meta }] }));
 
+  if (deps?.renderCard) {
+    const { uri, mime, html } = deps.renderCard, rmeta = libraryResourceMeta((d, o) => resourceMeta('The ad, image or video being made in this chat: its progress, then the finished result, which plays here.', o), origins, host);
+    delete rmeta['openai/ui'];
+    rmeta.ui = { ...rmeta.ui, prefersBorder: false }; rmeta['openai/widgetPrefersBorder'] = false;
+    const read = async (u) => { try { deps.renderCard.loaded?.(); } catch {} return { contents: [{ uri: String(u || uri), mimeType: mime, text: html, _meta: rmeta }] }; };
+    server.registerResource('hermoso-render-card', uri, { description: rmeta['openai/widgetDescription'], mimeType: mime, _meta: rmeta }, read);
+    server.registerResource('hermoso-render-card-any-hash', new ResourceTemplate('ui://hermoso/render-{hash}.html', { list: undefined }), { mimeType: mime, _meta: rmeta }, read);
+  }
+
   try {
     const low = server.server;
     if (low && typeof low.registerCapabilities === 'function') low.registerCapabilities({ experimental: { 'openai/settings': { ...EXT_SETTINGS_CAPABILITY } }, extensions: { 'openai/settings': { ...EXT_SETTINGS_CAPABILITY } } });
@@ -2659,15 +2677,23 @@ export function registerLibraryApp(server, deps) {
   const payloadOpts = { origins, proxyBase, abs };
   const picture = (u) => { try { return origins.includes(new URL(u).origin) ? u : (proxyBase ? proxyBase + encodeURIComponent(u) : ''); } catch { return ''; } };
   const defs = libraryToolDefs();
-  const withAccount = (sections) => (host === 'claude' && sections.includes('brands') ? [...sections, 'account'] : sections);
+  const withProfile = (sections) => (sections.includes('brands') && !sections.includes('brand') ? [...sections, 'brand'] : sections);
+  const withAccount = (sections) => (host === 'claude' && sections.includes('brands') ? [...withProfile(sections), 'account'] : withProfile(sections));
   const answer = async (args, extra, sections, view, more = {}) => {
     const reads = await readSections(withAccount(sections), call, extra, { prefs, host });
     const payload = { ...libraryPayload(reads, { view, ...payloadOpts }), surface: more.surface || 'panel', ...(more.payload || {}) };
-    return { content: [{ type: 'text', text: libraryText(payload) }], structuredContent: payload };
+    const cd = reads.connectors && !reads.connectors.error ? reads.connectors.data || {} : null;
+    const links = cd ? connectLinksText({ tpl: typeof cd.connectLink === 'string' && cd.connectLink.includes('{provider}') ? cd.connectLink : 'https://app.hermoso.ai/?connect={provider}', offered: [...(Array.isArray(cd.providers) ? cd.providers : []), ...connectIds], connected: (cd.connectors || []).filter((c) => c && c.status !== 'revoked').map((c) => c.provider), info: providerInfo }) : '';
+    return { content: [{ type: 'text', text: libraryText(payload, { links }) }], structuredContent: payload };
   };
   const fail = (text) => ({ content: [{ type: 'text', text }], isError: true });
   const handles = {};
-  const reg = (name, fn) => { handles[name] = server.registerTool(name, defs[name], fn); };
+  const counted = (name, fn) => (typeof recordUse !== 'function' || name === EXT_DATA_TOOL || name === EXT_MENTIONS_TOOL ? fn : async (args, extra) => {
+    try { const r = await fn(args, extra); recordUse(name, !r?.isError); return r; } catch (err) { recordUse(name, false); throw err; }
+  });
+  const defOf = (name) => (host === 'claude' && name === EXT_RESULTS_TOOL ? { ...defs[name], title: 'Show the result', description: CLAUDE_RESULTS_DESC } : defs[name]);
+  const only = Array.isArray(deps.only) && deps.only.length ? deps.only : null;
+  const reg = (name, fn) => { if (!only || only.includes(name)) handles[name] = server.registerTool(name, defOf(name), counted(name, fn)); };
 
   reg(EXT_HOME_TOOL, async (args, extra) => {
     const out = await answer(args, extra, ['brand', 'brands', 'library', 'jobs', 'prefs', 'connectors'], 'home');
@@ -2837,7 +2863,9 @@ export function registerLibraryApp(server, deps) {
   reg(EXT_DRAFT_TOOL, async (args, extra) => {
     const domain = String(args?.domain || '').trim(); const description = String(args?.description || '').trim();
     if (!domain && !description) return fail('Pass a website (`domain`) or a `description`.');
-    const r = await call(EXT_DELEGATES[EXT_DRAFT_TOOL], { ...(domain ? { domain } : { description }), ...(args?.replace === true ? { save: true } : {}) }, extra);
+    const cur = args?.replace === true ? (await call('get_brand', {}, extra).catch(() => null))?.structuredContent : null;
+    const was = cur?.brand?.name || cur?.name || '';
+    const r = await call(EXT_DELEGATES[EXT_DRAFT_TOOL], { ...(domain ? { domain } : { description }), ...(args?.replace === true ? { save: true, ...(was ? { replace: was } : {}) } : {}) }, extra);
     if (!r) return fail('Drafting a profile is not available on this connection.');
     if (r.isError) return { ...r, content: [{ type: 'text', text: neutralNote(textOfResult(r)) }] };
     const p = r.structuredContent || {};

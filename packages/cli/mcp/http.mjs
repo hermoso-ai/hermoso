@@ -2,20 +2,21 @@ import { randomUUID, createHash, createHmac, randomBytes, timingSafeEqual } from
 import { createRequire } from 'node:module';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { envSetting } from './env-setting.mjs';
-import { withToolListCache } from './list-cache.mjs';
+import { withToolListCache, warmListedSchemas } from './list-cache.mjs';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { SUPPORTED_PROTOCOL_VERSIONS, LATEST_PROTOCOL_VERSION, ListToolsRequestSchema, CallToolRequestSchema } from '@modelcontextprotocol/sdk/types.js';
 import { Server as LowLevelServer } from '@modelcontextprotocol/sdk/server/index.js';
-import { registerTools, warmFocusedScopes, MCP_INSTRUCTIONS, instructionsFor, parseToolScope, DEFAULT_TOOL_GROUPS, anonDiscoveryGroups, widgetHostScope, withFirstRunLine, firstRunOffers } from './tools.mjs';
-import { chatgptExtRequested } from './openai-extensions.mjs';
+import { registerTools, warmFocusedScopes, MCP_INSTRUCTIONS, instructionsFor, parseToolScope, DEFAULT_TOOL_GROUPS, anonDiscoveryGroups, widgetHostScope, withFirstRunLine, firstRunOffers, recallClaudeCard, setClaudeCardMemory } from './tools.mjs';
+import { chatgptExtRequested, claudeAppOn, claudeAppScopeBlocks } from './openai-extensions.mjs';
 import { CURATED_SCOPES, isCuratedToken, mcpPathScope } from './directory-curated.mjs';
-import { mcpCtx, connectedProviders, CLI_PKG } from './client.mjs';
+import { mcpCtx, connectedProviders, zoneOfCall, CLI_PKG } from './client.mjs';
 import { serveModernFactory } from './era-2026-serve.mjs';
 import { installAnswerStates } from './answer-states.mjs';
 import { isReadOnlyGrant, readOnlyToolServer } from './grant-scope.mjs';
 
 const PKG_VERSION = (() => { const r = createRequire(import.meta.url); for (const p of ['../cli/package.json', '../package.json']) { try { const v = r(p).version; if (v) return v; } catch {} } return '0.0.0'; })();
-export function mountRemoteMcp(app, { verifyBearer, publicBaseUrl, onSessionStart = null, onSessionEnd = null, onAnonDiscovery = null, onFirstCall = null, onConnectEvent = null, firstRunFor = null, sessionSecret = null, selfhostRelay = null } = {}) {
+export function mountRemoteMcp(app, { verifyBearer, publicBaseUrl, onSessionStart = null, onSessionEnd = null, onAnonDiscovery = null, onFirstCall = null, onConnectEvent = null, firstRunFor = null, sessionSecret = null, selfhostRelay = null, claudeCardMemory = null } = {}) {
+  if (claudeCardMemory) setClaudeCardMemory(claudeCardMemory);
   const connectEvent = (req, evt) => { if (typeof onConnectEvent !== 'function') return; try { onConnectEvent({ ua: String(req?.headers?.['user-agent'] || '').slice(0, 160), ...evt }); } catch {} };
   if (envSetting('MCP_REMOTE') !== '1') return false;
   if (typeof verifyBearer !== 'function') {
@@ -44,7 +45,7 @@ export function mountRemoteMcp(app, { verifyBearer, publicBaseUrl, onSessionStar
   app.get(/^\/mcp\/.+\/\.well-known\/oauth-protected-resource\/?$/i, pathFormPrm((p) => p.replace(/\/\.well-known\/oauth-protected-resource\/?$/i, '')));
 
   if (!/^(0|off|false|no)$/i.test(String(process.env.MCP_SCOPE_WARM ?? ''))) {
-    const t = setTimeout(() => { warmFocusedScopes({ hosted: true }).then((r) => console.log(`[mcp-warm] focused scopes ready: ${r.defs} definitions, ${r.slices} slices, worst ${r.worstMs} ms, list built in ${r.buildMs} ms${r.error ? ` (stopped: ${r.error})` : ''}`)); }, 1500);
+    const t = setTimeout(() => { warmFocusedScopes({ hosted: true, warmDef: warmListedSchemas }).then((r) => console.log(`[mcp-warm] focused scopes ready: ${r.defs} definitions, ${r.slices} slices, worst ${r.worstMs} ms, list built in ${r.buildMs} ms${r.error ? ` (stopped: ${r.error})` : ''}`)); }, 1500);
     t.unref?.();
   }
   let cardPromise = null;
@@ -261,7 +262,7 @@ const inflightNameOf = (body) => { const msgs = Array.isArray(body) ? body : [bo
     const baseInstructions = instructionsFor(scope, { widgetHost });
     let firstRun = null;
     if (!restore && typeof firstRunFor === 'function' && user.accountId) {
-      try { firstRun = await Promise.race([Promise.resolve(firstRunFor({ accountId: user.accountId, brandKey: user.brandKey === true })).catch(() => null), new Promise((r) => { const t = setTimeout(() => r(null), 1500); if (t && typeof t.unref === 'function') t.unref(); })]); } catch { firstRun = null; }
+      try { firstRun = await Promise.race([Promise.resolve(firstRunFor({ accountId: user.accountId, brandKey: user.brandKey === true, userId: user.userId || null, client: hostName || '', ua: String(req.headers['user-agent'] || '').slice(0, 120) })).catch(() => null), new Promise((r) => { const t = setTimeout(() => r(null), 1500); if (t && typeof t.unref === 'function') t.unref(); })]); } catch { firstRun = null; }
     }
     firstRun = firstRun && typeof firstRun === 'object' && firstRun.fresh === true ? { ...firstRun, offer: firstRunOffers(baseInstructions) } : null;
     const server = withToolListCache(new McpServer({ name: 'hermoso', version: PKG_VERSION }, { instructions: withFirstRunLine(baseInstructions, firstRun) }));
@@ -272,7 +273,8 @@ const inflightNameOf = (body) => { const msgs = Array.isArray(body) ? body : [bo
       onsessioninitialized: (id) => { entry.lastSeen = Date.now(); sessions.set(id, entry); sweepSessions(); },
     });
     transport.onclose = () => { if (transport.sessionId) dropSession(transport.sessionId, 'transport closed'); };
-    entry = { restored: !!restore, transport, server, user, lastSeen: Date.now(), client: remembered, ua: String(req.headers['user-agent'] || '').slice(0, 120), src: srcOf(req), startedAt: Date.now(), listed: false, calls: 0, connectSeen: true, firstRun, chatgptFull };
+    entry = { restored: !!restore, transport, server, user, lastSeen: Date.now(), client: remembered, ua: String(req.headers['user-agent'] || '').slice(0, 120), src: srcOf(req), startedAt: Date.now(), listed: false, calls: 0, connectSeen: true, firstRun, chatgptFull, claudeApp: claudeAppOn({ client: remembered || hostName, ua: String(req.headers['user-agent'] || ''), widgetHost, scoped: claudeAppScopeBlocks(scope) }) };
+    if (entry.claudeApp) await recallClaudeCard(user.accountId || null);
     if (!restore && typeof onSessionStart === 'function') { try { onSessionStart({ accountId: user.accountId || null, userId: user.userId || null, client: entry.client, ua: entry.ua, src: entry.src }); } catch {} }
     if (entry.client && !restore) console.error(`[mcp-remote] client: ${entry.client}`);
     await server.connect(transport);
@@ -369,7 +371,7 @@ const inflightNameOf = (body) => { const msgs = Array.isArray(body) ? body : [bo
       if (!init && req.method === 'POST' && methodsOf(req.body).includes('server/discover')) {
         return res.status(400).json({ jsonrpc: '2.0', error: { code: -32000, message: 'Bad Request: this server speaks the initialize-based MCP revisions (2025-11-25 and earlier). Send initialize to open a session.' }, id: null });
       }
-      if (!init) return needSession(res);
+      if (!init) { try { const b = Array.isArray(req.body) ? req.body[0] : req.body; console.error(`[mcp-no-session] method=${String(b?.method || '').slice(0, 40)} tool=${String(b?.params?.name || '').slice(0, 60)} proto=${String(req.headers['mcp-protocol-version'] || '').slice(0, 16)} client=${String(b?.params?._meta?.['io.modelcontextprotocol/clientInfo']?.name || '').slice(0, 40)} ua=${String(req.headers['user-agent'] || '').slice(0, 60)}`); } catch {} return needSession(res); }
       entry = await openSession(req, res, { token, user });
       if (!entry) return;
     } else {
@@ -399,7 +401,7 @@ const inflightNameOf = (body) => { const msgs = Array.isArray(body) ? body : [bo
     for (const k of idKeys) inflight.set(k, rec);
     const free = () => { for (const k of idKeys) if (inflight.get(k) === rec) inflight.delete(k); release(); };
     res.once('close', free);
-    try { await mcpCtx.run({ token, remote: true, client: entry.client || '', chatgptFull: !!entry.chatgptFull, firstRun: entry.firstRun || null, accountId: entry.user?.accountId || null, ua: entry.ua || '', src: entry.src || '', clientIp: String(req.headers['cf-connecting-ip'] || String(req.headers['x-forwarded-for'] || '').split(',')[0] || req.socket?.remoteAddress || '').trim().slice(0, 64) }, () => entry.transport.handleRequest(req, res, req.body)); }
+    try { await mcpCtx.run({ token, remote: true, client: entry.client || '', claudeApp: !!entry.claudeApp, chatgptFull: !!entry.chatgptFull, firstRun: entry.firstRun || null, accountId: entry.user?.accountId || null, ua: entry.ua || '', src: entry.src || '', tz: zoneOfCall(req.body), clientIp: String(req.headers['cf-connecting-ip'] || String(req.headers['x-forwarded-for'] || '').split(',')[0] || req.socket?.remoteAddress || '').trim().slice(0, 64) }, () => entry.transport.handleRequest(req, res, req.body)); }
     finally { if (wall) clearTimeout(wall); free(); }
     for (const k of rpcCancelledIdKeys(req.body)) {
       const r = inflight.get(k);

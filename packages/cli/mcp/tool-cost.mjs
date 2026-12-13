@@ -8,13 +8,14 @@ export const CREATE_FREE_READS = Object.freeze([
   'view_images',
   'list_voices', 'delete_voice',
 ]);
-export const RESEARCH_FREE_READS = Object.freeze(['list_watch_findings', 'set_competitor_watch', 'find_company_contacts']);
+export const RESEARCH_FREE_READS = Object.freeze(['list_watch_findings', 'set_competitor_watch', 'find_company_contacts', 'set_ai_search_watch', 'ai_search_visibility_history', 'audit_url', 'apply_llms_txt_and_schema']);
 
 export const MODEL_TOOLS_ELSEWHERE = Object.freeze([
   'draft_brand',
   'draft_voice_agent', 'test_ai_reply', 'draft_email_reply', 'transcribe_call',
   'tidy_memory',
   'analyze_campaigns',
+  'seo_content_brief', 'write_and_publish_seo_post',
 ]);
 export const RESEARCH_TOOLS_ELSEWHERE = Object.freeze(['add_campaign_post', 'refresh_campaign_views']);
 

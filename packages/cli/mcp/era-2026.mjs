@@ -294,7 +294,8 @@ export function taskStatusOf(jobs) {
   if (jobs.some((j) => j === null)) return { status: 'failed', missing: true };
   const live = jobs.filter((j) => j.status === 'queued' || j.status === 'running');
   if (live.length) {
-    const p = Math.round(live.reduce((s, j) => s + (Number(j.progress) || 0), 0) / live.length);
+    if (live.length === 1 && live[0].timing?.say) return { status: 'working', message: `${live[0].timing.say}${live[0].timing.percent ? ` ${live[0].timing.percent}%.` : ''}` };
+    const p = Math.round((live.reduce((s, j) => s + (Number(j.progress) || 0), 0) / live.length) * 100);
     const stage = live.map((j) => j.stage).find(Boolean);
     return { status: 'working', message: `${live.some((j) => j.status === 'running') ? 'Rendering' : 'Queued'}${p ? ` (${p}%)` : ''}${stage ? `: ${String(stage).slice(0, 120)}` : ''}.` };
   }
@@ -312,7 +313,7 @@ function skillRoots() {
   const base = existsSync(path.join(server, 'package.json')) ? server : path.join(HERE, '..');
   return { cli: path.join(base, 'skills'), plugin: path.join(base, 'directory-plugin', 'skills'), mcpOnly: path.join(base, 'mcp-skills'), curated: path.join(base, 'directory-plugins') };
 }
-export const CURATED_SKILL_DIRS = Object.freeze({ 'directory-research': 'ad-research', 'directory-scheduler': 'social-scheduler', 'directory-scheduler-plugin': 'social-scheduler', 'directory-reports': 'ads-reporting', 'directory-creators': 'creator-campaigns', 'directory-launch': 'launch-your-business', 'directory-ads-manager': 'ads-manager' });
+export const CURATED_SKILL_DIRS = Object.freeze({ 'directory-research': 'ad-research', 'directory-scheduler': 'social-scheduler', 'directory-scheduler-plugin': 'social-scheduler', 'directory-reports': 'ads-reporting', 'directory-creators': 'creator-campaigns', 'directory-launch': 'launch-your-business', 'directory-ads-manager': 'ads-manager', 'directory-seo': 'seo-ai-search' });
 export const CURATED_SKILL_EXTRA = Object.freeze({ 'directory-scheduler': Object.freeze(['inbox-replies']) });
 const NAME_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 export function parseFrontmatter(text) {

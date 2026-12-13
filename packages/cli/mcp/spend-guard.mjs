@@ -76,22 +76,26 @@ export function quoteFromLegs(legs) {
   const sum = L.reduce((t, l) => t + (Number(l.priceCredits) > 0 ? Number(l.priceCredits) : Number(l.credits) > 0 ? Number(l.credits) : 0), 0);
   const hold = L.reduce((t, l) => t + (Number(l.credits) > 0 ? Number(l.credits) : 0), 0);
   if (!L.length) return { credits: 0, legs: L, free: true };
+  const after = L.map((l) => l.then).find((x) => x && Number(x.credits) > 0);
   const also = [...new Set(L.flatMap((l) => (Array.isArray(l.alsoBilled) ? l.alsoBilled : [])))];
-  return { credits: unpriced.length ? null : round1(sum), ...(hold > sum + 1e-9 && !unpriced.length ? { holdCredits: round1(hold) } : {}), ...(L.some((l) => l.basis === 'estimate') ? { estimate: true } : {}), legs: L, ...(unpriced.length ? { unpriced: [...new Set(unpriced.map((l) => l.label || 'a step'))] } : {}), ...(also.length ? { alsoBilled: also } : {}) };
+  return { credits: unpriced.length ? null : round1(sum), ...(after ? { then: { label: String(after.label || 'the next step').slice(0, 60), credits: Number(after.credits), ...(Number(after.seconds) > 0 ? { seconds: Number(after.seconds) } : {}), ...(after.followsOriginal ? { followsOriginal: true } : {}) }, ...(unpriced.length ? {} : { totalCredits: round1(sum + Number(after.credits)) }) } : {}), ...(hold > sum + 1e-9 && !unpriced.length ? { holdCredits: round1(hold) } : {}), ...(L.some((l) => l.basis === 'estimate') ? { estimate: true } : {}), legs: L, ...(unpriced.length ? { unpriced: [...new Set(unpriced.map((l) => l.label || 'a step'))] } : {}), ...(also.length ? { alsoBilled: also } : {}) };
 }
 export function jobQuoteLegs(q, { label = '', type = '' } = {}) {
+  if (q && q.free === true && !q.refused && Number(q.credits) === 0) return [];
   const credits = q && Number(q.credits) > 0 ? Number(q.credits) : null;
   const also = q && Array.isArray(q.alsoBilled) ? q.alsoBilled.map((x) => String(x || '').trim()).filter(Boolean).slice(0, 6) : [];
-  const one = { credits, ...(q && Number(q.priceCredits) > 0 ? { priceCredits: Number(q.priceCredits) } : {}), basis: credits != null ? 'hold' : 'actual', label: label || q?.label || type, ...(q && q.refused ? { refused: String(q.refused) } : {}), ...(also.length ? { alsoBilled: also } : {}) };
-  const parts = credits != null && !(Number(q.priceCredits) > 0) && Array.isArray(q.parts) ? q.parts.filter((x) => x && Number(x.credits) > 0 && String(x.label || '').trim()) : [];
+  const one = { credits, ...(q && Number(q.priceCredits) > 0 ? { priceCredits: Number(q.priceCredits) } : {}), basis: credits != null ? (q.estimate ? 'estimate' : 'hold') : 'actual', label: label || q?.label || type, ...(q && q.refused ? { refused: String(q.refused) } : {}), ...(also.length ? { alsoBilled: also } : {}) };
+  const parts = credits != null && !(Number(q.priceCredits) > 0 && Number(q.priceCredits) !== credits) && Array.isArray(q.parts) ? q.parts.filter((x) => x && Number(x.credits) > 0 && String(x.label || '').trim()) : [];
   if (!parts.length || Math.abs(parts.reduce((t, x) => t + Number(x.credits), 0) - credits) > 0.05) return [one];
   return parts.map((x, i) => ({ credits: Number(x.credits), basis: 'hold', label: String(x.label).trim().slice(0, 90), ...(i === parts.length - 1 && also.length ? { alsoBilled: also } : {}) }));
 }
 const legLine = (l) => `${l.label || 'a step'}: ${Number(l.priceCredits) > 0 ? `${l.priceCredits}` : Number(l.credits) > 0 ? `${l.credits}` : 'its actual cost'}`;
 const alsoLine = (q) => (Array.isArray(q.alsoBilled) && q.alsoBilled.length ? ` Billed on top at their actual cost, a small read each: ${q.alsoBilled.join(', ')}.` : '');
+const wholeText = (tool, q) => `PRICE (nothing ran, nothing was charged): the finished video costs about ${Math.round(q.totalCredits)} credits in all${q.then.seconds ? (q.then.followsOriginal ? ` at ${q.then.seconds} seconds (a remake follows the original's length, so a longer one costs more)` : ` for ${q.then.seconds} seconds`) : ''}. That is the figure to tell the user. It is an estimate; the final charge is the actual cost. Inside it: planning about ${q.credits}, then the render about ${Math.round(q.then.credits)}. To run it, call again without get_cost, with an idempotency_key.`;
 export function quoteText(tool, q) {
   if (q.refused) return `NO PRICE (nothing ran, nothing was charged): ${tool} would not start: ${q.refused}`;
   if (q.free) return `PRICE (nothing ran, nothing was charged): ${tool} with these arguments spends no credits.`;
+  if (q.then && q.totalCredits) return wholeText(tool, q);
   if (q.credits == null) {
     const known = q.legs.filter((l) => Number(l.credits) > 0);
     const knownSum = round1(known.reduce((t, l) => t + (Number(l.priceCredits) > 0 ? Number(l.priceCredits) : Number(l.credits)), 0));

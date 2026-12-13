@@ -9,13 +9,13 @@ export const CHATGPT_ROSTER_FAMILIES = Object.freeze([
   'tiktok_ads',
   'x',
   'pinterest',
-  'telegram',
   'openai_ads',
   'google_analytics',
   'google_search_console',
   'threads',
 ]);
 export const CHATGPT_ROSTER_LEFT_OUT = Object.freeze([
+  'telegram',
   'google_tag_manager',
   'wordpress',
   'microsoft_ads',
@@ -64,5 +64,5 @@ export const CHATGPT_ROSTER_LEFT_OUT = Object.freeze([
   'wix',
   'woocommerce',
 ]);
-export const CHATGPT_ROSTER_DEMOTED = Object.freeze(["intercom","microsoft_onedrive","bluesky","google_tag_manager","wordpress"]);
+export const CHATGPT_ROSTER_DEMOTED = Object.freeze(["intercom","microsoft_onedrive","bluesky","google_tag_manager","wordpress","telegram"]);
 export const CHATGPT_ROSTER_META = Object.freeze({ cap: 1000, usageCollectedAt: "2026-11-23T23:59:49.590Z" });

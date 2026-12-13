@@ -138,6 +138,26 @@ export const DIRECTORY_CURATED_DEFS = Object.freeze({
   list_site_usage: R('Hosting usage this month', 'Reports this month\'s hosting usage for each hosted site: requests and bytes served, bytes stored, publishes and form sign-ups, the credits they come to, and the monthly cap. Read-only; no credits.'),
   set_site_spend_cap: W('Set a monthly hosting cap', 'Sets a monthly credit cap on the account\'s hosting usage: the owner is emailed at 80%, and at 100% every hosted site answers that it is paused until the cap is raised or removed, or the month turns. monthlyCredits null removes the cap. No credits.'),
   hermoso_tag_report: R('Site visits, sign-ups and revenue by source', 'Reports what the Hermoso tag recorded on the brand\'s website: visits, then leads, purchases and revenue, grouped by channel (default), source, medium, campaign, post, ad or landing page. Money stays in each currency, days are UTC, bots are excluded and counted, and test events are reported apart from the totals. from and to (YYYY-MM-DD) or days (up to 92) set the window. Read-only; no credits.'),
+
+  ai_search_visibility: R('Check whether AI answers name the brand', "Puts 1 to 10 buyer questions (or 8 drafted from the brand profile when none are given) to AI assistants with live web search, ChatGPT, Perplexity and Gemini among them, and records for each answer whether it names the brand, recommends it, its position among the brands named, the competitors named and the URLs cited, including whether any is the brand's own site. engines picks a subset. Answers come from each engine's API and approximate the consumer apps. An engine that fails is reported as failed and left out of the rates. For the brand's own site in Search Console, Google AI Overviews and AI Mode clicks and impressions are added. Uses Hermoso credits, each answer at its real cost; dryRun:true returns the estimate and runs nothing."),
+  ai_search_visibility_history: R('AI search visibility history', "Returns the brand's saved AI search visibility results: the mention, recommendation and citation rate per engine for each past check, oldest first, the weekly check's settings, and the last check in full. Read-only; no credits; it never runs a check."),
+  set_ai_search_watch: W('Set the weekly AI search check', "Turns the brand's weekly AI search visibility check on or off and sets its questions and engines; each weekly result is added to the history. Only what is passed changes, and turning it off keeps the history. Saving uses no credits; each weekly check uses Hermoso credits at its real cost, and dryRun:true returns that estimate and saves nothing. runNow:true runs the first check now."),
+  audit_url: R('Audit any page for search and AI answers', 'Audits any public web page, wherever it is hosted, for search engines and AI answers: title, description, canonical, hreflang, headings, indexability (meta robots, X-Robots-Tag, the robots.txt rule for that path and which search and AI crawlers may read it), sitemap, llms.txt, JSON-LD validity and the schema types to add, Open Graph, image alt text, internal links, page weight and how quotable the page is. Returns a score and a fix list ordered by priority. Read-only; no credits.'),
+  generate_llms_txt_and_schema: R('Write llms.txt and structured data', "Writes an llms.txt and JSON-LD structured data for a site from its own pages (the home page and a few key pages robots.txt allows) and, for the brand's own site, its profile: Organization or LocalBusiness and WebSite, FAQPage only from questions answered on a page, Product only where a page states a price. Types the site already has are not repeated. Returns the files, the install steps for the site's platform, and a filesId. Nothing is changed on the site. Reading the site uses no credits; the writing step uses Hermoso credits."),
+  apply_llms_txt_and_schema: W('Put llms.txt and structured data on a site', "Applies the files behind a filesId where an API allows it: a site hosted on Hermoso gets llms.txt and the structured data as a new version (the previous version stays one rollback away), and IndexNow and the Search Console sitemap are then notified; a linked WordPress site gets the site-wide structured data in a footer block, read back and undone if WordPress strips it. Shopify, Webflow, Wix and other platforms offer no API for these files, so it returns the files and that platform's install steps. It changes nothing unless the call includes confirm:true. No credits."),
+  seo_keyword_research: R('Find keywords with real search demand', "Finds keywords for a seed topic (seed, or up to 10 seeds) from the brand's connected accounts and its own site, grouped into topic clusters: Google Keyword Planner volumes when a Google Ads account is connected, Bing search counts when Bing Webmaster Tools is connected, the queries the site already appears for in Search Console, and topics from the site's sitemap. Every number says which of those it is, and each source is reported as used, empty, not connected, failed or skipped, never as zero. Intent per keyword is inferred from its words. country and language set the market. Read-only; no credits."),
+  seo_content_brief: R('Write a content brief for one keyword', "An AI model run by Hermoso AI writes a content brief for one keyword: search intent, title options, meta description, slug, an H2/H3 outline, questions to answer (each marked with where it came from), self-contained answer passages, the schema.org types to add, internal links from the brand's own sitemap, gaps in the pages compared and a word-count range. It first reads the brand's Search Console queries for the keyword, its related pages, and the competitorUrls passed or matching pages from the competitors in the brand profile, which are not Google's top results, as the brief says. Returns a briefId. Publishes nothing; uses Hermoso credits."),
+  write_and_publish_seo_post: W('Write an SEO blog post and publish it once approved', "Writes a blog post from a brief in the brand's voice and publishes it only after the user approves that exact draft. draft (the default): an AI model run by Hermoso AI writes it from briefId, or from keyword after a brief, and publishes nothing (Hermoso credits). revise saves the user's own edits as written; publish (draftId and approvalCode, after the user's yes) publishes it; track follows a post the user published (url); discard drops a draft. On publish or track the URL goes to IndexNow, Search Console and Bing where verified, with re-checks at day 7, 28 and 90."),
+  seo_post_performance: R('How the SEO posts are doing in search', "Lists the brand's SEO posts with each one's status, address and its day 7, 28 and 90 readings: Search Console impressions, clicks, average position, top queries, the numbers inside Google's AI features (AI Overviews, AI Mode) and Google's index status. id picks one post, and refresh:true with id takes a reading now from the site's own Search Console quota. A reading that could not be taken says why; it is never shown as zero. No credits."),
+  connect_page_to_search_console: W('Put a hosted site on Search Console', 'Adds a site hosted on Hermoso to the connected Google Search Console, serves its verification file (verificationFile: the google...html name Search Console shows under ownership verification), and once verified submits the sitemap and reads coverage and the top searches. siteUrl defaults to the custom domain, else the hermoso.page address. No credits.'),
+  post_to_wordpress: W('Publish a WordPress blog post', 'Creates a post on the connected WordPress site: title (required) and text (plain text or light markdown becomes WordPress blocks; HTML is sent as written), with status publish (default), draft, pending, private or future with a date, which WordPress schedules itself. The first image becomes the featured image and other images are placed in the body; categories and tags take names or ids, and a name the site lacks is created and named in the reply. excerpt and slug are optional. An over-long title is refused, never cut. Returns the post and its address. No credits.'),
+  post_to_webflow: W('Publish a Webflow blog post', "Creates an item in the connected Webflow site's blog collection: title (required) and text (plain text or light markdown becomes rich text; HTML is sent as written), mapped onto the collection's own fields (slug, body, summary, cover image, search title and description where they exist). A part the collection has no field for is refused by name, never dropped. status publishes it or keeps it as a draft. Returns the item and its address. No credits."),
+  post_to_wix: W('Publish a Wix blog post', "Creates a post on the connected Wix site's blog: title (required, up to 200 characters) and text (plain text or light markdown becomes Wix rich content), with status publish (default), draft, or scheduled with a future date, which Wix schedules itself. The first image becomes the cover; tags and categories take names, and one the blog lacks is created. Over-long fields are refused, never cut. Returns Wix's own copy of the post with its address once live. No credits."),
+  search_console_url_inspection: R('Check whether Google has indexed a page', "Reads Google's live index status for one URL inside a Search Console property (siteUrl and inspectionUrl): the index verdict, coverage state, whether robots.txt allows it, the canonical Google chose against the one the page declares, the last crawl time and crawler, and rich-result and mobile verdicts. Google allows 2,000 inspections a day per property, from the site's own quota. Read-only; no credits."),
+  submit_search_console_sitemap: W('Submit a sitemap to Google', "Submits a sitemap to a Search Console property: siteUrl and feedpath, the sitemap's full URL. Resubmitting one already registered notifies Google again. The reply is read back from Google: whether the sitemap is registered, whether it has been processed, and its errors and warnings. No credits."),
+  submit_indexnow: W('Tell IndexNow search engines that pages changed', 'Notifies the IndexNow search engines (Bing, Yandex, Naver, Seznam.cz and Yep, in one submission) that pages on host were added, updated or deleted. Google does not take part in IndexNow. The key belongs to the site: key is the IndexNow key already published as a text file on the site, and Hermoso checks that file before submitting; keyLocation names it when it is not at the site root. urls are full URLs on host. No credits.'),
+  bing_webmaster_traffic: R('Bing clicks and impressions', "Reads Bing clicks and impressions over time for a Bing Webmaster Tools site (siteUrl): the whole site (mode site, the default), one page or every page under a directory (mode page or directory, with url). Bing's index is also what Copilot and ChatGPT web search read. Read-only; no credits."),
+  submit_bing_webmaster_urls: W('Submit URLs to Bing for indexing', "Submits new or changed URLs on a Bing Webmaster Tools site (siteUrl, urls) for Bing to crawl. The site's daily quota is read first and a batch that would exceed it is refused with the real number, never half-submitted; Bing takes at most 500 per batch. The reply reports Bing's quota counter before and after. No credits."),
   find_meta_audiences: R('Look up Meta targeting ids', 'Looks up the ids a Meta ad set targets: interests and behaviours (with audience size), places (countries, regions, cities, postal codes), languages, employers, job titles and schools. type selects what is searched and q the words. Read-only; no credits.'),
   preview_meta_ad: R('Preview a Meta ad by placement', 'Returns Meta\'s own preview links for an existing ad (adAccountId and adId) or creative, per placement (Facebook and Instagram feed, Stories, Reels and others), so the ad can be seen as people will see it before it runs. The links last 24 hours. Read-only; no credits.'),
   create_meta_campaign: W('Create a Meta campaign (paused)', 'Creates a campaign on a connected Meta ad account (adAccountId) with a name and objective, and optionally a daily budget in the ad account\'s own currency and a bid strategy. It is always created PAUSED and spends nothing until it is switched on. Special ad categories (credit, employment, housing, politics) are declared with specialAdCategories.'),
@@ -458,6 +478,16 @@ const DIRECTORY_FOCUSED = Object.freeze({
     'create_tiktok_ads_campaign', 'create_tiktok_ads_ad_group', 'create_tiktok_ads_ad', 'set_tiktok_ads_status',
     'set_tiktok_ads_budget', 'delete_tiktok_ads_object', 'upload_file',
   ]),
+  'directory-seo': Object.freeze([
+    'get_brand', 'hermoso_credits', 'list_connectors',
+    'ai_search_visibility', 'ai_search_visibility_history', 'set_ai_search_watch',
+    'audit_url', 'audit_page', 'generate_llms_txt_and_schema', 'apply_llms_txt_and_schema',
+    'seo_keyword_research', 'seo_content_brief', 'write_and_publish_seo_post', 'seo_post_performance',
+    'list_pages', 'get_page', 'publish_page', 'update_page',
+    'post_to_wordpress', 'post_to_shopify_blog', 'post_to_webflow', 'post_to_wix',
+    'list_search_console_sites', 'search_console_performance', 'search_console_url_inspection', 'connect_page_to_search_console',
+    'submit_search_console_sitemap', 'submit_indexnow', 'bing_webmaster_traffic', 'submit_bing_webmaster_urls',
+  ]),
 });
 
 export const SUITE_SET_ID = 'directory-suite';
@@ -763,7 +793,7 @@ export const CURATED_SPLITS = Object.freeze({
   archive_pinterest_ads_keywords: Object.freeze({ from: 'manage_pinterest_ads_keywords', set: Object.freeze({"action":"archive"}), params: Object.freeze(['adAccountId', 'keywordIds!']) }),
 });
 
-export const DIRECTORY_PLUGIN_TOKENS = Object.freeze(['directory-research', 'directory-scheduler-plugin', 'directory-reports', 'directory-creators', 'directory-launch', 'directory-ads-manager']);
+export const DIRECTORY_PLUGIN_TOKENS = Object.freeze(['directory-research', 'directory-scheduler-plugin', 'directory-reports', 'directory-creators', 'directory-launch', 'directory-ads-manager', 'directory-seo']);
 
 export const DIRECTORY_CURATED_TITLES = Object.freeze({
   'directory-research': 'Hermoso Ad Research',
@@ -774,6 +804,7 @@ export const DIRECTORY_CURATED_TITLES = Object.freeze({
   'directory-launch': 'Hermoso Launch Your Business',
   'directory-ads-manager': 'Hermoso Ads Manager',
   'directory-suite': 'Hermoso Marketing Suite',
+  'directory-seo': 'Hermoso SEO & AI Search',
 });
 
 export const MCP_INSTRUCTIONS_CURATED = Object.freeze({
@@ -827,6 +858,13 @@ export const MCP_INSTRUCTIONS_CURATED = Object.freeze({
     'Switching anything on, changing a budget, editing, and deleting work in two steps. The first call changes nothing: it returns a preview of exactly what will change, with a single-use code, and the change runs only when the same call is repeated with that code after the user approves it.',
     'Budgets and amounts are in each ad account\'s own currency, as the platform reports them. No tool here charges a card, funds an ad account or changes billing; the platforms bill the user directly.',
     'A tool for an ad account that is not connected answers with how to connect it in the Hermoso app.',
+  ].join('\n'),
+  'directory-seo': [
+    "Hermoso SEO & AI Search helps the user's own website get found in search engines and named in AI answers: whether AI assistants with web search name, cite or recommend the brand for the questions its buyers ask, audits of any public page, llms.txt and structured data, keyword research, content briefs, blog posts, and the reports and indexing requests of Google Search Console, Bing Webmaster Tools and IndexNow.",
+    "AI answers are read through each engine's API, so they approximate what a person sees in the consumer app; an engine that fails is reported as failed, and a number that could not be read is reported as not read, never as zero.",
+    'Content briefs, blog post drafts and the llms.txt and structured data are written by an AI model run by Hermoso AI; reports come from Google, Bing and the connected blogs as they report them.',
+    'Publishing or changing a page or a blog post, applying llms.txt or structured data, setting the weekly check, connecting a site to Search Console and submitting sitemaps or URLs work in two steps: the first call changes nothing and returns a preview of exactly what will change with a single-use confirmation code, and the change runs only when the call is repeated with that code after the user approves, or when the user accepts the confirmation form in clients that support MCP elicitation.',
+    'Checking AI answers, content briefs and post drafts use Hermoso credits, and the credit balance tool shows them; reading Search Console and Bing, publishing and submitting use none. A tool for an account that is not connected answers with how to connect it in the Hermoso app.',
   ].join('\n'),
   'directory-suite': [
     'Hermoso Marketing Suite works on the user\'s own marketing accounts: competitor research in public ad libraries and organic social posts; posts, schedules, comments and messages on the connected social accounts; campaign management and reporting on the user\'s own ad accounts (Meta, Google Ads, TikTok, LinkedIn, Microsoft Advertising, Pinterest, Reddit, X, ChatGPT Ads, Snapchat, Apple Ads and Amazon Ads); website analytics; creator campaigns; the user\'s website, domain and payments set-up on Hermoso hosting; their Shopify store; and their own connected mailbox.',
@@ -1392,6 +1430,7 @@ export const CURATED_SCOPES = Object.freeze({
   'directory-launch': 'hermoso.launch',
   'directory-ads-manager': 'hermoso.ads-manager',
   'directory-suite': 'hermoso.marketing-suite',
+  'directory-seo': 'hermoso.seo',
 });
 export const SCHEDULER_FIRST_NO_CHANNEL = 'Hermoso, help me connect my first social account so I can schedule posts';
 export const CURATED_CONSENT = Object.freeze({
@@ -1425,6 +1464,10 @@ export const CURATED_CONSENT = Object.freeze({
     line: 'It can build and manage campaigns on the Meta, Google Ads and TikTok ad accounts you connected. Everything is created paused, and switching a campaign on, changing a budget, editing or deleting is shown to you as a preview and runs only after you approve it. It never charges a card or changes billing.',
     first: 'Hermoso, which ad accounts do I have connected, and what campaigns are running on them?',
   }),
+  'directory-seo': Object.freeze({
+    line: 'It can check whether AI answers name your brand, audit your pages for search engines and AI answers, write llms.txt, structured data, briefs and blog posts, publish to your site and connected blogs, and submit pages to Google, Bing and IndexNow. Each publish and change is shown to you as a preview and runs only after you approve it.',
+    first: 'Hermoso, do AI answers recommend my brand when buyers ask about my category?',
+  }),
   'directory-suite': Object.freeze({
     line: 'It can research ads, publish and schedule posts, answer comments and messages, manage campaigns on your connected ad accounts, run creator campaigns, host your site, and work with your Shopify store and mailbox. Everything it would post, send, change or create is shown to you as a preview and runs only after you approve it. It never charges a card or changes billing.',
     first: 'Hermoso, which accounts do I have connected, and what is scheduled or running this week?',
@@ -1450,6 +1493,7 @@ export const MCP_PATH_ALIASES = Object.freeze({
   launch: 'directory-launch',
   'ads-manager': 'directory-ads-manager',
   suite: 'directory-suite',
+  'seo-ai-search': 'directory-seo',
   gemini: 'gemini',
   copilot: 'copilot',
   full: 'full',
@@ -1461,6 +1505,7 @@ export const MCP_PATH_ALIASES = Object.freeze({
   social: 'app-social',
   sites: 'app-sites',
   analytics: 'app-analytics',
+  seo: 'app-seo',
 });
 export const MCP_SCOPE_PATH_PREFIX = '/mcp/s/';
 const MCP_SCOPE_SEG_RE = /^[a-z0-9][a-z0-9_,-]{0,199}$/i;

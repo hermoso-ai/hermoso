@@ -140,6 +140,11 @@ async function main() {
   const out = (label, data) => { if (flags.json) console.log(JSON.stringify(data, null, 2)); else console.log(label); };
   const absUrl = (u) => (u && u.startsWith('/') ? api.API_BASE + u : u);
 
+  if (['generate', 'gen', 'create', 'ads', 'research', 'competitors'].includes(group)) {
+    const { notForReal } = await import('../mcp/arg-guard.mjs');
+    const asked = Object.keys(flags).filter((k) => k !== 'json' && notForReal(k, flags[k]));
+    if (asked.length) return die(`NOTHING WAS DONE: \`hermoso ${group}\` has no ${asked.map((k) => `--${k}`).join(' or ')}, so nothing was made and nothing was charged. For the price first, run the tool itself: hermoso call <tool_name> --json '{…,"get_cost":true}' (hermoso tools lists them).`);
+  }
   try {
     switch (group) {
       case 'capabilities': case 'caps': {

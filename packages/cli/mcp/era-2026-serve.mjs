@@ -4,12 +4,12 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { withToolListCache } from './list-cache.mjs';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
-import { registerTools, instructionsFor, widgetHostScope, withFirstRunLine, firstRunOffers, canonToolGroups } from './tools.mjs';
+import { registerTools, instructionsFor, widgetHostScope, withFirstRunLine, firstRunOffers, canonToolGroups, recallClaudeCard } from './tools.mjs';
 import { curatedTokenOf } from './directory-curated.mjs';
 import { installAnswerStates } from './answer-states.mjs';
-import { mcpCtx, connectedProviders, getJob, apiPost } from './client.mjs';
+import { mcpCtx, connectedProviders, zoneOfCall, getJob, apiPost } from './client.mjs';
 import * as E from './era-2026.mjs';
-import { claudeAppHost } from './openai-extensions.mjs';
+import { claudeAppHost, claudeAppOn, claudeAppScopeBlocks } from './openai-extensions.mjs';
 import { isReadOnlyGrant, readOnlyToolServer } from './grant-scope.mjs';
 import { CONFIRM_ARG as DIR_CODE_ARG, CONFIRM_TTL_MS as DIR_CODE_TTL_MS, spendCode as spendDirCode } from './directory-confirm.mjs';
 
@@ -75,7 +75,7 @@ export function serveModernFactory(deps) {
       const baseInstructions = instructionsFor(scope, { widgetHost });
       let firstRun = null;
       if (typeof firstRunFor === 'function' && user.accountId) {
-        try { firstRun = await Promise.race([Promise.resolve(firstRunFor({ accountId: user.accountId, brandKey: user.brandKey === true })).catch(() => null), new Promise((r) => { const t = setTimeout(() => r(null), 1500); t.unref?.(); })]); } catch { firstRun = null; }
+        try { firstRun = await Promise.race([Promise.resolve(firstRunFor({ accountId: user.accountId, brandKey: user.brandKey === true, userId: user.userId || null, client, ua })).catch(() => null), new Promise((r) => { const t = setTimeout(() => r(null), 1500); t.unref?.(); })]); } catch { firstRun = null; }
       }
       firstRun = firstRun && typeof firstRun === 'object' && firstRun.fresh === true ? { ...firstRun, offer: firstRunOffers(baseInstructions) } : null;
       const instructions = withFirstRunLine(baseInstructions, firstRun);
@@ -85,7 +85,8 @@ export function serveModernFactory(deps) {
       const [a, b] = InMemoryTransport.createLinkedPair();
       const inner = new Client({ name: 'hermoso-era-2026-bridge', version: PKG_VERSION }, { capabilities: {} });
       await Promise.all([server.connect(a), inner.connect(b)]);
-      const entry = { server, inner, user, client, ua, src: srcOf(req), scope, instructions, firstRun, chatgptFull, widgetHost, tokenHash, startedAt: Date.now(), listed: false, calls: 0, toolIndex: null, skills: null };
+      const entry = { server, inner, user, client, ua, src: srcOf(req), scope, instructions, firstRun, chatgptFull, widgetHost, claudeApp: claudeAppOn({ client, ua, widgetHost, scoped: claudeAppScopeBlocks(scope) }), tokenHash, startedAt: Date.now(), listed: false, calls: 0, toolIndex: null, skills: null };
+      if (entry.claudeApp) await recallClaudeCard(user.accountId || null);
       slot.entry = entry;
       if (typeof onSessionStart === 'function') { try { onSessionStart({ accountId: user.accountId || null, userId: user.userId || null, client, ua, src: entry.src }); } catch {} }
       if (client) console.error(`[mcp-era] client: ${client} (2026-07-28)`);
@@ -97,7 +98,7 @@ export function serveModernFactory(deps) {
   }
 
   async function inner(e, req, token, method, params, { signal, timeout = 60_000, extraStore = {} } = {}) {
-    const store = { token, remote: true, client: e.client || '', chatgptFull: !!e.chatgptFull, firstRun: e.firstRun || null, accountId: e.user?.accountId || null, ua: e.ua || '', src: e.src || '', clientIp: String(req.headers['cf-connecting-ip'] || String(req.headers['x-forwarded-for'] || '').split(',')[0] || req.socket?.remoteAddress || '').trim().slice(0, 64), ...extraStore };
+    const store = { token, remote: true, client: e.client || '', claudeApp: !!e.claudeApp, chatgptFull: !!e.chatgptFull, firstRun: e.firstRun || null, accountId: e.user?.accountId || null, ua: e.ua || '', src: e.src || '', clientIp: String(req.headers['cf-connecting-ip'] || String(req.headers['x-forwarded-for'] || '').split(',')[0] || req.socket?.remoteAddress || '').trim().slice(0, 64), ...extraStore };
     e.inflight = (e.inflight || 0) + 1;
     try {
       if (e.closed) return { rpcError: { code: E.ERR.INTERNAL, message: 'This server was just refreshed; send the request again.' } };
@@ -108,7 +109,7 @@ export function serveModernFactory(deps) {
       return { rpcError: { code: E.ERR.INTERNAL, message: String(err?.message || err).slice(0, 300) } };
     } finally { e.inflight--; closeIfIdle(e); }
   }
-  const store = (e, req, token, extra = {}) => ({ token, remote: true, client: e.client || '', chatgptFull: !!e.chatgptFull, firstRun: e.firstRun || null, accountId: e.user?.accountId || null, ua: e.ua || '', src: e.src || '', ...extra });
+  const store = (e, req, token, extra = {}) => ({ token, remote: true, client: e.client || '', claudeApp: !!e.claudeApp, chatgptFull: !!e.chatgptFull, firstRun: e.firstRun || null, accountId: e.user?.accountId || null, ua: e.ua || '', src: e.src || '', tz: zoneOfCall(req?.body), ...extra });
 
   async function toolIndex(e, req, token) {
     if (e.toolIndex) return e.toolIndex;

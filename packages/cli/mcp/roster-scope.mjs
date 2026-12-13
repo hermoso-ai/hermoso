@@ -14,7 +14,7 @@ export const CAMPAIGN_PROFIT_ALSO = Object.freeze(['google_ads', 'openai_ads', '
 export const AD_CHANGE_TOOL_RE = /^(stage_ad_change|list_ad_changes|get_ad_change|confirm_ad_change|discard_ad_change|restage_ad_change)$/;
 export const AD_CHANGE_ALSO = Object.freeze(['google_ads', 'tiktok_ads', 'linkedin', 'microsoft_ads', 'pinterest_ads', 'reddit_ads', 'snapchat_ads', 'x_ads', 'apple_ads', 'openai_ads', 'amazon_ads', 'applovin_ads']);
 export const AUTOMATION_TOOL_RE = /^(list_automations|get_automation|set_automation_status|update_automation|delete_automation|automation_runs|test_automation|backtest_automation|automation_controls|manage_automation_templates|create_boost_automation)$/;
-export const ADS_OPS_TOOL_RE = /^(check_ad_account_health|list_ads_alerts|set_ad_campaigns_status|manage_ad_leads|campaign_result_metrics)$/;
+export const ADS_OPS_TOOL_RE = /^(check_ad_account_health|list_ads_alerts|set_ad_campaigns_status|manage_ad_leads|campaign_result_metrics|get_ad_account_conventions|set_ad_account_conventions)$/;
 export const NEVER_GATE = new Set([
   'search_meta_ads', 'search_google_ads', 'search_linkedin_ads', 'search_tiktok',
   'search_instagram', 'search_youtube', 'search_reddit', 'search_threads', 'fetch_social_data',

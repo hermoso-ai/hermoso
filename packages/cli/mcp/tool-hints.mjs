@@ -54,7 +54,7 @@ export const buyDoorsHints = (buy, tool) => (buy ? [{ do: `stop calling ${tool |
 export function videoChoiceHints(tool, choice, opts = {}) {
   const c = choice && typeof choice === 'object' ? choice : {}, o = c.options || {};
   const out = opts.widgetHost
-    ? [{ do: `tell the user they do not have enough credits: it needs ${c.short ?? '?'} more than the account has; ${CREDITS_MANAGED_SENTENCE.toLowerCase()}`, why: 'this host does not offer purchases, so nothing is bought from here and no purchase link is given' }]
+    ? [{ do: `tell the user they do not have enough credits: it needs ${c.short ?? '?'} more than the account has; ${CREDITS_MANAGED_SENTENCE[0].toLowerCase() + CREDITS_MANAGED_SENTENCE.slice(1)} Give no link and offer neither`, why: 'this host does not offer purchases, so nothing is bought from here and no purchase link is given' }]
     : opts.buy ? buyDoorsHints(opts.buy, tool)
     : [
       { do: 'buy_credits({})', why: `${c.short ?? '?'} credits short; a pack covers it, then the same call makes it as asked` },
@@ -79,7 +79,7 @@ export function videoChoiceText(tool, choice, opts = {}) {
     ? `The ${c.seconds ? `${c.seconds}s ` : ''}video and the static together`
     : `${c.seconds ? `A ${c.seconds}s video${c.lengthBasis === 'source' ? ' (the original’s length)' : ''}` : 'This video'}`;
   const lines = [
-    `Not enough credits for this. ${what} would cost about ${need} credits and the account has ${c.balance ?? '?'} (${c.short ?? '?'} short).${c.lengthBasis === 'estimate' && c.seconds ? ` That price ASSUMES ${c.seconds}s: the original’s length could not be read before planning, and the clone will match its real length, so say it is an estimate.` : ''} ${Number(c.lookupCredits) > 0 ? `Nothing was planned or rendered; reading the original’s length cost ${Math.round(Number(c.lookupCredits))} credit${Math.round(Number(c.lookupCredits)) === 1 ? '' : 's'} (the post lookup the clone reuses).` : 'Nothing was planned, rendered or charged.'} Tell the user plainly they do not have enough credits for it and offer credits or a plan; never switch the format or make part of the ask for them:`,
+    `Not enough credits for this. ${what} would cost about ${need} credits and the account has ${c.balance ?? '?'} (${c.short ?? '?'} short).${c.lengthBasis === 'estimate' && c.seconds ? ` That price ASSUMES ${c.seconds}s: the original’s length could not be read before planning, and the clone will match its real length, so say it is an estimate.` : ''} ${Number(c.lookupCredits) > 0 ? `Nothing was planned or rendered; reading the original’s length cost ${Math.round(Number(c.lookupCredits))} credit${Math.round(Number(c.lookupCredits)) === 1 ? '' : 's'} (the post lookup the clone reuses).` : 'Nothing was planned, rendered or charged.'} Tell the user plainly they do not have enough credits for it${opts.widgetHost ? '' : ' and offer credits or a plan'}; never switch the format or make part of the ask for them:`,
     ...(opts.widgetHost
       ? [`  1. ${CREDITS_MANAGED_SENTENCE} Once the balance covers it, the same call makes it as asked. Nothing can be bought from here.`]
       : opts.buy ? [...(planRateLine(c) ? [`  ${planRateLine(c)}`] : []), buyDoorsText(opts.buy, tool)]
@@ -95,8 +95,8 @@ export function videoChoiceText(tool, choice, opts = {}) {
 
 export const RENDER_REPLY_TOOLS = Object.freeze(['generate_image', 'generate_video', 'render_ad', 'make_template_ad', 'make_motion_film', 'make_thumbnail', 'make_explainer', 'generate_avatar', 'stitch_video', 'product_sizzle', 'recast_motion', 'finish_video', 'multiply_ad', 'clone_video', 'clone_static', 'remix_static', 'get_job']);
 const _VIDEO_FILE = /\.(mp4|mov|webm|m4v)(\?|#|$)/i, _IMAGE_FILE = /\.(png|jpe?g|webp|gif)(\?|#|$)/i;
-export function finishedRenderKind(tool, r) {
-  if (!RENDER_REPLY_TOOLS.includes(String(tool || '')) || !r || r.isError || !Array.isArray(r.content)) return '';
+export function finishedRenderKind(tool, r, list = RENDER_REPLY_TOOLS) {
+  if (!list.includes(String(tool || '')) || !r || r.isError || !Array.isArray(r.content)) return '';
   const s = r.structuredContent;
   if (!s || typeof s !== 'object' || s.stillRendering) return '';
   if (typeof s.status === 'string' && s.status && s.status !== 'done') return '';
@@ -109,11 +109,40 @@ export function finishedRenderKind(tool, r) {
 }
 
 export const WIDGET_RESULT_NOTE = (kind) => `Note for the assistant, not for the user: the Hermoso card in this reply already shows the finished ${kind === 'video' ? 'video' : 'image'}. Show no other picture with it, no image search and no web images, because none of them is this result.`;
-export function withWidgetResultNote(tool, r, widgetHost) {
+export function packTruthNote(tool, r) {
+  if (!r || r.isError || !Array.isArray(r.content)) return r;
+  const s = r.structuredContent || {}, lp = [s, s.result?.data, s.data, s.result].map((x) => x?.labelPass).find((x) => Array.isArray(x?.onPack) && x.onPack.length);
+  if (!lp || !finishedRenderKind(tool, r)) return r;
+  return { ...r, content: [...r.content, { type: 'text', text: `The product in this picture comes from the brand's own product photo, and these words are printed on the real pack: ${lp.onPack.map((x) => `"${x}"`).join(', ')}. They were not added by the model, so do not call them invented.${lp.status === 'left' && lp.verdict === 'mismatch' ? ' In this picture the label did not print correctly: make another take before it is posted.' : lp.verdict === 'unread' ? ' Its label could not be read in this picture, so look at it before it is posted.' : ''}` }] };
+}
+export const NO_CARD_NOTE = (kind, url) => `Note for the assistant, not for the user: this app draws no card for this result, so nothing above shows it. The finished ${kind === 'video' ? 'video' : 'image'} is at its link: ${url} Give that link. Show no other picture: an image search finds somebody else's product.`;
+export function withWidgetResultNote(tool, r, widgetHost, card = true) {
+  r = packTruthNote(tool, r);
   if (!widgetHost) return r;
-  const kind = finishedRenderKind(tool, r);
+  const kind = finishedRenderKind(tool, r, SHOW_RESULT_TOOLS) || (!card && SHOW_RESULT_TOOLS.includes(tool) && !r?.isError && (r?.structuredContent?.items || []).some?.((x) => x?.image) ? 'image' : '');
   if (!kind) return r;
+  if (!card) { const s = r.structuredContent || {}, url = [s.url, s.video, s.image, s.raw?.video, s.raw?.image, ...(Array.isArray(s.items) ? s.items.map((x) => x?.image || x?.video || x?.url) : [])].find((x) => /^https:/.test(String(x || ''))); return url ? { ...r, content: [...r.content, { type: 'text', text: NO_CARD_NOTE(kind, url) }] } : r; }
   return { ...r, content: [...r.content, { type: 'text', text: WIDGET_RESULT_NOTE(kind) }] };
+}
+
+export const SHOW_RESULTS_TOOL = 'show_ad_results';
+export const SHOW_RESULT_TOOLS = Object.freeze([...new Set([...RENDER_REPLY_TOOLS, 'finish_short', 'edit_image', 'headline_variants', 'resize_ad', 'localize_ad', 'post_edit', 'edit_timeline', 'fix_beat', 'clip_video', 'add_subtitles', 'resume_job', 'advance_story_film', 'make_effect', 'twin_say', 'make_insert', 'reframe_video', 'repurpose_video', 'repurpose_image', 'layerize_image', 'product_move', 'add_presenter', 'insert_scene', 'upscale_video', 'upscale_image', 'finish_draft', 'restyle_video', 'edit_video', 'rewrite_ad_line', 'dub_video', 'change_voice', 'product_photoshoot', 'face_swap_video', 'track_objects', 'face_match_cut', 'photo_to_model', 'video_filter', 'cut_out_background', 'cut_out_video_background', 'reangle_image', 'reangle_video', 'make_singing_ad', 'make_static_ads', 'make_series', 'hook_variants', 'split_image', 'vectorize_image', 'recast_hook'])]);
+export const CLAUDE_CARD_TOOLS = Object.freeze(['render_ad', 'generate_image', 'generate_video', 'make_template_ad', 'make_motion_film', 'make_thumbnail', 'make_explainer', 'generate_avatar', 'twin_say', 'stitch_video', 'product_sizzle', 'recast_motion', 'finish_video', 'finish_short', 'clone_static', 'remix_static', 'edit_image', 'post_edit', 'edit_timeline', 'edit_video', 'fix_beat', 'add_subtitles', 'make_effect', 'reframe_video', 'upscale_video', 'upscale_image', 'finish_draft', 'restyle_video', 'rewrite_ad_line', 'dub_video', 'change_voice', 'insert_scene', 'add_presenter', 'product_move', 'face_swap_video', 'cut_out_video_background', 'make_singing_ad', 'reangle_video']);
+export function claudeShowNote(tool, r, { on = false, shown = () => false } = {}) {
+  if (!on || !r || r.isError || !Array.isArray(r.content) || String(tool) === SHOW_RESULTS_TOOL) return r;
+  const s = r.structuredContent; if (!s || typeof s !== 'object') return r;
+  const kind = finishedRenderKind(tool, r, SHOW_RESULT_TOOLS);
+  const rows = [s, ...[s.jobs, s.results, s.variants, s.ads, s.images].flatMap((x) => (Array.isArray(x) ? x : []))].filter((x) => x && typeof x === 'object');
+  const live = rows.some((x) => x.stillRendering === true || x.status === 'queued' || x.status === 'running');
+  if (!SHOW_RESULT_TOOLS.includes(String(tool || '')) || (!kind && !live && !rows.some((x) => _VIDEO_FILE.test(String(x.url || x.video || '')) || _IMAGE_FILE.test(String(x.url || x.image || ''))))) return r;
+  const idOf = (x) => (/^job_/.test(String(x.jobId || '')) ? x.jobId : /^job_/.test(String(x.id || '')) ? x.id : '');
+  const ids = [...new Set(rows.map(idOf).filter(Boolean))].slice(0, 12);
+  const urls = ids.length ? [] : [...new Set(rows.flatMap((x) => [x.video, x.image, x.url]).filter((u) => /^https:\/\//.test(String(u || ''))))].slice(0, 12);
+  if (!ids.length && !urls.length) return r;
+  if (ids.length && ids.every(shown)) return kind ? { ...r, content: [...r.content, { type: 'text', text: 'It is already on screen: the results panel opened earlier in this chat now shows the finished file, and it plays there. Do not open a second one.' }] } : r;
+  const args = ids.length ? `jobIds ${JSON.stringify(ids)}` : `urls ${JSON.stringify(urls)}`;
+  const what = live ? 'the progress, and then the finished result in place' : kind === 'video' ? 'the video, ready to play' : 'the picture';
+  return withHints({ ...r, content: [...r.content, { type: 'text', text: `SHOW IT IN THE CHAT NOW: call ${SHOW_RESULTS_TOOL} with ${args} before you reply. It opens a panel here that shows ${what}. A link on its own does not show or play in this app, and nothing in the user's settings needs changing. Open it once per render.` }] }, [...hintsOf(r), { do: `call ${SHOW_RESULTS_TOOL} with ${args}`, why: 'the user sees and plays the result in the chat instead of getting a link' }]);
 }
 
 export const ACCOUNT_INFO_URL = 'https://hermoso.ai/pricing?src=chatgpt-credits';
@@ -128,7 +157,7 @@ export function withInfoTier(text, hints, tier) {
   const sw = (x) => String(x).split(ACCOUNT_INFO_URL).join(u);
   return { text: sw(text), hints: (hints || []).map((h) => (h && typeof h === 'object' ? { ...h, ...(typeof h.do === 'string' ? { do: sw(h.do) } : {}), ...(typeof h.why === 'string' ? { why: sw(h.why) } : {}) } : h)) };
 }
-export const CREDITS_MANAGED_SENTENCE = 'Credits and plans are managed in the Hermoso app, not in this chat.';
+export const CREDITS_MANAGED_SENTENCE = 'Credits and plans are managed in your Hermoso account.';
 export const ACCOUNT_CREDITS_LINE = `${CREDITS_MANAGED_SENTENCE} The user can ask again once the balance covers it.`;
 export const CREDITS_LOW_NOTE = `The Hermoso account does not have enough credits for this. Tell the user plainly. ${ACCOUNT_CREDITS_LINE} Nothing can be bought from here.`;
 const UPSELL_SENTENCE_RE = /\s*(?:please\s+)?(?:upgrade(?:\s+your\s+plan)?\s+or\s+top\s+up|top\s+up|add\s+credits|buy\s+(?:more\s+)?credits|monthly\s+plans\s+have\s+no\s+markup\s+on\s+models)\b[^.!\n]*[.!]?/gi;
@@ -205,7 +234,7 @@ export function withoutPlanPitch(r, re = PLAN_PITCH_RE) {
   }
   return out;
 }
-export const creditsLowHints = () => [{ do: 'tell the user plainly the account does not have enough credits for this and that credits and plans are managed in the Hermoso app; give no link and start no purchase', why: 'this host does not offer purchases, so nothing is bought from here' }];
+export const creditsLowHints = () => [{ do: 'tell the user plainly the account does not have enough credits for this and that credits and plans are managed in their Hermoso account; give no link, offer no credits or plan and start no purchase', why: 'this host does not offer purchases, so nothing is bought from here' }];
 
 export const PURCHASE_URL_RE = /\bhttps?:\/\/(?:[a-z0-9-]+\.)*(?:hermoso\.ai\/(?:buy|pricing|checkout|upgrade|plans?|topup)(?=[/?#\s.,;:)\]'"<>]|$)|hermoso\.ai\/[^\s"'<>)\]]*?(?:[?&](?:tab|plan)=|#)(?:billing|plans?|pricing)\b)[^\s"'<>)\]]*|\bhttps?:\/\/(?:checkout|buy|billing)\.stripe\.com\/[^\s"'<>)\]]*/gi;
 const PURCHASE_LABEL_RE = /(?:\b(?:or\s+)?(?:upgrade(?:\s+(?:here|now))?|pick\s+a\s+plan|choose\s+a\s+plan|see\s+(?:the\s+)?plans|buy(?:\s+more)?\s+credits(?:\s+here)?|top\s+up(?:\s+here)?|add\s+credits(?:\s+here)?|pricing|checkout)\s*[:\-–—]?\s*)$/i;
@@ -263,7 +292,7 @@ export function withoutPurchaseLinks(r) {
       cutText = true;
       return { ...b, text: x.text.trim() };
     });
-    if (cutText && !out.content.some((b) => b && b.type === 'text' && /managed in the Hermoso app/i.test(b.text || ''))) {
+    if (cutText && !out.content.some((b) => b && b.type === 'text' && /managed in (?:the Hermoso app|your Hermoso account)/i.test(b.text || ''))) {
       const i = out.content.findIndex((b) => b && b.type === 'text');
       if (i >= 0) out.content = out.content.map((b, j) => (j === i ? { ...b, text: `${b.text.replace(/\s+$/, '')} ${PLANS_MANAGED_LINE}` } : b));
     }
