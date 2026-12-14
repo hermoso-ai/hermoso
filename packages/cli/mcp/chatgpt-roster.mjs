@@ -58,6 +58,7 @@ export const CHATGPT_ROSTER_LEFT_OUT = Object.freeze([
   'taboola_ads',
   'trade_desk',
   'vercel',
+  'wati',
   'webflow',
   'wechat',
   'whop',

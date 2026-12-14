@@ -6,7 +6,7 @@ description: >-
   the user says "run a Reddit ad", "target these subreddits", "how are my Reddit ads doing", "build a Reddit Max
   campaign", "what should I bid on Reddit". NOT for: ads on other networks (hermoso-meta-ads, hermoso-tiktok-ads).
 argument-hint: "[what to advertise, the subreddits or interests, and a daily budget, or which campaign to read]"
-allowed-tools: Bash(hermoso *) Bash(npx -y hermoso@0.1.726 *)
+allowed-tools: Bash(hermoso *) Bash(npx -y hermoso@0.1.728 *)
 ---
 
 # Hermoso: Reddit ads
@@ -19,8 +19,8 @@ Hermoso does not post to Reddit organically: Reddit Ads is the only way it publi
 `search_reddit`, `reddit_subreddit_feed` and `reddit_post_comments` read subreddits and threads.
 
 ## Setup (once)
-- Install the CLI once: `npm install -g hermoso@0.1.726`, then run every command as `hermoso …`, as written below. If you cannot install packages, run each one as `npx -y hermoso@0.1.726 …` instead (always with the version), but know that npx asks the npm registry on every single call, so an agent making many calls can be rate-limited by npm (an HTTP 429 from npm, before Hermoso is ever reached). No MCP server is needed.
-- Sign in once: `npx -y hermoso@0.1.726 auth login` (opens a browser; nothing to paste). On a machine with no browser (a server, chatted over Telegram, Discord or WhatsApp): run `npx -y hermoso@0.1.726 auth login --device --no-wait`, send the user the link and short code it prints, and once they approve run `npx -y hermoso@0.1.726 auth login --device --resume`. No key needed. Only if nobody can open a link: the user creates a key at app.hermoso.ai under **MCP & CLI** and either sets it as the `HERMOSO_TOKEN` environment variable (nothing is stored) or pipes it to `npx -y hermoso@0.1.726 auth login --token -` (it reads the key from stdin, or asks for it without showing it). Never put the key itself on the command line, where it stays in shell history. No account yet? The user signs up at app.hermoso.ai (free to start). Never create an account, choose a plan or pay on the user's behalf unless they explicitly ask you to and approve the plan and its price.
+- Install the CLI once: `npm install -g hermoso@0.1.728`, then run every command as `hermoso …`, as written below. If you cannot install packages, run each one as `npx -y hermoso@0.1.728 …` instead (always with the version), but know that npx asks the npm registry on every single call, so an agent making many calls can be rate-limited by npm (an HTTP 429 from npm, before Hermoso is ever reached). No MCP server is needed.
+- Sign in once: `npx -y hermoso@0.1.728 auth login` (opens a browser; nothing to paste). On a machine with no browser (a server, chatted over Telegram, Discord or WhatsApp): run `npx -y hermoso@0.1.728 auth login --device --no-wait`, send the user the link and short code it prints, and once they approve run `npx -y hermoso@0.1.728 auth login --device --resume`. No key needed. Only if nobody can open a link: the user creates a key at app.hermoso.ai under **MCP & CLI** and either sets it as the `HERMOSO_TOKEN` environment variable (nothing is stored) or pipes it to `npx -y hermoso@0.1.728 auth login --token -` (it reads the key from stdin, or asks for it without showing it). Never put the key itself on the command line, where it stays in shell history. No account yet? The user signs up at app.hermoso.ai (free to start). Never create an account, choose a plan or pay on the user's behalf unless they explicitly ask you to and approve the plan and its price.
 - Every tool is reachable, including the ones this file does not name: `hermoso tools --search <what you want>` finds the tool, `hermoso tools <name>` prints its arguments, `hermoso call <name> --json '{...}'` runs it. A tool you cannot see is still callable, so a name you do not recognise never means a missing feature.
 - Every tool named below runs as `hermoso call <name> --json '{...}'`, for example `hermoso call list_connectors --json '{}'`. `hermoso tools <name>` prints a tool's arguments before you call it.
 
@@ -134,10 +134,26 @@ One call builds an automated campaign, its ad group and a template ad that Reddi
 - `reddit_ads_history` is the changelog: what changed, from what to what, by whom. Use it for "what changed on Tuesday?".
 - `list_reddit_ads_campaigns` with an `adAccountId` shows effective status for every object.
 
+## Reddit's recommendations and Optimization Score
+- `reddit_ads_optimization_score` returns Reddit's 0-100 score for the account, the score of each campaign and the
+  points each recommendation type could add. The account score only counts running campaigns that have spent, and
+  Reddit returns 100 when none do, so a 100 on an account with nothing running is not a grade.
+- `reddit_ads_recommendations` lists what Reddit suggests changing, with each one's impact as Reddit states it and
+  whether it can be applied. Without `campaignIds` it covers running campaigns with spend only; pass `campaignIds` for
+  a paused or new campaign. Many suggestions raise a budget or bid or widen targeting: say so when reporting.
+- `apply_reddit_ads_recommendations` writes Reddit's suggested edit and reads every object back. Call it once without
+  confirmation: it applies nothing and shows each field that would change, the money increase and Reddit's projected
+  score. After the user says yes, call again with `confirm:true`, `confirmCount` and `confirmSpendIncrease` from that
+  preview. Suggestions that build new objects, switch something on or archive it are refused with the reason; use
+  the create tools or `set_reddit_ads_status` for those.
+- `dismiss_reddit_ads_recommendations` takes a suggestion off the list (or back with `restore:true`). It changes
+  nothing that runs and needs no confirmation.
+
 ## Conversions and audiences
 - `send_reddit_ads_conversions` reports purchases, leads and sign-ups server-side. Send within seven days and set a
   conversion id on each event if the browser pixel also runs. Emails and phone numbers are hashed before they leave
-  Hermoso.
+  Hermoso. Each product takes `id` and optionally `name`, `category`, `quantity`, `itemPrice` and `itemGroupId` (the
+  catalog product group a variant belongs to, case-sensitive).
 - `create_reddit_ads_audience` makes an empty customer-list audience and `update_reddit_ads_audience_users` fills it
   (`action` ADD or REMOVE, same fields on every row). It needs about 1,000 matches to be usable, and size updates take
   hours, so do not report reach right after an upload.

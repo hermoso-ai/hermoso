@@ -387,6 +387,7 @@ export const DIRECTORY_CURATED_DEFS = Object.freeze({
   set_snapchat_ads_status: W('Switch Snapchat campaigns, ad squads or ads on or off', 'Switches Snapchat campaigns, ad squads or ads (level and ids) on (ACTIVE) or off (PAUSED). Switching on starts real ad spend on the next auction; switching off stops it. Every tier must be active for an ad to serve. Returns the status Snapchat stored for each id. Removal is a separate tool on this connection.'),
   update_snapchat_ads_object: W('Edit a Snapchat campaign, ad squad, ad or creative', 'Edits a Snapchat object in place (level and id). Campaign or ad: name, startTime, endTime. Ad squad: also bid, bidStrategy, pixelId, audiences, excludeAudiences (a targeting change sends its ads back to review). Creative: name, headline (max 34), brandName (max 32), callToAction, landingPageUrl, utm, addUtm (re-submits every ad using it for review). Fields Snapchat does not allow changing are refused by name. Returns each field read back, before and after.'),
   delete_snapchat_ads_object: W('Delete Snapchat campaigns, ad squads or ads', 'Permanently deletes Snapchat campaigns, ad squads or ads (level and ids); there is no undelete, and deleting a campaign also deletes its ad squads and ads. An object with children or that is active also needs confirmName (its exact name) and confirmChildren (the child count) and is deleted on its own call. Reports an id that still resolves afterwards as not confirmed.'),
+  delete_snapchat_ads_creatives: W('Delete Snapchat creatives', 'Permanently deletes Snapchat creatives on an ad account: mode explicit deletes the creative ids named in ids (up to 1,000), mode orphans deletes every creative that no ad and no composite creative uses. A creative an ad still uses cannot be deleted, so no ad is touched. More than 5 creatives, and every orphans delete, also need confirmCount (the count read from the ad account). Reports each id as gone, still present or unknown from a re-read of the ad account; jobId reads a job that was still running, and cancel stops an orphans job.'),
   list_apple_ads_orgs: R('List Apple Ads accounts', 'Lists the Apple Ads ad accounts (also called organizations) these credentials can act as, with the roles held on each, plus currency, time zone and payment model. The connection stays pinned to the one account chosen when it was made. A null payment model means campaigns cannot run. Read-only; no credits.'),
   get_apple_ads_ad_account: R('Get an Apple Ads account', 'Returns the full record for an Apple Ads ad account (id; defaults to the pinned account): name, currency, timezone, payment model, productFeatures and delegated advertiser resources. productFeatures decides whether it runs App Store ads (APPSTORE_APP_MANUAL) or Apple Maps ads (BUSINESS_BRAND_MANUAL). Read-only; no credits.'),
   list_apple_ads_campaigns: R('List Apple Ads campaigns', 'Lists the Apple Ads campaigns on the connected account: status, computed displayStatus, daily budget, bid strategy, countries and placements, and systemStatusReasons when a campaign cannot run. limit and offset page through. Read-only; no credits.'),
@@ -690,6 +691,7 @@ export const SUITE_EXTRA = Object.freeze([
   'set_snapchat_ads_status',
   'update_snapchat_ads_object',
   'delete_snapchat_ads_object',
+  'delete_snapchat_ads_creatives',
   'list_apple_ads_orgs',
   'get_apple_ads_ad_account',
   'list_apple_ads_campaigns',
@@ -1132,7 +1134,9 @@ export function schedulerChannelGuard(name, tok, handler, { read, skip = () => f
     g = async (args, extra) => {
       const r = await handler(args, extra);
       try {
-        const note = r && !r.isError ? noChannelListNote(r.structuredContent && r.structuredContent.publishing) : '';
+        let pub = r && !r.isError ? r.structuredContent && r.structuredContent.publishing : null;
+        if (pub && pub.connected === false && !(Array.isArray(pub.links) && pub.links.every(linkOk))) { try { pub = await read(); } catch {   } }
+        const note = r && !r.isError ? noChannelListNote(pub) : '';
         const last = note && Array.isArray(r.content) ? [...r.content].reverse().find((b) => b && b.type === 'text' && typeof b.text === 'string') : null;
         if (last) last.text += note;
       } catch {}

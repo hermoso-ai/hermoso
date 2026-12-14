@@ -6,7 +6,7 @@ description: >-
   ad", "put this video on Snapchat", "build a Snap lead form", "how are my Snapchat ads doing", "target 18 to 24 year
   olds on Snap". NOT for: ads on other networks (hermoso-tiktok-ads, hermoso-meta-ads).
 argument-hint: "[what to advertise, the countries and audience, and a daily budget, or which campaign to read]"
-allowed-tools: Bash(hermoso *) Bash(npx -y hermoso@0.1.726 *)
+allowed-tools: Bash(hermoso *) Bash(npx -y hermoso@0.1.728 *)
 ---
 
 # Hermoso: Snapchat ads
@@ -16,8 +16,8 @@ from Snapchat, and reports performance. The thing that most often goes wrong is 
 headline is 34 characters) and over-long copy is refused, not trimmed.
 
 ## Setup (once)
-- Install the CLI once: `npm install -g hermoso@0.1.726`, then run every command as `hermoso …`, as written below. If you cannot install packages, run each one as `npx -y hermoso@0.1.726 …` instead (always with the version), but know that npx asks the npm registry on every single call, so an agent making many calls can be rate-limited by npm (an HTTP 429 from npm, before Hermoso is ever reached). No MCP server is needed.
-- Sign in once: `npx -y hermoso@0.1.726 auth login` (opens a browser; nothing to paste). On a machine with no browser (a server, chatted over Telegram, Discord or WhatsApp): run `npx -y hermoso@0.1.726 auth login --device --no-wait`, send the user the link and short code it prints, and once they approve run `npx -y hermoso@0.1.726 auth login --device --resume`. No key needed. Only if nobody can open a link: the user creates a key at app.hermoso.ai under **MCP & CLI** and either sets it as the `HERMOSO_TOKEN` environment variable (nothing is stored) or pipes it to `npx -y hermoso@0.1.726 auth login --token -` (it reads the key from stdin, or asks for it without showing it). Never put the key itself on the command line, where it stays in shell history. No account yet? The user signs up at app.hermoso.ai (free to start). Never create an account, choose a plan or pay on the user's behalf unless they explicitly ask you to and approve the plan and its price.
+- Install the CLI once: `npm install -g hermoso@0.1.728`, then run every command as `hermoso …`, as written below. If you cannot install packages, run each one as `npx -y hermoso@0.1.728 …` instead (always with the version), but know that npx asks the npm registry on every single call, so an agent making many calls can be rate-limited by npm (an HTTP 429 from npm, before Hermoso is ever reached). No MCP server is needed.
+- Sign in once: `npx -y hermoso@0.1.728 auth login` (opens a browser; nothing to paste). On a machine with no browser (a server, chatted over Telegram, Discord or WhatsApp): run `npx -y hermoso@0.1.728 auth login --device --no-wait`, send the user the link and short code it prints, and once they approve run `npx -y hermoso@0.1.728 auth login --device --resume`. No key needed. Only if nobody can open a link: the user creates a key at app.hermoso.ai under **MCP & CLI** and either sets it as the `HERMOSO_TOKEN` environment variable (nothing is stored) or pipes it to `npx -y hermoso@0.1.728 auth login --token -` (it reads the key from stdin, or asks for it without showing it). Never put the key itself on the command line, where it stays in shell history. No account yet? The user signs up at app.hermoso.ai (free to start). Never create an account, choose a plan or pay on the user's behalf unless they explicitly ask you to and approve the plan and its price.
 - Every tool is reachable, including the ones this file does not name: `hermoso tools --search <what you want>` finds the tool, `hermoso tools <name>` prints its arguments, `hermoso call <name> --json '{...}'` runs it. A tool you cannot see is still callable, so a name you do not recognise never means a missing feature.
 - Every tool named below runs as `hermoso call <name> --json '{...}'`, for example `hermoso call list_connectors --json '{}'`. `hermoso tools <name>` prints a tool's arguments before you call it.
 
@@ -96,6 +96,11 @@ schedule: stop and report what is waiting for a yes.
 - `delete_snapchat_ads_object` is permanent. Call it without `confirm` first to see what goes with it (a campaign takes
   its squads and ads), confirm the target with the user, and pass `confirmName` and `confirmChildren` when it has
   children or is live. To stop an ad without deleting it, pause it.
+- `delete_snapchat_ads_creatives` permanently deletes creatives: `mode: "explicit"` with `ids` (up to 1,000 per call),
+  or `mode: "orphans"` for every creative no ad uses. Call it without `confirm` first: it lists the creatives by name.
+  More than 5 creatives, and every orphans delete, also need `confirmCount` (the number it printed). A creative an ad
+  still uses is left out, so no ad is touched. Past 50 ids, and for orphans, Snapchat runs a job: if it has not
+  finished, call again with `jobId` to read what was deleted.
 - `update_snapchat_ads_object` edits in place and needs `confirm:true` (the first call shows each field's before and
   after). Changing targeting or a creative sends ads back to review. An ad's creative and a squad's optimization goal
   cannot be changed: build a new one.

@@ -6,7 +6,7 @@ description: >-
   user says "run a TikTok ad", "build a TikTok campaign", "set up a Smart+ campaign", "how are my TikTok ads doing",
   "pause my TikTok campaign". NOT for: organic TikTok posts (hermoso-tiktok).
 argument-hint: "[what to advertise, the country and daily budget, or which campaign to read]"
-allowed-tools: Bash(hermoso *) Bash(npx -y hermoso@0.1.726 *)
+allowed-tools: Bash(hermoso *) Bash(npx -y hermoso@0.1.728 *)
 ---
 
 # Hermoso: TikTok Ads
@@ -16,8 +16,8 @@ and reports performance. The thing that most often goes wrong is the ad: it need
 uploaded video with its cover, and neither can be guessed.
 
 ## Setup (once)
-- Install the CLI once: `npm install -g hermoso@0.1.726`, then run every command as `hermoso …`, as written below. If you cannot install packages, run each one as `npx -y hermoso@0.1.726 …` instead (always with the version), but know that npx asks the npm registry on every single call, so an agent making many calls can be rate-limited by npm (an HTTP 429 from npm, before Hermoso is ever reached). No MCP server is needed.
-- Sign in once: `npx -y hermoso@0.1.726 auth login` (opens a browser; nothing to paste). On a machine with no browser (a server, chatted over Telegram, Discord or WhatsApp): run `npx -y hermoso@0.1.726 auth login --device --no-wait`, send the user the link and short code it prints, and once they approve run `npx -y hermoso@0.1.726 auth login --device --resume`. No key needed. Only if nobody can open a link: the user creates a key at app.hermoso.ai under **MCP & CLI** and either sets it as the `HERMOSO_TOKEN` environment variable (nothing is stored) or pipes it to `npx -y hermoso@0.1.726 auth login --token -` (it reads the key from stdin, or asks for it without showing it). Never put the key itself on the command line, where it stays in shell history. No account yet? The user signs up at app.hermoso.ai (free to start). Never create an account, choose a plan or pay on the user's behalf unless they explicitly ask you to and approve the plan and its price.
+- Install the CLI once: `npm install -g hermoso@0.1.728`, then run every command as `hermoso …`, as written below. If you cannot install packages, run each one as `npx -y hermoso@0.1.728 …` instead (always with the version), but know that npx asks the npm registry on every single call, so an agent making many calls can be rate-limited by npm (an HTTP 429 from npm, before Hermoso is ever reached). No MCP server is needed.
+- Sign in once: `npx -y hermoso@0.1.728 auth login` (opens a browser; nothing to paste). On a machine with no browser (a server, chatted over Telegram, Discord or WhatsApp): run `npx -y hermoso@0.1.728 auth login --device --no-wait`, send the user the link and short code it prints, and once they approve run `npx -y hermoso@0.1.728 auth login --device --resume`. No key needed. Only if nobody can open a link: the user creates a key at app.hermoso.ai under **MCP & CLI** and either sets it as the `HERMOSO_TOKEN` environment variable (nothing is stored) or pipes it to `npx -y hermoso@0.1.728 auth login --token -` (it reads the key from stdin, or asks for it without showing it). Never put the key itself on the command line, where it stays in shell history. No account yet? The user signs up at app.hermoso.ai (free to start). Never create an account, choose a plan or pay on the user's behalf unless they explicitly ask you to and approve the plan and its price.
 - Every tool is reachable, including the ones this file does not name: `hermoso tools --search <what you want>` finds the tool, `hermoso tools <name>` prints its arguments, `hermoso call <name> --json '{...}'` runs it. A tool you cannot see is still callable, so a name you do not recognise never means a missing feature.
 - Every tool named below runs as `hermoso call <name> --json '{...}'`, for example `hermoso call list_connectors --json '{}'`. `hermoso tools <name>` prints a tool's arguments before you call it.
 
@@ -98,6 +98,13 @@ TikTok's automated campaign type (its answer to Performance Max). Objectives are
 them, and `set_tiktok_smart_status` enables, pauses or deletes (up to 20 ids; `ENABLE` and `DELETE` need
 `confirm:true`, pausing does not). If TikTok returns no ad id, nothing is confirmed to exist: check before retrying,
 or you can create a twin.
+
+To change one after it exists, use `update_tiktok_smart_campaign` (name, budget, automatic budget increase including
+safe budget increase `SCALE_BUDGET` with `scaleBudgetSetting`, excluded audiences), `update_tiktok_smart_ad_group`
+(targeting with only the fields to change, bid, schedule, comment switches, search keywords, and the budget when the
+campaign's budget optimisation is off) or `update_tiktok_smart_ad` (creatives, ad text, calls to action, landing
+page, disclaimer, cards). Anything that raises spend needs `confirm:true` even on a paused campaign, and so does any
+edit to one that is switched on. The reply is read back from TikTok and names any change it does not yet show.
 
 ## Rules Hermoso enforces
 - Created paused, read back, enable only with `confirm:true` (see above).
