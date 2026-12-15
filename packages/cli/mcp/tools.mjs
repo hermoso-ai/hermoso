@@ -3774,6 +3774,30 @@ function leftOutNeutralDef(name, def) {
 }
 const _widgetDescribed = new WeakMap();
 export const WIDGET_HOST_PARAM_DROPS = Object.freeze({ push_site_to_github: Object.freeze(['token', 'saveToken']) });
+export const THREADS_QUOTE_LINK_NOTE = ' A link to a Threads post is shared as a quote post.';
+const dropQuoteLinkNote = (d) => d.replace(THREADS_QUOTE_LINK_NOTE, '');
+export const WIDGET_HOST_PARAM_TEXT = Object.freeze({
+  schedule_post: Object.freeze({ linkAttachment: dropQuoteLinkNote }),
+  reschedule_post: Object.freeze({ linkAttachment: dropQuoteLinkNote }),
+});
+const _widgetParamText = new WeakMap();
+function widgetParamText(name, def) {
+  const edits = WIDGET_HOST_PARAM_TEXT[name];
+  const is = def && def.inputSchema;
+  if (!edits || !is || typeof is !== 'object') return def;
+  let o = _widgetParamText.get(def); if (o) return o;
+  const zodObj = !!is._zod && !!is.shape && typeof is.extend === 'function';
+  const shape = zodObj ? is.shape : is;
+  const over = {};
+  for (const [k, fn] of Object.entries(edits)) {
+    const v = shape[k]; const pd = v && typeof v.description === 'string' ? v.description : null;
+    const nd = pd === null ? null : fn(pd);
+    if (nd !== null && nd !== pd && typeof v.describe === 'function') over[k] = v.describe(nd);
+  }
+  o = Object.keys(over).length ? { ...def, inputSchema: zodObj ? is.extend(over) : { ...is, ...over } } : def;
+  _widgetParamText.set(def, o);
+  return o;
+}
 const _widgetDropped = new WeakMap();
 function widgetParamsDropped(name, def) {
   const drop = WIDGET_HOST_PARAM_DROPS[name];
@@ -3796,6 +3820,7 @@ export function defForHost(name, def, widgetHost) {
     let o = _widgetDescribed.get(out); if (!o) { const w = WIDGET_HOST_DESCRIPTIONS[name]; o = { ...out, description: typeof w === 'function' ? w(String(out.description || '')) : w }; _widgetDescribed.set(out, o); } out = o;
   }
   if (widgetHost && out && Object.prototype.hasOwnProperty.call(WIDGET_HOST_PARAM_DROPS, name)) out = widgetParamsDropped(name, out);
+  if (widgetHost && out && Object.prototype.hasOwnProperty.call(WIDGET_HOST_PARAM_TEXT, name)) out = widgetParamText(name, out);
   if (!widgetHost || !out || !WIDGET_WITHHELD_TOOLS.has(name)) return out;
   const meta = out._meta;
   if (!meta || !('openai/outputTemplate' in meta)) return out;
@@ -8364,7 +8389,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     threadsGhostPost: z.boolean().optional().describe('THREADS ONLY — a GHOST post: text only, Threads archives it automatically after 24 hours (a flash offer, a 24h-only note). No other Threads option can ride it.'),
     threadsGif: z.string().optional().describe('THREADS ONLY — a GIPHY GIF id (the id in a giphy.com/gifs/… link) attached to a TEXT Threads post. GIPHY is the only provider Threads takes.'),
     quotePostId: z.string().optional().describe('THREADS ONLY — the id of the Threads post this one quotes.'),
-    linkAttachment: z.string().optional().describe('THREADS ONLY — a full http(s) URL rendered as a link card. This is the ONLY way a Threads post carries a destination, and Threads attaches it to TEXT-ONLY posts (a post with media cannot also carry a card). A link to a Threads post is shared as a quote post.'),
+    linkAttachment: z.string().optional().describe('THREADS ONLY — a full http(s) URL rendered as a link card. This is the ONLY way a Threads post carries a destination, and Threads attaches it to TEXT-ONLY posts (a post with media cannot also carry a card).' + THREADS_QUOTE_LINK_NOTE),
     topicTag: z.string().optional().describe('THREADS ONLY — one topic tag for the post, without the leading #.'),
     countryCodes: z.array(z.string()).optional().describe('THREADS ONLY — two-letter country codes to limit who can see the post. Omit to show it everywhere.'),
     crossreshareToIg: z.boolean().optional().describe('THREADS ONLY — when this fires, ALSO share it to the linked Instagram account as a STORY. Refused on a Threads carousel. No confirmation exists that the Story was created, so the result says it was requested.'),
@@ -8727,7 +8752,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       threadsGhostPost: z.boolean().optional().describe('THREADS ONLY — a text-only GHOST post Threads archives after 24 hours; same rules as schedule_post’s threadsGhostPost.'),
       threadsGif: z.string().optional().describe('THREADS ONLY — a GIPHY GIF id (the id in a giphy.com/gifs/… link) attached to a TEXT Threads post. GIPHY is the only provider Threads takes.'),
       quotePostId: z.string().optional().describe('THREADS ONLY — the id of the Threads post this one quotes.'),
-      linkAttachment: z.string().optional().describe('THREADS ONLY — a full http(s) URL rendered as a link card on a TEXT-ONLY post. The only way a Threads post carries a destination. A link to a Threads post is shared as a quote post.'),
+      linkAttachment: z.string().optional().describe('THREADS ONLY — a full http(s) URL rendered as a link card on a TEXT-ONLY post. The only way a Threads post carries a destination.' + THREADS_QUOTE_LINK_NOTE),
       topicTag: z.string().optional().describe('THREADS ONLY — one topic tag, without the leading #.'),
       countryCodes: z.array(z.string()).optional().describe('THREADS ONLY — two-letter country codes limiting who can see the post.'),
       crossreshareToIg: z.boolean().optional().describe('THREADS ONLY — also share to Instagram as a Story when it fires; false turns it off. Refused on a carousel.'),
