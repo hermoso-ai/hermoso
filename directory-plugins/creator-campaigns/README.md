@@ -1,4 +1,4 @@
-# Hermoso Creator Campaigns for Claude
+# Hermoso Creators & Affiliates for Claude
 
 Run creator campaigns from Claude. Find creators who post about your niche, with the public numbers each
 platform reports (followers, median views, engagement), keep a shortlist with an outreach status, create a
@@ -11,7 +11,7 @@ to start).
 
 ## What is in this plugin
 
-- **The Hermoso Creator Campaigns MCP server**, connected remotely at `https://app.hermoso.ai/mcp?tools=directory-creators`. Nothing is
+- **The Hermoso Creators & Affiliates MCP server**, connected remotely at `https://app.hermoso.ai/mcp?tools=directory-creators`. Nothing is
   installed on your machine, no command runs locally and no key is stored: the first time one of its tools runs you
   sign in with your Hermoso account in the browser (in Claude Code, `/mcp` and then `hermoso-creator-campaigns`).
 - **3 skills** that teach Claude how to use it well:

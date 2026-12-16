@@ -17,7 +17,7 @@ Hermoso shows public numbers and computes no rating of a creator: who goes on th
 is the user's choice.
 
 ## Before you start
-- This plugin connects the Hermoso Creator Campaigns server
+- This plugin connects the Hermoso Creators & Affiliates server
   (`https://app.hermoso.ai/mcp?tools=directory-creators`). The first time one of its tools runs, sign in with your
   Hermoso account in the browser page that opens (in Claude Code, `/mcp` and then `hermoso-creator-campaigns`). No
   account yet: create one free at https://app.hermoso.ai.
