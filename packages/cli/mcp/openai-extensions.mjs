@@ -2721,14 +2721,16 @@ export function registerLibraryApp(server, deps) {
     const product = clip(args?.product, 600);
     let concepts = normalizeConcepts(args?.concepts);
     let note = '';
+    if (!concepts.length && !product) return fail('Pass `product` (what the ad is for), or the `concepts` you already have.');
+    const readsP = readSections(['prefs', 'brands'], call, extra, { prefs });
+    readsP.catch(() => {});
     if (!concepts.length) {
-      if (!product) return fail('Pass `product` (what the ad is for), or the `concepts` you already have.');
       const n = Math.max(2, Math.min(8, Math.round(+args?.count || 4)));
       const r = await callRead(call, 'plan_variations', { product, count: n, ...(args?.language ? { language: String(args.language) } : {}) }, extra);
       if (r.error) note = neutralNote(r.error);
       else { concepts = normalizeConcepts(r.data?.variants || r.data?.angles || []); if (!concepts.length) note = 'No concepts came back. Try again with a little more about the product.'; }
     }
-    const reads = await readSections(['prefs', 'brands'], call, extra, { prefs });
+    const reads = await readsP;
     const base = libraryPayload(reads, { view: 'concepts', ...payloadOpts });
     const safeUrl = (u) => (/^https:\/\//.test(String(u || '')) ? String(u).slice(0, 600) : '');
     const payload = {

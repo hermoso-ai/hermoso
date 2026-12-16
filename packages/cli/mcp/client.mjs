@@ -373,7 +373,17 @@ export async function submitJob(type, input, { label = '' } = {}) {
   const ask = st?.callId && /^[A-Za-z0-9_.:-]{4,80}$/.test(st.callId) ? { askId: st.callId } : {};
   return apiPost('/api/jobs', { type, input, label, ...idem, ...ask });
 }
-export async function getJob(id) { return apiGet(`/api/jobs/${encodeURIComponent(id)}`); }
+export function jobIdOf(x) {
+  if (typeof x === 'string') return x.trim();
+  if (typeof x === 'number' && Number.isFinite(x)) return String(x);
+  if (x && typeof x === 'object') { const v = typeof x.id === 'string' ? x.id : typeof x.jobId === 'string' ? x.jobId : x.job && typeof x.job === 'object' && typeof x.job.id === 'string' ? x.job.id : ''; if (v) return v.trim(); }
+  return '';
+}
+export async function getJob(id) {
+  const jid = jobIdOf(id);
+  if (!jid) throw Object.assign(new Error('That is not a job id. A job id is the text that starts with job_, from a render tool\'s jobId or from list_jobs.'), { status: 400, _userInput: true, code: 'bad_job_id' });
+  return apiGet(`/api/jobs/${encodeURIComponent(jid)}`);
+}
 export const JOB_READ_GRACE_MS = 12_000;
 export async function getJobSettled(id, { graceMs = /^job_/i.test(String(id ?? '').trim()) ? JOB_READ_GRACE_MS : 0, intervalMs = 3000, getJobFn = getJob } = {}) {
   const until = Date.now() + Math.max(0, graceMs);
@@ -409,6 +419,7 @@ export function jobMissMessage(id) {
     + 'Call list_jobs to see this workspace\'s recent jobs. Do not re-run the render on the strength of this message alone.';
 }
 export async function pollJob(id, { intervalMs = 3000, timeoutMs = 10 * 60 * 1000, onTick, getJobFn = getJob, graceMs = JOB_MISS_GRACE_MS } = {}) {
+  id = jobIdOf(id) || id;
   const startedAt = Date.now();
   const deadline = startedAt + timeoutMs;
   let lastJob = null;

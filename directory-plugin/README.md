@@ -13,12 +13,12 @@ This plugin bundles seven Hermoso connections, each limited to one job:
 | Hermoso Ads Reporting | Reads performance from your own ad accounts (Meta, Google Ads, LinkedIn, TikTok, Microsoft Advertising, Reddit, Pinterest, X and ChatGPT Ads) plus Google Analytics 4 and Search Console. Read-only. |
 | Hermoso Ads Manager | Builds and manages campaigns on your own Meta, Google Ads and TikTok ad accounts: campaigns, ad sets and ad groups, ads, keywords and budgets, switching them on or off and deleting them. Everything is created paused; each change is shown as a preview and runs only after you approve it. It does not serve or sell advertising and changes no billing. |
 | Hermoso Social Scheduler | Publishes and schedules your own posts to your own connected accounts, and shows what is queued and how published posts performed; each post and change is shown as a preview and runs only after you approve it. |
-| Hermoso Creator Campaigns | Finds creators in a niche, runs campaigns that pay creators for posts, and reviews what they submit. Payouts are made in the Hermoso app, never from here. |
+| Hermoso Creators & Affiliates | Finds creators in a niche, runs campaigns that pay creators for posts and affiliate programs that pay commission on sales, and reviews what they submit. Payouts are made in the Hermoso app, never from here. |
 | Hermoso Launch Your Business | Puts the website files you provide live on Hermoso hosting, connects your domain, manages DNS and email forwarding on a domain registered through Hermoso, sets up payments on the site through Stripe, and reports visits, sign-ups and payments; each publish and change is shown as a preview and runs only after you approve it. Nothing is bought from here. |
 | Hermoso SEO & AI Search | Checks whether AI assistants name, cite or recommend your brand for your buyers' questions, audits any page for search and AI answers, writes llms.txt, structured data, briefs and blog posts, publishes to your site and connected blogs, and submits pages to Google, Bing and IndexNow; each publish and change is shown as a preview and runs only after you approve it. |
 
 None of them generates images, video or audio. Want only one job? Each connection is also its own plugin: Hermoso Ad
-Research, Hermoso Ads Reporting, Hermoso Ads Manager, Hermoso Social Scheduler, Hermoso Creator Campaigns, Hermoso Launch
+Research, Hermoso Ads Reporting, Hermoso Ads Manager, Hermoso Social Scheduler, Hermoso Creators & Affiliates, Hermoso Launch
 Your Business and Hermoso SEO & AI Search.
 
 ## What is in this plugin

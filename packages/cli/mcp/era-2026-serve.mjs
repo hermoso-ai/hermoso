@@ -81,7 +81,7 @@ export function serveModernFactory(deps) {
       const instructions = withFirstRunLine(baseInstructions, firstRun);
       const server = withToolListCache(new McpServer({ name: 'hermoso', version: PKG_VERSION }, { instructions }));
       registerTools(isReadOnlyGrant(user.grantScope) ? readOnlyToolServer(server) : server, { only: scope.groups, lean: !!scope.lean, directory: scope.directory || false, app: scope.app || null, connectors, widgetHost, chatgptFull, hosted: true, ext, client, ua });
-      if (!widgetHost) installAnswerStates(server);
+      installAnswerStates(server, { widgetHost });
       const [a, b] = InMemoryTransport.createLinkedPair();
       const inner = new Client({ name: 'hermoso-era-2026-bridge', version: PKG_VERSION }, { capabilities: {} });
       await Promise.all([server.connect(a), inner.connect(b)]);

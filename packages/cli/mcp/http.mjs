@@ -267,7 +267,7 @@ const inflightNameOf = (body) => { const msgs = Array.isArray(body) ? body : [bo
     firstRun = firstRun && typeof firstRun === 'object' && firstRun.fresh === true ? { ...firstRun, offer: firstRunOffers(baseInstructions) } : null;
     const server = withToolListCache(new McpServer({ name: 'hermoso', version: PKG_VERSION }, { instructions: withFirstRunLine(baseInstructions, firstRun) }));
     registerTools(isReadOnlyGrant(user.grantScope) ? readOnlyToolServer(server) : server, { only: scope.groups, lean: !!scope.lean, directory: scope.directory || false, app: scope.app || null, connectors, widgetHost, chatgptFull, hosted: true, ext: extAsked(req, scope), client: entry?.client || remembered, ua: String(req.headers['user-agent'] || '').slice(0, 120) });
-    if (!widgetHost) installAnswerStates(server);
+    installAnswerStates(server, { widgetHost });
     const transport = new StreamableHTTPServerTransport({
       sessionIdGenerator: restore ? () => restore.sid : () => mintSid(req, user),
       onsessioninitialized: (id) => { entry.lastSeen = Date.now(); sessions.set(id, entry); sweepSessions(); },

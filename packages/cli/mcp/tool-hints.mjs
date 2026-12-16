@@ -77,7 +77,7 @@ export function videoChoiceText(tool, choice, opts = {}) {
   const need = Number(c.needCredits) > 0 ? Number(c.needCredits) : (c.videoCredits ?? '?');
   const what = c.alsoImage
     ? `The ${c.seconds ? `${c.seconds}s ` : ''}video and the static together`
-    : `${c.seconds ? `A ${c.seconds}s video${c.lengthBasis === 'source' ? ' (the original’s length)' : ''}` : 'This video'}`;
+    : `${c.seconds ? `${c.clone === true ? 'A clone of a' : 'A'} ${c.seconds}s video${c.lengthBasis === 'source' ? ' (the original’s length)' : ''}` : 'This video'}`;
   const lines = [
     `Not enough credits for this. ${what} would cost about ${need} credits and the account has ${c.balance ?? '?'} (${c.short ?? '?'} short).${c.lengthBasis === 'estimate' && c.seconds ? ` That price ASSUMES ${c.seconds}s: the original’s length could not be read before planning, and the clone will match its real length, so say it is an estimate.` : ''} ${Number(c.lookupCredits) > 0 ? `Nothing was planned or rendered; reading the original’s length cost ${Math.round(Number(c.lookupCredits))} credit${Math.round(Number(c.lookupCredits)) === 1 ? '' : 's'} (the post lookup the clone reuses).` : 'Nothing was planned, rendered or charged.'} Tell the user plainly they do not have enough credits for it${opts.widgetHost ? '' : ' and offer credits or a plan'}; never switch the format or make part of the ask for them:`,
     ...(opts.widgetHost
