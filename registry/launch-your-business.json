@@ -1,0 +1,18 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.hermoso-ai/hermoso-launch-your-business",
+  "title": "Hermoso: Launch Your Business",
+  "description": "Launch your business: put the site your AI wrote live with a domain, email and payments.",
+  "version": "1.0.0",
+  "websiteUrl": "https://hermoso.ai/mcp/",
+  "repository": {
+    "url": "https://github.com/hermoso-ai/hermoso",
+    "source": "github"
+  },
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://app.hermoso.ai/mcp?tools=app-sites&src=registry"
+    }
+  ]
+}
