@@ -42,7 +42,7 @@ import { spendTool, SPEND_ARG_TEXT, CONTEXT_ARG_TEXT, takeSpendMeta, argsHash, j
 import { recordToolOutcome, toolHealth, healthLabel, healthPenalty } from './tool-health.mjs';
 import { recordToolUsage, noteLocalServer } from './tool-usage.mjs';
 import { answerStateOf } from './answer-states.mjs';
-import { withoutCharge, withHints, hintsOf, videoChoiceText, videoChoiceHints, neutralCreditsText, creditsLowHints, welcomeClaimHint, finishedRenderKind, withWidgetResultNote, claudeShowNote, CLAUDE_CARD_TOOLS, buyDoorsOf, buyDoorsText, buyDoorsHints, withInfoTier, ACCOUNT_INFO_URL, stripPlanPromo, withoutPlanPitch, PLAN_PITCH_RE, withoutPurchaseLinks, CREDITS_MANAGED_SENTENCE, neutralLimitText } from './tool-hints.mjs';
+import { realFaceRemedyOf, realFaceText, realFaceHints, withoutCharge, withHints, hintsOf, videoChoiceText, videoChoiceHints, neutralCreditsText, creditsLowHints, welcomeClaimHint, finishedRenderKind, withWidgetResultNote, claudeShowNote, CLAUDE_CARD_TOOLS, buyDoorsOf, buyDoorsText, buyDoorsHints, withInfoTier, ACCOUNT_INFO_URL, stripPlanPromo, withoutPlanPitch, PLAN_PITCH_RE, withoutPurchaseLinks, CREDITS_MANAGED_SENTENCE, neutralLimitText } from './tool-hints.mjs';
 import { OLD_AD_RESULT_HTML, OLD_AD_SPY_HTML } from './old-cards.mjs';
 import { withCardNote } from './card-note.mjs';
 import { CHANNEL_MARKS } from './channel-marks.mjs';
@@ -891,6 +891,10 @@ const wrap = (fn) => {
     else if (e?.videoChoice && typeof e.videoChoice === 'object') { msg = 'Error: ' + videoChoiceText(_tool, e.videoChoice, { widgetHost: _widget, buy: _buy }); _hints.push(...videoChoiceHints(_tool, e.videoChoice, { widgetHost: _widget, buy: _buy })); }
     else if (e?.welcomeClaim && e.welcomeClaim.url) _hints.push(welcomeClaimHint(e.welcomeClaim));
     else if (e?.rewardsSettled && e.rewardsSettled.credits > 0) _hints.push({ do: `call ${_tool} again with the same arguments`, why: `${e.rewardsSettled.credits} free credits this account had earned were just added, so the same request can now run` });
+    else if (realFaceRemedyOf(e)) {
+      const _rf = realFaceRemedyOf(e), _sl = _widget ? '' : (await shopifyOriginLine()) || '';
+      msg = 'Error: ' + realFaceText(_rf, String(e?.message || ''), { widgetHost: _widget, shopLine: _sl }); _hints.push(...realFaceHints(_rf, { widgetHost: _widget, shopLine: _sl }));
+    }
     else if (_widget && /not enough credits|out of credits|insufficient credits|needs (a paid plan|the Pro plan)/i.test(msg)) { msg = neutralCreditsText(msg, e?.buy && typeof e.buy === 'object' ? { need: e.buy.need, balance: e.buy.balance } : {}); _hints.push(...creditsLowHints()); }
     else if (_buy) { _hints.push(...buyDoorsHints(_buy, _tool)); msg += `\n${buyDoorsText(_buy, _tool)}`; }
     else if (/not enough credits|out of credits|needs (a paid plan|the Pro plan)/i.test(msg)) _hints.push({ do: 'buy_credits({})', why: 'this account cannot cover the call; buy_credits quotes on a saved card or returns a checkout link, and billing_status shows the balance and the billing role' }), msg += `\nRun buy_credits to top up (credit packs): with a saved card it quotes (quoteToken included) then one-click charges on confirm:true + quote_token; with no card yet it returns a checkout link your human pays once (the card saves for one-click after). billing_status shows your balance, plan + billing role; if you're an admin, upgrade_plan moves to a bigger monthly plan (a person pays on Stripe). hermoso_credits shows the balance; hermoso_capabilities lists per-model credit costs.${/no markup on models/i.test(msg) ? ' Every paid plan makes credits go twice as far: upgrade_plan moves the user to one, with no markup on models (a person pays on Stripe).' : ''}`;
@@ -2070,7 +2074,10 @@ async function readStore(base) {
   if (typeof raw !== 'string') return null;
   try { return JSON.parse(raw); } catch { return null; }
 }
-async function writeStore(base, value) { await apiPut(`/api/store/${encodeURIComponent(await pk(base))}`, { value: JSON.stringify(value) }); }
+async function writeStore(base, value) {
+  const d = await apiPut(`/api/store/${encodeURIComponent(await pk(base))}`, { value: JSON.stringify(value) });
+  if (Array.isArray(d?.refusedCreators) && d.refusedCreators.length) throw Object.assign(new Error(`Not saved: ${d.message || 'a photo of a real person needs a paid plan or a credit pack.'}`), { status: 402, _viaApi: true, ...(d.remedy ? { remedy: d.remedy } : {}) });
+}
 async function tombstone(scope, id) {
   if (id == null) return;
   const map = (await readStore('heist.tombstones.v1')) || {};
@@ -3799,7 +3806,7 @@ async function fileNotHere(tool, { texts = [], local = null } = {}) {
   const host = chatFileHost(); if (!host || (!texts.length && !local)) return null;
   let link = ''; try { link = await newAddLink(); } catch {}
   const field = fileInputOf(tool), value = texts[0] || local?.value || '';
-  if (host === 'chatgpt' && field) return { content: [{ type: 'text', text: chatgptFileSay({ tool, field, text: value, link }) }], structuredContent: { needsFile: true, field, ...(link ? { addLink: link } : {}) } };
+  if (host === 'chatgpt' && field) return { content: [{ type: 'text', text: chatgptFileSay({ tool, field, text: value, link, inField: !!texts.length }) }], structuredContent: { needsFile: true, field, ...(link ? { addLink: link } : {}) } };
   if (!link) return null;
   return { content: [{ type: 'text', text: `Nothing was made and nothing was charged: the attached file stays inside this chat, so Hermoso cannot open \`${String(value).slice(0, 120)}\`.\n\n${addLinkReply(link, { host })}` }], structuredContent: { needsFile: true, addLink: link } };
 }
@@ -6790,7 +6797,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     const _rm = d.remake;
     const _rmLine = _rm ? `\nRemake engines (recast_motion, restyle_video, edit_video engine): auto picks, for a clip with no real-looking person, ${Object.entries(_rm.defaults || {}).map(([k, v]) => `${k} → ${v}`).join(', ')}; with a person in the clip, ${Object.entries(_rm.faceDefaults || {}).map(([k, v]) => `${k} → ${v}`).join(', ')}${_rm.personClipLibraryDefaults ? ` (a person clip our face library can carry, i.e. one of our renders or faceRoute on a paid plan or a credit pack: ${Object.entries(_rm.personClipLibraryDefaults).map(([k, v]) => `${k} → ${v}`).join(', ')})` : ''}. seedance ${(_rm.seconds || []).join('-')}s, up to ${_rm.imagesMax} pictures, ${Object.entries(_rm.seedanceCredits || {}).map(([res, m]) => `${res} ${Object.entries(m).map(([s, c]) => `${s}s ${c}cr`).join(' / ')}`).join('; ')}${_rm.wanCredits ? `. wan clips up to ${_rm.wanMaxSourceSeconds}s, ${Object.entries(_rm.wanCredits).map(([res, m]) => `${res} ${Object.entries(m).map(([s, c]) => `${s}s ${c}cr`).join(' / ')}`).join('; ')}${_rm.wanLabel ? ` (${_rm.wanLabel})` : ''}` : ''}${_rm.wanPrimeCredits ? `. wan-prime (Wan 3.0 Prime by name) ${Object.entries(_rm.wanPrimeCredits).map(([res, m]) => `${res} ${Object.entries(m).map(([s, c]) => `${s}s ${c}cr`).join(' / ')}`).join('; ')}` : ''}` : '';
     const _je = d.jobEngines;
-    const _jeLine = _je && _je.defaults ? `\nDefault engine per job (watched side-by-side tests): ${Object.entries(_je.defaults).map(([k, v]) => `${k} → ${v}`).join(', ')}; a talking ad is one take of up to ${_je.talkingMaxSeconds}s.${_je.image ? ` Image engine per generate_image job (used when no model is named): ${Object.entries(_je.image).filter(([, v]) => v).map(([k, v]) => `${k} → ${v}`).join(', ')}.` : ''} A model the user picks by name is kept; never switch it.` : '';
+    const _jeLine = _je && _je.defaults ? `\nDefault engine per job (chosen per use case): ${Object.entries(_je.defaults).map(([k, v]) => `${k} → ${v}`).join(', ')}; a talking ad is one take of up to ${_je.talkingMaxSeconds}s.${_je.image ? ` Image engine per generate_image job (used when no model is named): ${Object.entries(_je.image).filter(([, v]) => v).map(([k, v]) => `${k} → ${v}`).join(', ')}.` : ''} A model the user picks by name is kept; never switch it.` : '';
     const text = `Image: ${d.image ? img : 'unavailable'}\nVideo: ${d.video ? vid : 'unavailable'}\n${_lenLine}\nExtend a clip (generate_video extend:true + refVideo): by default it cuts to a NEW SHOT of what happens next (new angle, same scene, any i2v model, default ${d.jobEngines?.defaults?.extend || 'certified'})${_extLine ? `; extendMode:'continue' keeps the SAME take instead, on: ${_extLine}` : ''}${_shotLine ? `\nMulti-shot clips (generate_video shots): ${_shotLine}` : ''}${_rsLine ? `\nRestyle looks (restyle_video style): ${_rsLine}` : ''}${_rmLine}${_jeLine}\n${_pickLine}\n${_resLine}${d.pricing ? (hostRendersWidgets() ? `\nPRICES ABOVE ARE THIS ACCOUNT'S OWN.` : `\nPRICES ABOVE ARE THIS ACCOUNT'S OWN: ${d.pricing.memberRate ? 'no markup on image, video and voice models (exactly the model maker\'s price, 1 credit = $0.02; no fee is added to a run or at checkout)' : 'standard prices (every paid plan pays exactly the model maker\'s price on image, video and voice models; model rows carry memberCredits)'}.`) : ''}${_motionLine}${_avLine}\nMusic (generate_music, music beds): ${music}\nVoice engines (generate_voice): ${voice}${audioMore}\nWriting models (generate_text): ${llm}\nPRICES: every credit figure above is an estimate. ${PRICE_ESTIMATE_LINE}\n${START_FREE_LINE}\ncanEdit:${d.canEdit} canAvatar:${d.canAvatar}\nRecipes (${(d.recipes || []).length}): ${(d.recipes || []).slice(0, 20).map(r => r.id).join(', ')}…\n\n${CAPABILITY_MAP}`;    return ok(text + connLine + focusedConnectionsText(sctx, hostRendersWidgets()), d);
   }), ctx));
 
@@ -31892,6 +31899,9 @@ function buildTools(rawServer, opts = {}, sink = null) {
     if (mcpCtx.getStore()?.connectPromptQuiet) noteOnScreen(id);
     const j = await getJobSettled(id);
     if (!j) { const miss = jobMissReply(id); return ok(miss.text, { id, status: 'not_found', progress: 0, error: miss.error, url: null }); }
+    const _jrf = j.status === 'error' ? realFaceRemedyOf(j.errorMeta) : null;
+    const _jrfOpts = _jrf ? { widgetHost: hostHidesCommerce(), shopLine: hostHidesCommerce() ? '' : (await shopifyOriginLine()) || '' } : null;
+    if (_jrf) j.error = realFaceText(_jrf, String(j.error || ''), _jrfOpts);
     const res = jobResult(j);
     const url = abs(res?.video || res?.image || res?.url);
     const extraFiles = [['glb', '3D model (.glb)'], ['greenVideo', 'Green-screen MP4']].filter(([k]) => typeof res?.[k] === 'string' && res[k]).map(([k, l]) => `\n${l}: ${abs(res[k])}`).join('') + morePicturesText(morePictures(res));
@@ -35236,7 +35246,7 @@ function memoryNoteVerdict(text) {
       language: z.string().optional().describe('the language the lines are written in (default English)'),
       aspectRatio: z.enum(['9:16', '16:9', '1:1', '4:3', '3:4', '21:9']).optional().describe("default '9:16'"),
       resolution: z.enum(['480p', '720p', '1080p']).optional().describe('default 720p'),
-      model: z.enum(['happy-wan-prime', 'seedance-2.5']).optional().describe('default happy-wan-prime (up to 45 s); seedance-2.5 up to 30 s'),
+      model: z.enum(['happy-wan-prime', 'seedance-2.5']).optional().describe('default seedance-2.5 (≤30 s); happy-wan-prime ≤45 s or a real person'),
       dryRun: z.boolean().optional().describe('true = return the estimated credits and render nothing'),
     },
     outputSchema: { ...JOB_OUT },
@@ -35272,7 +35282,7 @@ function memoryNoteVerdict(text) {
 
   server.registerTool('restyle_video', {
     title: 'Restyle a video',
-    description: "RESTYLE a clip into a new LOOK: every frame redrawn, shots, motion, camera, framing, timing and sound kept. Looks: `Restyle looks` in hermoso_capabilities (claymation, knitted yarn, cel-shaded CG anime…), your own words, or a look BUILT FROM YOUR IMAGES (styleImages); characters draws your own characters in. engine auto (default) picks by what is in the clip: a real-looking person -> kling (Kling 4.0 Edit, 3-15s); none -> wan (Wan 3.0, recommended, ≤15s) else seedance (Seedance 2.5, 4-30s); wan-prime = Wan 3.0 Prime by name (costs more). Paid; dryRun quotes it. One change only: edit_video.",
+    description: "RESTYLE a clip into a new LOOK: every frame redrawn, shots, motion, camera, framing, timing and sound kept. Looks: `Restyle looks` in hermoso_capabilities (claymation, knitted yarn, cel-shaded CG anime…), your own words, or a look BUILT FROM YOUR IMAGES (styleImages); characters draws your own characters in. engine auto (default) picks by what is in the clip: a real-looking person -> kling (Kling 4.0 Edit, 3-15s); none -> seedance (Seedance 2.5, 4-30s) else wan (Wan 3.0, ≤15s); wan-prime = Wan 3.0 Prime by name (costs more). Paid; dryRun quotes it. One change only: edit_video.",
     inputSchema: {
       video: z.string().describe('the source video URL (a render, job result or list_library)'),
       style: z.string().optional().describe('a look id from hermoso_capabilities (e.g. claymation, knitted-yarn, cel-shaded-anime-cg)'),
@@ -36120,15 +36130,15 @@ function memoryNoteVerdict(text) {
   }));
   server.registerTool('add_product', {
     title: 'Add a product from a link',
-    description: "Add a product to the brand's catalog from its product-page link: reads the page's own data (name, every photo, price and currency, description, its bullet-point selling points), no model, 0 credits. Re-adding a link updates the row (the live page wins). Without a url, `title` adds one by hand. `audience` and `sellingPoints` you pass are kept through later re-reads.",
+    description: "Add a product to the brand's catalog from its product-page link: reads the page's own data (name, every photo, price and currency, description, its bullet-point selling points), no model, 0 credits. Re-adding a link updates the row (the live page wins). Without a url, `title` adds one by hand. `price`, `audience` and `sellingPoints` you pass are kept through later re-reads.",
     inputSchema: {
       url: z.string().optional().describe('the product page link'),
       title: z.string().optional().describe('to add a product by hand (no link)'),
       images: z.array(z.string()).optional().describe('photo urls for a hand-added product'),
-      price: z.string().optional().describe('hand-added only; never printed as current unless read from a page'),
-      currency: z.string().optional().describe('currency code for the price, e.g. USD'),
+      price: z.string().optional().describe('the user\'s price, printed as given'),
+      currency: z.string().optional().describe('e.g. USD'),
       description: z.string().optional().describe('product description'),
-      sellingPoints: z.array(z.string()).optional().describe('bullet-point selling points, one per item'),
+      sellingPoints: z.array(z.string()).optional().describe('one per item'),
       audience: z.string().optional().describe('who this product is for'),
       brandId: z.string().optional().describe('a profile id/name from list_brands; omit for the active profile'),
     },
@@ -36152,8 +36162,8 @@ function memoryNoteVerdict(text) {
   }));
   server.registerTool('update_product', {
     title: 'Edit a product',
-    description: "Edit a catalog product's title, description, selling points, audience or page link. What you set here is kept through later page re-reads. Free.",
-    inputSchema: { id: z.string().describe('catalog product id, as add_product returned it'), title: z.string().optional().describe('product name'), description: z.string().optional().describe('product description'), sellingPoints: z.array(z.string()).optional().describe('selling points; replaces the saved list'), audience: z.string().optional().describe('who this product is for'), url: z.string().optional().describe('product page link'), brandId: z.string().optional().describe('a profile id/name from list_brands; omit for the active profile') },
+    description: "Edit a catalog product's title, price, description, selling points, audience or page link. What you set here is kept through later page re-reads. Free.",
+    inputSchema: { id: z.string().describe('catalog product id, as add_product returned it'), title: z.string().optional().describe('product name'), price: z.string().optional().describe('the user\'s price; empty = the page\'s'), description: z.string().optional().describe('product description'), sellingPoints: z.array(z.string()).optional().describe('selling points; replaces the saved list'), audience: z.string().optional().describe('who this product is for'), url: z.string().optional().describe('product page link'), brandId: z.string().optional().describe('a profile id/name from list_brands; omit for the active profile') },
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   }, wrap(async ({ id, brandId, ...a }) => {
     if (brandId) await activeBrand(brandId);

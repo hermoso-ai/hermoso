@@ -331,7 +331,11 @@ add --json to any command for machine output.`);
         return;
       }
     }
-  } catch (e) { die(e?.message || String(e)); }
+  } catch (e) {
+    let m = e?.message || String(e);
+    try { const H = await import('../mcp/tool-hints.mjs'); const r = H.realFaceRemedyOf(e); if (r) m = H.realFaceText(r, m); } catch {   }
+    die(m);
+  }
 }
 
 const CALL_FLAGS = new Set(['json', 'args', 'args-file', 'structured', '__jsonOut']);

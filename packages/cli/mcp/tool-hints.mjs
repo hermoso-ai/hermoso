@@ -162,7 +162,7 @@ export const ACCOUNT_CREDITS_LINE = `${CREDITS_MANAGED_SENTENCE} The user can as
 export const CREDITS_LOW_NOTE = `The Hermoso account does not have enough credits for this. Tell the user plainly. ${ACCOUNT_CREDITS_LINE} Nothing can be bought from here.`;
 const UPSELL_SENTENCE_RE = /\s*(?:please\s+)?(?:upgrade(?:\s+your\s+plan)?\s+or\s+top\s+up|top\s+up|add\s+credits|buy\s+(?:more\s+)?credits|monthly\s+plans\s+have\s+no\s+markup\s+on\s+models)\b[^.!\n]*[.!]?/gi;
 export const welcomeClaimSentence = (w) => `This account has not received its ${Number(w?.credits) || 0} free credits yet. The user opens ${w?.url} once in a browser (one click, no sign-in and no card) and they arrive in a few seconds after a quick check that a person is there.`;
-export const welcomeClaimHint = (w) => ({ do: `ask the user to open ${w?.url} once in a browser (one click, no sign-in) to receive the ${Number(w?.credits) || 0} free credits; then run the same call again`, why: 'the account never received its free credits: they wait behind a one-time check that a person is behind the account, which runs in the browser' });
+export const welcomeClaimHint = (w) => ({ do: `have the user open ${w?.url} once in a browser, then run this again`, why: `one click, no sign-in: the account never received its ${Number(w?.credits) || 0} free credits, they wait behind a one-time check that a person is behind the account, which runs in the browser` });
 export function neutralCreditsText(msg, nums = {}) {
   const base = stripPlanPromo(stripPurchaseLinks(String(msg ?? '')).text.replace(UPSELL_SENTENCE_RE, ''))
   const need = Math.round(Number(nums?.need) || 0), bal = Number(nums?.balance);
@@ -300,4 +300,22 @@ export function withoutPurchaseLinks(r) {
   if (r.structuredContent && typeof r.structuredContent === 'object') out.structuredContent = walk(r.structuredContent);
   if (r._meta && typeof r._meta === 'object') out._meta = walk(r._meta);
   return out;
+}
+
+export const realFaceRemedyOf = (e) => (e && e.remedy && typeof e.remedy === 'object' && e.remedy.code === 'real_face_needs_paid' ? e.remedy : null);
+export function realFaceText(r, message, { widgetHost = false, shopLine = '' } = {}) {
+  if (widgetHost) return String(r.neutral || message || '');
+  if (shopLine) return `${r.neutral || message} ${shopLine}`;
+  return `${message}${r.upgradeUrl ? `\n${r.packUnlocks ? 'Choose a plan or a credit pack' : 'Choose a plan'}: ${r.upgradeUrl}` : ''}`;
+}
+export function realFaceHints(r, { widgetHost = false, shopLine = '' } = {}) {
+  const other = r.packUnlocks
+    ? { do: 'or offer an AI-made person instead: describe them in words, or cast one of the presets from list_creators', why: 'AI-made people work on every plan' }
+    : { do: 'or offer a built-in voice instead: list_voices', why: 'the built-in voices work on every plan' };
+  if (widgetHost || shopLine) return [{ ...other, do: other.do.replace(/^or /, '') }];
+  return [
+    ...(r.upgradeUrl ? [{ do: `give the user this link to choose ${r.packUnlocks ? 'a plan or a credit pack' : 'a plan'}: ${r.upgradeUrl}`, why: r.packUnlocks ? 'a paid plan or a bought credit pack unlocks photos of real people; free credits do not, and a retry before that is refused the same way' : 'cloning a real voice needs a paid plan; a credit pack does not unlock it, and a retry before that is refused the same way' }] : []),
+    { do: `with billing rights, upgrade_plan({plan:"starter"})${r.packUnlocks ? ' or buy_credits({})' : ''} returns a checkout link`, why: 'the user can pay without opening the app first' },
+    other,
+  ];
 }

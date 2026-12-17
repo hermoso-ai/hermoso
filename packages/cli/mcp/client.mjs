@@ -72,7 +72,7 @@ function headers(extra = {}) {
   return h;
 }
 
-export const CLI_PKG = 'hermoso@0.1.737';
+export const CLI_PKG = 'hermoso@0.1.738';
 export const SIGN_IN_HINT = `Not signed in. Run \`npx -y ${CLI_PKG} auth login\` (it opens a browser; on a machine with none, add --device for a link and a code), or set HERMOSO_TOKEN to an agent key (hmk_…) created at app.hermoso.ai on the MCP & CLI tab, under Terminal & API keys.`;
 export const signedOut = () => !mcpCtx.getStore() && !TOKEN && !/^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:|\/|$)/.test(API_BASE);
 export function signInMessage(status, body, msg, isSignedOut = signedOut()) {
@@ -438,7 +438,7 @@ export async function pollJob(id, { intervalMs = 3000, timeoutMs = 10 * 60 * 100
     }
     onTick?.(job); lastJob = job;
     if (job.status === 'done') return { job, result: jobResult(job) };
-    if (job.status === 'error') throw Object.assign(new Error(job.error || 'Render failed'), { _viaApi: true, ...(job.errorMeta?.videoChoice && typeof job.errorMeta.videoChoice === 'object' ? { videoChoice: job.errorMeta.videoChoice, status: 402 } : {}), ...(job.errorMeta?.buy && typeof job.errorMeta.buy === 'object' && job.errorMeta.buy.pack ? { buy: job.errorMeta.buy, status: 402 } : {}), ...(job.errorMeta?.welcomeClaim && typeof job.errorMeta.welcomeClaim === 'object' && job.errorMeta.welcomeClaim.url ? { welcomeClaim: { credits: Number(job.errorMeta.welcomeClaim.credits) || 0, url: String(job.errorMeta.welcomeClaim.url) }, status: 402 } : {}) });
+    if (job.status === 'error') throw Object.assign(new Error(job.error || 'Render failed'), { _viaApi: true, ...(job.errorMeta?.remedy && typeof job.errorMeta.remedy === 'object' && typeof job.errorMeta.remedy.code === 'string' ? { remedy: job.errorMeta.remedy, ...(job.errorMeta.remedy.code === 'real_face_needs_paid' ? { status: 402 } : {}) } : {}), ...(job.errorMeta?.videoChoice && typeof job.errorMeta.videoChoice === 'object' ? { videoChoice: job.errorMeta.videoChoice, status: 402 } : {}), ...(job.errorMeta?.buy && typeof job.errorMeta.buy === 'object' && job.errorMeta.buy.pack ? { buy: job.errorMeta.buy, status: 402 } : {}), ...(job.errorMeta?.welcomeClaim && typeof job.errorMeta.welcomeClaim === 'object' && job.errorMeta.welcomeClaim.url ? { welcomeClaim: { credits: Number(job.errorMeta.welcomeClaim.credits) || 0, url: String(job.errorMeta.welcomeClaim.url) }, status: 402 } : {}) });
     if (Date.now() > deadline) throw Object.assign(new Error('Render timed out — check `hermoso jobs get ' + id + '`'), { jobId: id, job: lastJob });
     await new Promise(r => setTimeout(r, Math.min(intervalMs, Math.max(50, deadline - Date.now()))));
   }
