@@ -1,41 +1,59 @@
 
-const B64_BODY = /^[A-Za-z0-9+/_-]+={0,2}$/;
-const DATA_URI = /^data:([^;,]*)((?:;[^;,]*)*?);base64,(.*)$/is;
-const strip = (s) => String(s || '').replace(/\s+/g, '');
+const HEADER_MAX = 1024;
+const DATA_HEAD = /^data:([^;,]*)((?:;[^;,]*)*?);base64$/i;
+
+const isSpace = (c) => c === 32 || (c >= 9 && c <= 13) || c === 0xa0 || c === 0x1680 || (c >= 0x2000 && c <= 0x200a) || c === 0x2028 || c === 0x2029 || c === 0x202f || c === 0x205f || c === 0x3000 || c === 0xfeff;
+const isB64 = (c) => (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || (c >= 48 && c <= 57) || c === 43 || c === 47 || c === 45 || c === 95;
+
+export function splitDataUri(text) {
+  const s = String(text || '');
+  let i = 0; while (i < s.length && isSpace(s.charCodeAt(i))) i++;
+  const comma = s.indexOf(',', i);
+  if (comma < 0 || comma - i > HEADER_MAX) return null;
+  const m = DATA_HEAD.exec(s.slice(i, comma));
+  return m ? { mime: m[1], payload: s.slice(comma + 1) } : null;
+}
 
 export function strictBase64(text) {
-  const t = strip(text);
-  if (!t || t.length % 4 === 1 || !B64_BODY.test(t)) return null;
-  const buf = Buffer.from(t.replace(/-/g, '+').replace(/_/g, '/'), 'base64');
+  const t = String(text || '');
+  let n = 0, pad = 0;
+  for (let i = 0; i < t.length; i++) {
+    const c = t.charCodeAt(i);
+    if (isSpace(c)) continue;
+    if (c === 61) { if (++pad > 2) return null; continue; }
+    if (pad || !isB64(c)) return null;
+    n++;
+  }
+  if (!n || (n + pad) % 4 === 1) return null;
+  const buf = Buffer.from(t, 'base64');
   return buf.length ? buf : null;
 }
 
-const quote = (s) => { const t = String(s || '').replace(/\s+/g, ' ').trim(); return t.length > 80 ? `${t.slice(0, 77)}...` : t; };
-const looksLikeRef = (s) => /^(?:[a-z][a-z0-9+.-]+:\/\/|sandbox:|file:|\/|~\/|[A-Za-z]:\\|\.\.?\/)|\.(?:jpe?g|png|webp|gif|heic|mp4|mov|pdf)$/i.test(String(s || '').trim());
+const quote = (s) => { const t = String(s || '').trimStart().slice(0, 400).replace(/\s+/g, ' ').trim(); return t.length > 80 ? `${t.slice(0, 77)}...` : t; };
+const looksLikeRef = (s) => { const t = String(s || '').trim(); return t.length <= 2048 && /^(?:[a-z][a-z0-9+.-]+:\/\/|sandbox:|file:|\/|~\/|[A-Za-z]:\\|\.\.?\/)|\.(?:jpe?g|png|webp|gif|heic|mp4|mov|pdf)$/i.test(t); };
 
 export function dataUriPayload(dataUri, { name = '' } = {}) {
-  const raw = String(dataUri || '').trim();
-  const m = DATA_URI.exec(raw);
+  const m = splitDataUri(dataUri);
   const what = name ? `the \`dataUri\` for ${name}` : 'the `dataUri`';
   const ways = 'Nothing was uploaded. Put the file\'s own bytes, base64-encoded, after `base64,`; or pass a public https link to the file as `url`; or, if you can run an HTTP request, call upload_file with `getUploadUrl` and PUT the raw bytes to the link it returns.';
   if (!m) return { ok: false, message: `${what[0].toUpperCase()}${what.slice(1)} is not a data: URI (data:<type>;base64,<the file's bytes>). ${ways}` };
-  const payload = m[3];
+  const payload = m.payload;
   const buf = strictBase64(payload);
   if (!buf) {
     const shown = quote(payload);
     const ref = looksLikeRef(payload);
     return { ok: false, message: `${what[0].toUpperCase()}${what.slice(1)} does not carry the file: what follows \`base64,\` is not base64${shown ? ` (it reads \`${shown}\`${ref ? ', which is a file path or reference, not the file' : ''})` : ' (it is empty)'}. ${ways}` };
   }
-  return { ok: true, mime: m[1] || 'application/octet-stream', buf };
+  return { ok: true, mime: m.mime || 'application/octet-stream', buf };
 }
 
 export function base64TextBytes(buf) {
   if (!buf || buf.length < 16) return null;
   const head = buf.subarray(0, 64).toString('latin1');
   if (!/^\s*(?:data:|[A-Za-z0-9+/_-]{16})/.test(head)) return null;
-  const text = buf.toString('latin1').trim();
-  const m = DATA_URI.exec(text);
-  return strictBase64(m ? m[3] : text);
+  const text = buf.toString('latin1');
+  const m = splitDataUri(text);
+  return strictBase64(m ? m.payload : text);
 }
 
 const EXT_KIND = { jpg: 'JPEG image', jpeg: 'JPEG image', jfif: 'JPEG image', png: 'PNG image', webp: 'WebP image', gif: 'GIF image', heic: 'HEIC photo', heif: 'HEIC photo', avif: 'AVIF image', mp4: 'MP4 video', mov: 'MOV video', m4v: 'video', webm: 'WebM video', mp3: 'MP3 audio', wav: 'WAV audio', m4a: 'audio file', pdf: 'PDF' };

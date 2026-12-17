@@ -49,10 +49,11 @@ import { CHANNEL_MARKS } from './channel-marks.mjs';
 import { connectLinksText } from './connect-links.mjs';
 import { providerInfo, registerLibraryApp, installEntrypointIcons, chatgptExtOn, claudeAppOn, claudeAppHost, claudeAppScopeBlocks, CREATE_APP_TOOLS, EXT_PREFS_KEY, EXT_TOOL_NAMES } from './openai-extensions.mjs';
 import { STATIC_BATCH, normalizeRatios, renderList } from './static-batch.mjs';
+import { sameBrandName, isNoProduct, productLinkIn, flaggedPhotoNotes, asksNoText } from './ad-args.mjs';
 import { findClientLocalMedia, clientLocalMediaError, MEDIA_PARAM_NOTE } from './media-ref.mjs';
 import { existsSync as localFileExists } from 'node:fs';
 import { dataUriPayload } from './upload-payload.mjs';
-import { parseBrandFonts, parseBrandPalette, describeBrandFonts, PALETTE_MAX } from './brand-look.mjs';
+import { parseBrandFonts, parseBrandPalette, describeBrandFonts, colorRolesForPalette, PALETTE_MAX } from './brand-look.mjs';
 import { joinQueuedImageNote } from './queued-image-note.mjs';
 import { CHATGPT_ROSTER_FAMILIES, CHATGPT_ROSTER_LEFT_OUT, CHATGPT_ROSTER_DEMOTED } from './chatgpt-roster.mjs';
 import { LAUNCH_PLAYBOOK, launchNextFor, launchMilestoneOf } from './launch-playbook.mjs';
@@ -236,7 +237,7 @@ const SHELL_ROUTE = `IF YOU CAN RUN SHELL COMMANDS you have a second, far cheape
 export const CAPABILITY_MAP = [
   'What Hermoso can do — the full agent surface (every tool below runs over this MCP):',
   INDEPENDENCE,
-  'A) AD SPY / RESEARCH — spy on the ads already winning in any market, then mine them. find_competitors · competitor_teardown · pull_competitor_ads · research_ads (open brief) · ad libraries search_meta_ads / search_google_ads / search_linkedin_ads · organic social search_tiktok / search_instagram / search_youtube / search_reddit / search_threads · search_instagram_hashtag (LISTENING on the brand’s OWN Meta credentials rather than a scraper: the real public posts carrying a hashtag, with their captions — feed them into mine_angles or write the next post from the language you found. “recent” is the LAST 24 HOURS only, so a huge tag legitimately returns zero on a quiet day; ask again with edge “top” before saying anything about how busy it is) · instagram_profile (any Instagram @handle → the account’s NUMERIC Instagram id from Meta itself, plus its real name, bio, follower and post counts — Meta’s own numbers, not a scraper’s. It is also the ONLY way to get the id manage_meta_partnership_creator’s allowTagging list requires; professional accounts only) · find_instagram_marketplace_creators / instagram_marketplace_creator / list_instagram_marketplace_audiences (Instagram’s own creator marketplace searched as the brand, with Meta’s first-party creator insights; find_creators ranks by public posts and takes marketplace:true to add it) · fetch_social_data (public profiles, posts and searches on platforms the search_* tools do not cover) · LEADS: find_leads (companies and public posts showing a buying signal now: new advertisers, people asking, hiring, funding; billed per lookup under a hard maxCredits), search_companies (companies by industry, country, size and the ad pixels on their site) and saved_lead_searches (re-run one for new companies only), then find_company_contacts (the public business address from the company website, free) · mine_angles · analyze_video · check_ad_policy · list_skills / get_skill (teardowns + creative playbooks).',
+  'A) AD SPY / RESEARCH — spy on the ads already winning in any market, then mine them. find_competitors · competitor_teardown · pull_competitor_ads · research_ads (open brief) · ad libraries search_meta_ads / search_google_ads / search_linkedin_ads / search_tiktok_ads · organic social search_tiktok / search_instagram / search_youtube / search_reddit / search_threads · search_instagram_hashtag (LISTENING on the brand’s OWN Meta credentials rather than a scraper: the real public posts carrying a hashtag, with their captions — feed them into mine_angles or write the next post from the language you found. “recent” is the LAST 24 HOURS only, so a huge tag legitimately returns zero on a quiet day; ask again with edge “top” before saying anything about how busy it is) · instagram_profile (any Instagram @handle → the account’s NUMERIC Instagram id from Meta itself, plus its real name, bio, follower and post counts — Meta’s own numbers, not a scraper’s. It is also the ONLY way to get the id manage_meta_partnership_creator’s allowTagging list requires; professional accounts only) · find_instagram_marketplace_creators / instagram_marketplace_creator / list_instagram_marketplace_audiences (Instagram’s own creator marketplace searched as the brand, with Meta’s first-party creator insights; find_creators ranks by public posts and takes marketplace:true to add it) · fetch_social_data (public profiles, posts and searches on platforms the search_* tools do not cover) · LEADS: find_leads (companies and public posts showing a buying signal now: new advertisers, people asking, hiring, funding; billed per lookup under a hard maxCredits), search_companies (companies by industry, country, size and the ad pixels on their site) and saved_lead_searches (re-run one for new companies only), then find_company_contacts (the public business address from the company website, free) · mine_angles · analyze_video · check_ad_policy · list_skills / get_skill (teardowns + creative playbooks).',
   'B) CREATE: on-brand image & video ads (real product composited in, copy + CTA baked). draft_brand / get_brand / update_brand (patch single fields without re-onboarding) / use_brand · list_brands / create_brand / delete_brand (one account holds MANY profiles: brands, clients or creators, so an agency runs every client through here; each has its own brand details, memory, swipefile, Library and connectors, and create_brand → draft_brand onboards a new one end to end) · plan_ad (concept + copy) → render_ad (the Studio quality pipeline) or generate_image / generate_video / generate_avatar (UGC creators + lip-sync) · list_creators / save_creator / delete_creator (the workspace’s REUSABLE CAST — saved creators with their portrait urls, so the SAME person stars in every ad; list them before ever generating a new one, then cast one into the ad with render_ad’s `creator`, which also skips the character-portrait render and so costs LESS than casting a stranger) · make_template_ad (native HTML ad formats) · make_motion_film (motion graphics: kinetic typography, logo intros, launch films; no video model) · clone_static / recast_motion / reframe_video / insert_scene / upscale_video / dub_video / change_voice / finish_video / fix_beat / hook_variants / stitch_video · plan_variations + score_ad (fan out + rank).',
   'C) RAW MODEL PLAYGROUND — direct access to the full catalog (30+ image / video / voice / writing models, each with the exact per-render credit cost shown above), no ad framing: generate_image / generate_video (raw:true) for plain prompt-only renders, generate_voice for raw text-to-speech against any voice engine, and generate_text for the writing models (Claude / Gemini / GPT / Llama / DeepSeek…) — all against ANY catalog id.',
   'D) ACCOUNT — hermoso_credits (balance) · billing_status (plan + your billing role) · buy_credits (one-click top-up on the saved card, or a first-purchase checkout link) · upgrade_plan / set_auto_reload (admin) · list_jobs / get_job (track async renders) · get_settings / update_settings (the LANGUAGE every ad, script and plan is written in (chat replies follow the language the user writes in) — set it once and every render obeys it, over MCP as well as in the app — plus app appearance and the weekly competitor-watch email) · list_alert_settings / set_alert_events / send_test_alert (where ALERTS go: Slack, Discord or a signed webhook, for renders, posts, approvals, competitor findings, leads and low credits) · set_email_reply_settings (how replies to the brand’s outreach email are labelled, whether answers are drafted, and whether they go to HubSpot) · list_team / invite_member / remove_member / set_role (who else can work in this profile).',
@@ -250,7 +251,7 @@ export const MCP_INSTRUCTION_TOPICS = Object.freeze({
   areas: [
     'Hermoso is marketing on autopilot, driven over MCP. FIVE INDEPENDENT AREAS: none is a step in a pipeline, and no tool needs you to have used another one first:',
     'ACT ON THE REQUEST, DO NOT SURVEY IT: asked to make something, make it; omit `model` and a sound default runs. hermoso_capabilities (free) is for a model id, credit cost or duration, never the answer to a create request.',
-    '• RESEARCH winning ads: find_competitors, competitor_teardown, pull_competitor_ads, research_ads, search_meta_ads, search_google_ads, search_linkedin_ads, search_tiktok, search_instagram, search_youtube, search_reddit, search_threads, mine_angles, analyze_video, check_ad_policy.',
+    '• RESEARCH winning ads: find_competitors, competitor_teardown, pull_competitor_ads, research_ads, search_meta_ads, search_google_ads, search_linkedin_ads, search_tiktok_ads, search_tiktok, search_instagram, search_youtube, search_reddit, search_threads, mine_angles, analyze_video, check_ad_policy.',
     '• CREATE on-brand ads: render_ad, generate_image, generate_video, generate_avatar, make_template_ad, make_motion_film, make_thumbnail, make_explainer, plan_ad, plan_variations; get_brand / draft_brand / update_brand; list_creators / save_creator; edit_video, dub_video, clip_video, reframe_video, upscale_video, stitch_video.',
     '• RAW MODELS, prompt only: generate_image / generate_video with raw:true, generate_voice, generate_text, upload_file (any file becomes a URL every tool accepts).',
     '• PUBLISH & SCHEDULE to the user\'s OWN accounts: post_to_meta (+Threads), post_to_x, post_to_linkedin, post_to_tiktok, post_to_youtube, post_to_pinterest, post_to_bluesky, post_to_telegram, post_to_google_business, post_to_wordpress, post_to_discord, post_to_slack; schedule_post (+ list/reschedule/cancel); list_connectors. Not connected: say to connect it in Connectors.',
@@ -263,7 +264,7 @@ export const MCP_INSTRUCTION_TOPICS = Object.freeze({
   ].join('\n'),
   capabilities: [
     'Capability map:',
-    '• AD SPY / RESEARCH: find_competitors, competitor_teardown, pull_competitor_ads, research_ads; ad libraries search_meta_ads / search_google_ads / search_linkedin_ads; organic search_tiktok / search_instagram / search_youtube / search_reddit / search_threads; find_proven_formats (viral video formats for a category, each example ready for clone_video); fetch_social_data; find_leads (buying signals) / search_companies / saved_lead_searches then find_company_contacts; mine_angles; analyze_video; check_ad_policy; list_skills / get_skill.',
+    '• AD SPY / RESEARCH: find_competitors, competitor_teardown, pull_competitor_ads, research_ads; ad libraries search_meta_ads / search_google_ads / search_linkedin_ads / search_tiktok_ads; organic search_tiktok / search_instagram / search_youtube / search_reddit / search_threads; find_proven_formats (viral video formats for a category, each example ready for clone_video); fetch_social_data; find_leads (buying signals) / search_companies / saved_lead_searches then find_company_contacts; mine_angles; analyze_video; check_ad_policy; list_skills / get_skill.',
     '• CREATE (on-brand ads): render_ad (Studio quality pipeline) or generate_image / generate_video / generate_avatar render on their own; plan_ad authors a board first when the ad wants one and render_ad takes it; get_brand (what we already know) / draft_brand (onboard one) / update_brand (patch a field) manage the saved brand; list_creators / save_creator / delete_creator (the reusable saved CAST — re-cast the same face; render_ad’s `creator` stars one of them in the ad); make_template_ad (native HTML formats); make_thumbnail (YouTube / Shorts / Instagram thumbnails + covers: use it for those, never generate_image); clone_static / recast_motion / reframe_video / insert_scene / upscale_video / dub_video / change_voice / finish_video / fix_beat / hook_variants / stitch_video; plan_variations + score_ad.',
     '• ACCOUNT & WORKSPACES: hermoso_credits, billing_status, buy_credits (one-click top-up / first-purchase link), upgrade_plan / set_auto_reload (admin), list_jobs / get_job; list_brands / create_brand / use_brand / delete_brand (one account holds MANY profiles: brands, clients or creators, each with its own brand details, memory, Library and connectors; create_brand → draft_brand onboards a new one, delete_brand is confirm-gated); get_settings / update_settings (the LANGUAGE every ad, script and plan is written in — set it once and every render obeys it — plus app appearance and the weekly competitor-watch email); list_alert_settings / set_alert_events / send_test_alert (where alerts go: Slack, Discord or a signed webhook); set_email_reply_settings (how email replies are labelled and drafted); list_team / invite_member / remove_member / set_role.',
     '• PUBLISH & MANAGE YOUR CHANNELS (the user’s connected accounts, over this MCP): Meta — post_to_meta (FB/IG/Threads), upload_file (post ANY external/local file), list_meta_ads + meta_insights (campaigns + performance by age/gender/placement/country), preview_meta_ad (the real ad per placement), estimate_meta_reach (audience size before you spend), list_meta_audiences / create_meta_audience (retargeting + lookalikes), create_meta_campaign / create_meta_ad / upload_meta_asset (build), update_meta_object / delete_meta_object / set_meta_campaign_status (edit/delete/activate — spend + deletes confirm-gated), manage_meta_post (edit/delete a post); DM automations (a keyword comment or DM gets an automatic private reply) — save_dm_automation / test_dm_automation / list_dm_automations / delete_dm_automation on Instagram, Facebook (Page comments, ads, Messenger) and X (X billed in credits per event and send); X — x_chat_settings / update_x_chat_settings (who may DM the brand on X); Microsoft Advertising (Bing Ads) — list_microsoft_ads_campaigns, microsoft_ads_report, microsoft_ads_geo_search, create_microsoft_ads_campaign / create_microsoft_ads_ad_group / create_microsoft_ads_ad / add_microsoft_ads_keywords, set_microsoft_ads_budget / set_microsoft_ads_status (spend confirm-gated); ChatGPT Ads (OpenAI Advertiser API) — list_openai_ads_campaigns, openai_ads_report, openai_ads_geo_search, create_openai_ads_campaign / create_openai_ads_ad_group / create_openai_ads_ad, update_openai_ads_object, set_openai_ads_budget / set_openai_ads_status (spend + archive confirm-gated).; Pinterest — list_pinterest_boards then post_to_pinterest (the user picks the board); Google Business Profile — list_business_locations, post_to_google_business, list_google_business_posts, delete_google_business_post, google_business_insights, get_business_location / update_business_location (edit the live listing; an unconfirmed call only previews the diff), google_business_account (whose account, and whether that role can edit); Google Drive (ONE connection covering Drive, Sheets and Docs) — save_to_drive, list_drive_files, get_drive_file, update_drive_file, delete_drive_file, create_drive_folder, plus create_sheet / append_to_sheet / read_sheet and create_doc / append_to_doc / read_doc (Hermoso-created files, plus any the user picks in the app); Microsoft OneDrive — save_to_onedrive, list_onedrive_files, get_onedrive_file, update_onedrive_file, delete_onedrive_file, create_onedrive_folder, share_onedrive_file, onedrive_file_permissions; MANAGING THE CONNECTIONS — list_connectors, list_connector_accounts + set_connector_accounts (which Pages and ad accounts this profile may use; an empty choice shares nothing), leave_connector (remove only your own account from a shared connector) · detect_mailbox_settings (an email address’s server settings, before connect_connector connects that mailbox) · disconnect_connector (confirm-gated). Google Merchant Center: manage_merchant_settings fixes the settings that stop an account serving. Phone and SMS on the brand’s own Twilio or Telnyx: send_sms, set_sms_settings, register_sms_brand (US 10DLC) and the other phone tools. LINKING a new account needs the user: send them to Connectors in the app.',
@@ -419,7 +420,7 @@ export const MCP_INSTRUCTIONS_WIDGET = [
   'SHOWING RESULTS: the widget already shows each finished image and video. Never repeat one as a markdown image or image link; describe it, link only if asked.',
   "Not listed here (ChatGPT's tool limit): Reddit Ads, X Ads and more; they work in the Hermoso app and other AI apps.",
 ].join('\n');
-export const APP_TITLES = Object.freeze({ create: 'Hermoso: AI Ad Generator', ads: 'Hermoso: Ads Manager', social: 'Hermoso: Social Media Manager', creators: 'Hermoso: Creators & Affiliates', sites: 'Hermoso: Launch Your Business', research: 'Hermoso: Ad Research', analytics: 'Hermoso: Marketing Analytics', seo: 'Hermoso: SEO & AI Search' });
+export const APP_TITLES = Object.freeze({ create: 'Hermoso: AI Ad Generator', ads: 'Hermoso: Ads Manager', social: 'Hermoso: Social Media Manager', creators: 'Hermoso: Creators & Affiliates', sites: 'Hermoso: Launch Your Business', research: 'Hermoso: Ad Research', analytics: 'Hermoso: Marketing Analytics', seo: 'Hermoso: SEO & AI Search', email: 'Hermoso: Email & Leads' });
 const APP_CONFIRM = 'CONFIRM before posting or scheduling, messaging customers, turning on a campaign or changing a budget, deleting anything, or replacing a saved profile.';
 const APP_WORKSPACE = 'WORKSPACE: welcome, get_brand, list_brands, use_brand, create_brand, list_connectors (accounts are connected in the Hermoso app, Connectors), hermoso_credits, report_bug, request_feature.';
 const APP_WORKSPACE_CHATGPT = 'WORKSPACE: get_brand, list_brands, use_brand, create_brand, list_connectors (accounts are connected in the Hermoso app, Connectors), hermoso_credits, report_bug, request_feature.';
@@ -496,6 +497,18 @@ export const MCP_INSTRUCTIONS_APP = Object.freeze({
     APP_WORKSPACE,
     'CONFIRM before publishing or changing a page or post, removing a site or sitemap, or deleting anything.',
   ].join('\n'),
+  email: [
+    "Hermoso Email & Leads finds companies to contact and emails them from the user's own mailbox: lead lists, sequences that stop on a reply, sorted replies, and the user's HubSpot kept current. Each tool works on its own.",
+    '• LEADS: find_leads, search_companies, find_company_contacts (the address a company publishes), add_email_leads, list_email_leads, verify_emails.',
+    '• SEQUENCES: save_email_sequence, enroll_email_leads, list_email_sequences, set_email_sequence_status, stop_email_lead; review_email_drafts approves emails before they send.',
+    '• REPLIES: email_pipeline, list_email_replies, draft_email_reply, review_reply_draft.',
+    '• MAILBOX: list_email_mailboxes, send_email, reply_to_email, search_email, get_email_thread, check_domain_email_health.',
+    '• CONTACTS AND HUBSPOT: list_contacts, save_contacts, list_hubspot_contacts, sync_leads_to_hubspot, sync_email_replies_to_hubspot.',
+    "CREDITS: lead searches and AI writing use credits from the user's Hermoso account. If too low, say so. Nothing is bought in this app.",
+    'Mailboxes and HubSpot are connected in the Hermoso app (Connectors).',
+    APP_WORKSPACE,
+    'CONFIRM before sending email, starting a sequence, writing to HubSpot or deleting anything.',
+  ].join('\n'),
   creators: [
     "Hermoso Creator Campaigns runs the brand's creator (UGC / clipping) campaigns, where the brand pays creators for posts about it: set up a campaign, invite creators, review their posts and read the results.",
     '• CAMPAIGNS: create_creator_campaign (made as a draft), update_creator_campaign (edit, or set it active, paused or closed), read_creator_campaigns, preview_creator_campaign.',
@@ -508,7 +521,7 @@ export const MCP_INSTRUCTIONS_APP = Object.freeze({
   ].join('\n'),
 });
 export const MCP_INSTRUCTIONS_APP_DIRECTORY = Object.freeze({
-  ads: [...APP_ADS_LINES, '• RESEARCH: find_competitors, competitor_teardown, pull_competitor_ads, research_ads, search_meta_ads, search_google_ads, search_linkedin_ads, search_tiktok.', APP_WORKSPACE, APP_CONFIRM].join('\n'),
+  ads: [...APP_ADS_LINES, '• RESEARCH: find_competitors, competitor_teardown, pull_competitor_ads, research_ads, search_meta_ads, search_google_ads, search_linkedin_ads, search_tiktok_ads, search_tiktok.', APP_WORKSPACE, APP_CONFIRM].join('\n'),
   social: [...APP_SOCIAL_LINES, APP_WORKSPACE, APP_CONFIRM].join('\n'),
 });
 const APP_HOME_TEXT = (name, ctx) => {
@@ -909,6 +922,7 @@ const wrap = (fn) => {
       else if (e?.remedy?.code === 'publish_refused') _hints.push(e.remedy.retryable === false ? { do: 'tell the user what the platform refused and what to change; do not send the same post again until it is changed', why: 'the platform answered that this post failed, so nothing is live, and the same post would be refused the same way' } : { do: 'call this tool again with the same arguments', why: 'the platform answered that this post failed, so nothing is live and a retry cannot double-post' });
       else if (e?.remedy?.code === 'publish_unconfirmed' || e?.remedy?.code === 'publish_in_progress') _hints.push({ do: 'check the account for the post before anything else; do not retry with a new idempotency key', why: 'the publishing call did not answer cleanly, so the post may be live; allowDuplicate:true is the only way to post it again' });
     }
+      if (typeof e?.remedy?.agent === 'string' && e.remedy.agent && !msg.includes(e.remedy.agent)) { msg += `\nFor the agent: ${e.remedy.agent}`; _hints.push({ do: e.remedy.agent, why: 'the message above is written for the person; this is the call that fixes it' }); }
       if (_fin && !/Do not retry/.test(msg)) msg += `\n${finalRefusalNote(_fin.until)}`;
       if (e?.final === true && !_hints.some((h) => /again/i.test(String(h?.do || '')))) _hints.push({ do: `do not call ${_tool} again with the same arguments; tell the user what this message says`, why: 'Hermoso marked this answer final, so the same call is refused the same way' });
       const _vcOpts = e?.videoChoice?.options && typeof e.videoChoice.options === 'object' ? (_widget ? (({ topup, ...rest }) => rest)(e.videoChoice.options) : e.videoChoice.options) : null;
@@ -1858,7 +1872,7 @@ const AD_SPY_HTML = String.raw`<div id="root"></div>
     var d = m[3] + (m[3] === '1' ? ' day' : ' days');
     return m[2] === 'now' ? { run: 'Running ' + d, when: 'Since ' + m[1] } : { run: 'Ran ' + d, when: m[1] + ' to ' + m[2] };
   }
-  var PLAT = { tiktok: 'TikTok', youtube: 'YouTube', linkedin: 'LinkedIn' }, ORGANIC = { tiktok: 1, instagram: 1, youtube: 1, threads: 1, reddit: 1 };
+  var PLAT = { tiktok: 'TikTok', tiktok_ads: 'TikTok', youtube: 'YouTube', linkedin: 'LinkedIn' }, ORGANIC = { tiktok: 1, instagram: 1, youtube: 1, threads: 1, reddit: 1 };
   function platName(p) { var k = String(p || '').toLowerCase(); return PLAT[k] || (k ? k.charAt(0).toUpperCase() + k.slice(1) : ''); }
   function organic(c) { return !!ORGANIC[String(c.platform || '').toLowerCase()]; }
   function count(x) { return String(x).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
@@ -2487,6 +2501,19 @@ export const APP_SEO_TOOLS = Object.freeze([...SEO_APP_PENDING,
   'post_to_wordpress', 'post_to_shopify_blog', 'post_to_webflow', 'post_to_wix', 'post_to_devto', 'post_to_hashnode', 'set_blog_syndication', 'get_blog_syndication']);
 const APP_SEO_SET = new Set(APP_SEO_TOOLS);
 export const APP_SEO_FAMILY = /search_console|bing_webmaster|indexnow/;
+export const APP_EMAIL_TOOLS = Object.freeze([
+  'find_leads', 'search_companies', 'find_company_contacts', 'saved_lead_searches', 'find_lead_facts', 'verify_email', 'verify_emails', 'check_email_address',
+  'add_email_leads', 'list_email_leads', 'update_email_lead', 'remove_email_leads', 'stop_email_lead', 'import_shopify_buyers_to_email_leads', 'manage_ad_leads',
+  'save_email_sequence', 'list_email_sequences', 'set_email_sequence_status', 'delete_email_sequence', 'enroll_email_leads', 'run_email_sequences',
+  'list_email_drafts', 'review_email_drafts', 'manage_scheduled_emails', 'manage_email_suppressions', 'set_email_sender',
+  'email_pipeline', 'list_email_replies', 'label_email_reply', 'draft_email_reply', 'list_reply_drafts', 'review_reply_draft', 'set_email_reply_settings',
+  'list_email_mailboxes', 'set_email_mailbox', 'detect_mailbox_settings', 'check_domain_email_health', 'test_inbox_placement',
+  'send_email', 'reply_to_email', 'forward_email', 'search_email', 'get_email_thread', 'get_email_conversation', 'update_email',
+  'list_email_folders', 'manage_email_folder', 'save_email_draft', 'send_email_draft', 'save_email_attachment', 'manage_email_send_as', 'manage_email_signatures',
+  'list_contacts', 'save_contacts', 'delete_contacts', 'enroll_contacts', 'manage_contact_fields', 'manage_contact_segments',
+]);
+const APP_EMAIL_SET = new Set(APP_EMAIL_TOOLS);
+export const APP_EMAIL_FAMILY = /hubspot|salesforce/;
 export const WIDGET_APP_OFFERS = Object.freeze({
   create: new Set([...STORY_FILM_TOOLS, 'search_companies', 'find_proven_formats', 'find_ad_formats', 'layerize_image', 'product_move', 'save_location', 'delete_location', ...APP_ACCOUNT_OFFERS]),
   ads: new Set([...APP_ACCOUNT_OFFERS, ...SHOPIFY_ACTIVITY_TOOLS, 'get_linkedin_boost', 'update_linkedin_boost', 'list_linkedin_boost_audiences', 'manage_linkedin_boost_audience', 'update_linkedin_ads_campaign']),
@@ -2494,6 +2521,7 @@ export const WIDGET_APP_OFFERS = Object.freeze({
   research: new Set(['find_proven_formats', 'find_ad_formats', ...APP_ACCOUNT_OFFERS]),
   analytics: new Set([...APP_ACCOUNT_OFFERS]),
   seo: new Set([...APP_SEO_TOOLS, ...APP_ACCOUNT_OFFERS]),
+  email: new Set([...APP_EMAIL_TOOLS.filter((n) => !['saved_lead_searches', 'manage_ad_leads', 'manage_contact_fields', 'manage_contact_segments'].includes(n)), 'sync_email_replies_to_hubspot', ...APP_ACCOUNT_OFFERS]),
   creators: new Set(APP_ACCOUNT_OFFERS),
   sites: new Set([...LAUNCH_PAGE_TOOLS, ...LAUNCH_ADMIN_TOOLS, ...APP_SITES_ALSO, ...APP_ACCOUNT_OFFERS].filter((n) => !LAUNCH_COMMERCE_TOOLS.includes(n) && !LAUNCH_CREDENTIAL_TOOLS.includes(n))),
 });
@@ -2691,7 +2719,7 @@ export const APP_ONLY_TOOLS = new Set(['hermoso_other_capabilities', 'product_ph
 export const WIDGET_HOST_RENAMES = Object.freeze({ create_x_ads_promoted_tweet: 'attach_x_ads_post', create_x_ads_promoted_account: 'attach_x_ads_account', clone_video: 'plan_video_remake', click_to_ad: 'plan_video_ad_from_product_link', delete_openai_ads_object: 'archive_openai_ads_object', make_from_preset: 'plan_video_from_preset', make_short: 'plan_short_video', find_proven_formats: 'find_ad_formats' });
 export const WIDGET_HOST_ALIAS_OF = Object.freeze(Object.fromEntries(Object.entries(WIDGET_HOST_RENAMES).map(([from, to]) => [to, from])));
 export const WIDGET_HOST_RETIRED_NAMES = Object.freeze({ remake_video_for_brand: 'clone_video' });
-export const WIDGET_HOST_ALIAS_TITLES = Object.freeze({ attach_x_ads_post: 'Attach a post to an X line item (paused)', attach_x_ads_account: 'Attach an X account to a follower line item (paused)', plan_video_remake: 'Plan a video remake for your brand', plan_video_ad_from_product_link: 'Plan a video ad from a product link', archive_openai_ads_object: 'Archive a ChatGPT Ads campaign, ad group or ad', plan_video_from_preset: 'Plan a video from a saved preset', plan_short_video: 'Plan a short video from a format', find_ad_formats: 'Find short-video formats for a category' });
+export const WIDGET_HOST_ALIAS_TITLES = Object.freeze({ attach_x_ads_post: 'Attach posts to an X Ads line item', attach_x_ads_account: 'Attach an X account to a followers line item', plan_video_remake: 'Plan a video remake for your brand', plan_video_ad_from_product_link: 'Plan a video ad from a product link', archive_openai_ads_object: 'Archive a ChatGPT Ads campaign, ad group or ad', plan_video_from_preset: 'Plan a video from a saved preset', plan_short_video: 'Plan a short video from a format', find_ad_formats: 'Find short-video formats for a category' });
 const SPLIT_RO = Object.freeze({ readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true });
 const splitW = (destructiveHint, idempotentHint) => Object.freeze({ readOnlyHint: false, destructiveHint, idempotentHint, openWorldHint: true });
 const splitOp = (name, set, params, ann, title, description, desc) => Object.freeze({ name, set: Object.freeze(set), params: Object.freeze(params), ann, title, description, ...(desc ? { desc: Object.freeze(desc) } : {}) });
@@ -3238,7 +3266,7 @@ export function defForDirectory(def, directory, name) {
   return o;
 }
 
-export const APP_NAMES = Object.freeze(['create', 'ads', 'social', 'creators', 'sites', 'research', 'analytics', 'seo']);
+export const APP_NAMES = Object.freeze(['create', 'ads', 'social', 'creators', 'sites', 'research', 'analytics', 'seo', 'email']);
 export const APP_SCOPE_TOKENS = Object.freeze({
   'chatgpt-create': { app: 'create' }, 'app-create': { app: 'create' },
   'chatgpt-ads': { app: 'ads' }, 'app-ads': { app: 'ads' },
@@ -3248,6 +3276,7 @@ export const APP_SCOPE_TOKENS = Object.freeze({
   'chatgpt-research': { app: 'research' }, 'app-research': { app: 'research' },
   'chatgpt-analytics': { app: 'analytics' }, 'app-analytics': { app: 'analytics' },
   'chatgpt-seo': { app: 'seo' }, 'app-seo': { app: 'seo' },
+  'chatgpt-email': { app: 'email' }, 'app-email': { app: 'email' },
   'directory-ads': { app: 'ads', directory: 'scoped' }, 'directory-social': { app: 'social', directory: 'scoped' },
 });
 export const MCP_PUBLIC_URL = 'https://app.hermoso.ai/mcp';
@@ -3273,7 +3302,7 @@ export const focusedConnectionsText = (ctx, widget = false) => {
 export const TOOL_OLD_NAMES = Object.freeze({ remix_static: 'clone_static' });
 export const HANDOFF_NOT_A_FEATURE = new Set(['set_openai_ads_negative_keywords', 'store_get']);
 export const ALL_IN_ONE_CHATGPT_TITLE = 'Hermoso: AI Marketing Agent';
-export const CHATGPT_APP_IDS = Object.freeze({ all: 'plugin_asdk_app_6abde87d08048191b2ee7cda76721749', create: 'plugin_asdk_app_6aee494d54448191bfce04e45210a487', ads: 'plugin_asdk_app_6aee41978fe081919e59d8dfa9397a39', social: 'plugin_asdk_app_6aee41bde0788191a780b26d39df18af', creators: 'plugin_asdk_app_6affb6dffac48191a1a3219f64785726', sites: null, research: null, analytics: 'plugin_asdk_app_6b04ebda43b881918bb3ba4a617cbf46', seo: null });
+export const CHATGPT_APP_IDS = Object.freeze({ all: 'plugin_asdk_app_6abde87d08048191b2ee7cda76721749', create: 'plugin_asdk_app_6aee494d54448191bfce04e45210a487', ads: 'plugin_asdk_app_6aee41978fe081919e59d8dfa9397a39', social: 'plugin_asdk_app_6aee41bde0788191a780b26d39df18af', creators: 'plugin_asdk_app_6affb6dffac48191a1a3219f64785726', sites: null, research: null, analytics: 'plugin_asdk_app_6b04ebda43b881918bb3ba4a617cbf46', seo: null, email: null });
 export const CHATGPT_APPS_PUBLISHED_ENV = 'HERMOSO_CHATGPT_APPS_PUBLISHED';
 export const chatgptAppPublished = (app, env = process.env) => app === 'all' || (app === 'create' && chatgptCreatePublished(env)) || String(env?.[CHATGPT_APPS_PUBLISHED_ENV] ?? '').split(/[,\s]+/).map((s) => s.trim().toLowerCase()).includes(app);
 export const chatgptAppLink = (app) => (CHATGPT_APP_IDS[app] ? `https://chatgpt.com/plugins/${CHATGPT_APP_IDS[app]}` : null);
@@ -3297,6 +3326,7 @@ export const appHandoffLine = (app, { widgetHost = false, directory = false } = 
   if (widgetHost && !directory) return CHATGPT_APP_HANDOFF_LINE;
   const said = new Set();
   const row = (a) => { const t = APP_TITLES[a].replace(/^Hermoso:\s*/, ''); const g = appHomeGroups(a, directory); const fresh = g.length > 0 && !g.every((x) => said.has(x)); g.forEach((x) => said.add(x)); return `${new URL(appMcpUrl(a, directory)).pathname} (${t})${fresh ? `: ${appAreaWords(a, directory)}` : ''}.`; };
+  if (!directory) return ['OUTSIDE THIS APP, name its connection.', `Every tool: ${MCP_PUBLIC_URL}. One job each:`, ...others.map(row)].join(' ');
   return ['OUTSIDE THIS APP, name the Hermoso connection for it.', `Every tool: ${MCP_PUBLIC_URL}. One job each, same host:`, ...others.map(row)].join(' ');
 };
 const _handoffCache = new Map();
@@ -3402,6 +3432,13 @@ export const APP_WIDGET_HINTS = Object.freeze({
   microsoft_ads_report: { readOnlyHint: false, idempotentHint: false }, list_products: { destructiveHint: true },
   amazon_ads_report: { readOnlyHint: false, idempotentHint: false }, manage_x_ads_conversion_events: { destructiveHint: true },
   update_voice_agent: { destructiveHint: true },
+  add_amazon_ads_keywords: { destructiveHint: true }, add_amazon_ads_targets: { destructiveHint: true },
+  create_calendar_event: { destructiveHint: true }, respond_to_calendar_event: { destructiveHint: true },
+  manage_scheduled_emails: { destructiveHint: true }, update_email_lead: { destructiveHint: true }, save_email_sequence: { destructiveHint: true },
+  stop_email_lead: { destructiveHint: true }, manage_email_suppressions: { destructiveHint: true }, review_email_drafts: { destructiveHint: true },
+  review_reply_draft: { destructiveHint: true }, run_email_sequences: { destructiveHint: true }, set_email_sequence_status: { destructiveHint: true },
+  sync_email_replies_to_hubspot: { destructiveHint: true }, label_email_reply: { destructiveHint: true }, update_email: { destructiveHint: true },
+  set_email_reply_settings: { destructiveHint: true },
   set_sms_opt_out: { destructiveHint: true }, react_to_linkedin_post: { destructiveHint: true },
   set_credit_limit: { destructiveHint: true },
   update_creator_campaign: { destructiveHint: true, openWorldHint: true }, creator_campaign_link: { destructiveHint: true },
@@ -3418,6 +3455,7 @@ const APP_WIDGET_DESC_EDITS = Object.freeze({
   list_meta_pixels: [[/ Without this tool that id could only be read off a screen in Events Manager\./, '']],
   submit_bing_webmaster_urls: [[/ — the fastest way to get a new or changed page crawled by Bing, and therefore into Copilot and ChatGPT web search\./, ': asks Bing to crawl new or changed pages.']],
   linkedin_audience_count: [[/ — the cheapest sanity check there is on a B2B audience, and it needs no ad account\./, '. It needs no ad account.']],
+  set_email_reply_settings: [/ or never-answer topics from set_ai_replies,/, ' or never-answer topics,'],
   bing_webmaster_keywords: [[/^Real search demand for any term, free\./i, 'Bing search impressions for any term.'], [/ This is the closest thing in Hermoso to a free keyword planner: google_ads_keyword_ideas needs a connected Google Ads account, and this needs only a Bing Webmaster Tools connection\./i, '']],
   list_microsoft_merchant_stores: [[/ — the product-feed side of Microsoft Advertising, the exact twin of Google Merchant Center\./i, ', the product-feed side of Microsoft Advertising.'], [/ and there is no other way to discover it \(Content API.s own Store resource is closed-beta only, so Hermoso reads the list from Campaign Management instead, which is open to everyone\)/i, '']],
   create_openai_ads_feed: [[/ inventoryType 'hotel' asks for a hotel property feed instead, which OpenAI accepts only for advertisers in its hotel beta and refuses for everyone else\./i, " inventoryType 'hotel' requests a hotel property feed; OpenAI only accepts it for advertisers it has admitted to hotel feeds."]],
@@ -3435,7 +3473,6 @@ const APP_WIDGET_DESC_EDITS = Object.freeze({
   post_to_meta: [[/Works with any media, an ad made here or the user.s own file: imageUrl/i, 'imageUrl']],
   post_to_pinterest: [[/ from any finished visual they have — image/i, ': an image'], [/ The link is what makes a Pin drive traffic, so ask for it rather than omitting it, and the description is the text Pinterest search actually reads\./i, ' Ask the user for the destination link; Pinterest search reads the description.']],
   search_reddit: [[/ \(most relevant first\) — a goldmine for the customer's OWN words/, " (most relevant first), to find the customer's own words"]],
-  search_tiktok: [[/ \(there is NO TikTok ad library\)/, '']],
   make_thumbnail: [[/ Use it for any "thumbnail", "video cover" or MrBeast-style packaging ask INSTEAD of generate_image\./, ' Use this when the user asks for a video thumbnail or a video cover.']],
   stitch_video: [[/ A multi-beat ad that FITS one clip renders better and cheaper as ONE single-pass generate_video\/render_ad \(a single generation carries the whole hook->demo->payoff arc\) — never stitch those\./, ' Do not use it for a spot that fits in one clip of the chosen model: generate_video or render_ad make that in a single generation.']],
   list_creators: [[/ \(and skips the character-portrait render, so it costs less than not casting anyone\)/, '']],
@@ -3498,6 +3535,7 @@ export function appScopeHas(app, name, group, directory = false) {
   if (app === 'research') return group === 'research' && !APP_RESEARCH_OUT.has(n);
   if (app === 'analytics') return appAnalyticsHas(n, prov, group);
   if (app === 'seo') return APP_SEO_SET.has(n) || APP_SEO_FAMILY.test(n);
+  if (app === 'email') return APP_EMAIL_SET.has(n) || APP_EMAIL_FAMILY.test(n);
   return false;
 }
 const APP_RESEARCH_OUT = new Set(['find_creators', 'get_creator_profile', 'find_leads', 'find_company_contacts', 'search_companies', 'saved_lead_searches', 'fetch_social_data', 'clone_static', 'remix_static', 'tiktok_ideas']);
@@ -3626,6 +3664,31 @@ export function stripOutputSchema(def) {
 }
 
 export const WIDGET_HOST_DESCRIPTIONS = Object.freeze({
+  set_domain_autorenew: 'Turns auto-renew on or off for a domain bought through Hermoso. On: at its expiry the domain is renewed and the renewal price (get_domain shows it) is charged to the card saved for it. Off: the domain lapses at its expiry unless renewed, and can then be lost. This call itself charges nothing. Ask the user before changing it. Free.',
+  set_site_payments_mode: "Switches which account a hosted site's checkout pays into, from the next purchase on: hermoso is Hermoso Payments (the brand must have finished start_payments_onboarding; the products listed in the site's hermoso.json are reviewed first, which uses a few credits, and a refusal leaves the site as it was) and own is the owner's own Stripe account (the site secret STRIPE_SECRET_KEY). The site's checkout code is the same in both. Confirm the choice with the user first.",
+  start_payments_onboarding: "Starts Hermoso Payments so this brand's hosted sites can take card payments without a Stripe account of their own. First the business is checked against Stripe's list of prohibited and restricted businesses (an AI review that uses a few credits, not repeated for a seller that already passed); then it answers a link to Stripe's own onboarding page, where the seller enters identity and bank details on Stripe, never in this chat. Nothing takes payments until that page is finished and a site is switched on with set_site_payments_mode. Sellers pay Stripe's fees plus 3%; sales reach the bank 31 days after each sale. Paid plans only. country: where the business is registered.",
+  get_domain: "Reads one domain bought through Hermoso, from Hermoso's own record: expiry and renewal price, whether auto-renew is on, past receipts, email forwarding, the transfer lock date, and, while the purchase is unpaid, the link to pay for it on hermoso.ai. The card on file is shown only as its brand and last four digits. Read-only: nothing is charged or changed. Free.",
+  update_brand: "Changes only the fields named in the call on the user's own saved brand profile in Hermoso (name, website, what it sells, summary, category, audience, positioning, voice, visual style, goal, fonts, colour palette, logos, and how brand and product names are said aloud); every other field stays as it is. A field that is passed replaces its saved value: a new palette or font list replaces the old one, and a new logo replaces the old logo. Before saving, tell the user which fields will change and to what, and save only after they agree; if no brand is saved yet and the brand was only inferred from the conversation, first ask whether it is their brand. It changes nothing outside Hermoso and publishes nothing; it reads the brand's website only when asked to (rereadColors:true reads its colours again and saves nothing), and fetches a logo from a link it is given. Free.",
+  discover_tiktok_creators: "Searches TikTok One's Creator Marketplace through the user's own connected TikTok One account, for creators who have joined it. countryCodes is required, and one search may mix only countries from one of TikTok's regions (the US; Europe: DE, ES, FR, GB, IT; everywhere else). Optional filters: US state, keyword, content and industry labels, language, minimum followers, engagement rate (0 to 1, so 5% is 0.05), median and average views, starting price, and the followers' country, gender split and age band; sortField, sortOrder and page order the results. Returns the matching creators with their profile and audience figures. A creator who has not joined the Marketplace never appears, so an empty list means no Marketplace creator matched these filters. Profile image links expire. Read-only: nothing is sent to any creator. Free.",
+  tiktok_creator_leaderboard: "Reads TikTok One's Creator Leaderboard through the user's own connected TikTok One account: for one category and one week or month, up to 100 creators, best first, with how far each moved since the previous period. United States only. rankingType BRANDED_CONTENT takes an industry label and ORGANIC_CONTENT a content label, both from list_tiktok_creator_labels with labelType RANKING; a mismatched label is refused before TikTok is called. The list is TikTok's snapshot from when the ranking was made, so a creator may still show under a label they have since lost. Read-only. Free.",
+  check_verification_code: "Checks the code a person typed against the one send_verification_code texted them from the brand's own phone account. Answers accepted true or false. A correct code verifies that number and is used up; a wrong, expired or already used code changes nothing. Free.",
+  pin_tiktok_comment: "Use this when one comment on the brand's own TikTok post should show publicly at the top of that post's comments; it pins it, and unpin_tiktok_comment undoes it. The reply reads the comment back and reports whether it is pinned. Get commentId from list_tiktok_comments. Free.",
+  create_port_order: (t) => t.replace("Move numbers from the business's current carrier to its own Telnyx account.", "Files a request to move the business's own phone numbers from their current carrier to its own Telnyx account. Once the port completes, those numbers no longer work with the old carrier."),
+  schedule_posts: (t) => t.replace('Use this to schedule SEVERAL posts in ONE call, such as a week of content, instead of calling schedule_post once per post.', "Schedules several posts in one call, such as a week of content, on the user's own connected accounts; each one is published publicly at its time. Show the user the list and get their OK first (dryRun:true checks them without scheduling); cancel_scheduled removes a post before it goes out."),
+  get_meta_ad_account: "Reads a Meta ad account's billing and delivery status on the user's own account: its status (with Meta's reason when it is disabled), currency and time zone, the balance due, amount spent, the spend cap and what is left under it, the minimum daily budget, whether it is prepaid, and the payment method as Meta shows it (for a card, its brand and last four digits). Read-only: it changes nothing, adds no funds and cannot change the payment method; for those the reply links the account's page in Meta Billing. Free.",
+  create_analytics_custom_metric: "Adds a custom metric to the user's Google Analytics 4 property, so reports can total or average an event parameter the site already sends. It is permanent: GA4 can only archive a custom metric, never delete it, and a property holds at most 50 (125 on Analytics 360), so confirm the name, parameter and unit with the user first; list_analytics_definitions shows what already exists. measurementUnit is required (STANDARD, CURRENCY, SECONDS, MINUTES or HOURS); CURRENCY also needs restrictedMetricType (REVENUE_DATA or COST_DATA). Metrics are event-scoped and collect from creation on. The result is read back from Google. Needs edit access on the property. Free.",
+  list_openai_ads_business_agent_tools: "Lists the tools installed on the user's ChatGPT Ads account that a Business Agent (the brand's own chat assistant that its ChatGPT ads can open) may be given; pass their ids as toolIds to create_openai_ads_business_agent. Read-only: it changes nothing. Free.",
+  create_openai_ads_business_agent: "Drafts a Business Agent on the user's own ChatGPT Ads account: the brand's chat assistant that its ads can open. It takes a name, instructions (what real people will be answered with, written as the brand) and optionally a description, privacy policy URL, conversation starters, product feed ids, connector ids, tool ids (list_openai_ads_business_agent_tools) and a published lead form id. With businessAgentId it replaces that agent's configuration as a pending change. Nothing is shown to anyone until publish_openai_ads_business_agent; confirm the instructions with the user first. Needs ChatGPT Ads connected.",
+  preview_openai_ads_business_agent: "Sends a test message (or a whole conversation) to a Business Agent on the user's own ChatGPT Ads account and returns its reply, so its instructions can be checked before publish_openai_ads_business_agent. A preview only: nothing is published, shown to anyone or changed.",
+  boost_linkedin_post: (t) => t.replace('so follow the user\u2019s preference: if they\u2019ve told you to act on your own, go ahead; otherwise check in first (show the preview: budget, schedule, goal) before sending confirm:true.', 'so show the user the preview (budget, schedule, goal) and send confirm:true only once they have said yes (an instruction they already gave counts).'),
+  update_linkedin_ads_campaign: "Changes an existing campaign on the user's own LinkedIn ad account: its targeting (sent whole, replacing the current targeting), its political-advertising declaration and/or its name. New targeting on a live campaign changes who sees ads that are already spending, so it needs confirm:true after the user agrees. For EU locations ask the advertiser for their own declaration, show LinkedIn's wording (\u201cI confirm this is not political advertising.\u201d) and pass politicalIntent only on their answer. The result is read back from LinkedIn.",
+  attach_x_ads_post: "Attaches one or more existing X posts as the creative of a line item on the user's own X Ads account (X keeps one promoted-post row per post); a line item cannot serve without one. On a paused line item or campaign, as Hermoso builds them, nothing spends. On a line item and campaign that are already active it starts paid delivery, so it needs confirm:true after the user agrees. The attachment and the real statuses are read back from X; when that read cannot run, the reply says the attachment is unconfirmed.",
+  attach_x_ads_account: "Attaches an X account to a followers line item (X's PROMOTED_ACCOUNT type) on the user's own X Ads account; such a line item cannot serve until an account is attached. Omit userId to use the ad account's own promotable account; when it may promote several, the call is refused rather than guessing (list_x_ads_promotable_users lists them), and other line item types are refused. On a paused line item or campaign nothing spends; on an already active one it starts paid delivery and needs confirm:true after the user agrees. The attachment and real statuses are read back. X cannot edit an attached account, only remove it (delete_x_ads_object type promoted_account). Free.",
+  plan_ad: "Use this when the user wants an ad concept before anything is made: it turns the brand and a product or brief into a concept with copy options (headline, primary text, call to action) and an image prompt or a timed video storyboard, plus the recipe and model ids to render it with. It renders and publishes nothing; the planning step uses credits from the user's Hermoso account. Pass its output to render_ad, generate_image or generate_video. For one image ad it is optional (generate_image works from the saved brand alone). A requested length goes in durationSeconds; a video with no length gets a free question back to ask the user (15s, 30s, or any 4-180). The user's own screenshots or pictures to show in the video go in inserts. The brand's saved product photo is used automatically.",
+  find_creators: "Finds real creators already getting views in a niche on TikTok, Instagram Reels and YouTube: it searches public posts across a few query variants, groups them by creator and ranks creators by median views, engagement rate and how often they appear. The top rows add follower counts and the contact details the creator published on their own profile (an Instagram business email or phone, the bio link, an email written in a TikTok bio). It only reads public pages: it contacts and follows nobody, and saves nothing. Uses about one credit per search (platforms \u00d7 queries, 3 \u00d7 3 by default) plus one per profile looked up; a repeat within 20 minutes is free. marketplace:true also searches Instagram's creator marketplace for the niche. Next: save_to_swipefile to shortlist, instagram_profile to check one, generate_text to draft outreach the user sends themselves.",
+  plan_video_ad_from_product_link: "Plans a creator-style video ad for a product from its page link (Shopify, Amazon or any store page). It reads the page (name, photos, description, price), adds the product to the brand's catalog in Hermoso, and pins the page's real product photo to this ad (the brand's saved default photo is not changed). Nothing is rendered or published here: show the user the concept, then render_ad makes it (dryRun:true first gives the exact price). A page that blocks servers is read in a browser; failing that the name comes from the link and the photo from a search, and the reply says so. Works with or without a saved brand.",
+  remember: "Saves a lasting fact about the brand, its audience or the user's creative taste (for example \"audience is first-time homebuyers\" or \"always captions off\") to this workspace's Memory in Hermoso, where it shapes future ads. It only adds: an identical note is not saved twice, a note it replaces (replaces: an id from list_memory) is kept as history, and forget removes one. Phone numbers, emails and notes about how tools or platforms behave are refused. Nothing leaves Hermoso.",
+  manage_whatsapp_number: (t) => { const lead = "Changes the settings of ONE of the brand's own WhatsApp business numbers and never sends a message: what customers see (profile, display name, username), who is blocked, and its groups; it also registers or re-verifies the number. Every change customers or members see is previewed first and made only with confirm:true. "; return t.startsWith(lead) ? t : lead + t; },
   welcome: "Use when the user first connects Hermoso or asks what it can do. Answers four ideas to start with, each a finished thing, tailored to their brand and what is connected (beat their competitors' ads, a week of posts made and scheduled, remake a viral video, fix their ads or launch a campaign, find creators), each with words to send and the call that starts it. Free, read-only.",
   pull_competitor_ads: "Shows the ads one named brand is running (\"show me the ads <brand> is running\"), from the Meta (Facebook and Instagram) Ad Library, deduplicated and sorted, in a few seconds. Takes the brand's name or website, and a country (US unless given; if the brand has none there, ads from other countries are returned and the reply says so). Meta Ad Library only; research_ads searches across brands and platforms. Spends credits.",
   upload_file: 'Copies one file into Hermoso and returns a hosted URL for it, which Hermoso tools that take a file URL accept. Takes an image, video, audio file, PDF or document, up to 150MB, from `file` (a file attached in this chat, by its full path such as /mnt/data/photo.jpg) or `url` (a public web address, or a Dropbox, Google Drive, OneDrive or Box share link). getUploadUrl:true instead returns a link the user opens on a computer or phone to add the file. Images, videos and PDFs are also listed in the brand’s Library; audio and text documents are not. Nothing is deleted or replaced. 0 credits.',
@@ -3647,6 +3710,21 @@ export const WIDGET_HOST_DESCRIPTIONS = Object.freeze({
   create_openai_ads_feed: "Creates a new, empty feed on the connected ChatGPT Ads account. Inputs: name, countries (ISO country codes the feed serves) and inventoryType (product by default, or hotel). It adds no products and creates no campaign, ad or spend. Returns the feed as OpenAI stored it, including its id. 0 credits. Needs ChatGPT Ads connected.",
   update_reddit_ads_ad_group: "Edit an existing Reddit ad group: its name, budget, goal type, bid, schedule dates or targeting. Budget and bid are amounts in the ad account's currency. Targeting is updated per key: each targeting key sent replaces that whole list, keys left out stay as they are, and an empty list clears a key. It does not start or pause delivery (set_reddit_ads_status does). The saved ad group is read back from Reddit. Needs Reddit Ads connected.",
   update_reddit_ads_saved_audience: "Edit a Reddit saved audience: its name or its targeting. Targeting is updated per key: each targeting key sent replaces that whole list, keys left out stay as they are, and an empty list clears a key. Changing the targeting of an audience that live ad groups use changes who those ad groups reach right away, so tell the user how many ad groups use it and get a yes first. The saved audience is read back from Reddit. Needs Reddit Ads connected.",
+  list_email_mailboxes: CHATGPT_CREDENTIAL_DESCRIPTIONS.list_email_mailboxes,
+  detect_mailbox_settings: (t) => { const s = ' Never ask for or accept a password in this chat.'; const x = CHATGPT_CREDENTIAL_DESCRIPTIONS.detect_mailbox_settings(t); return x.includes(s) ? x : x.replace(/ Sends nothing\. Free\.$/, s + ' Sends nothing. Free.'); },
+  send_email_draft: (t) => t.replace(/Sends real email\. Free\.$/, 'Sends real email, so confirm the words and who it goes to with the user first. Free.'),
+  reply_to_email: (t) => t.replace(/Sends real email\. Free\.$/, 'Sends real email, so confirm the words and who it goes to with the user first. Free.'),
+  forward_email: (t) => t.replace(/Sends real email\. Free\.$/, 'Sends real email, so confirm the words and who it goes to with the user first. Free.'),
+  set_email_sequence_status: (t) => { const s = ' Resuming starts emails going out again, so confirm with the user first; pausing is always safe.'; return t.includes(s) ? t : t.replace(/ Free\.$/, s + ' Free.'); },
+  run_email_sequences: (t) => { const s = ' It can send real email at once, so confirm with the user first.'; const x = t.replace(/ now instead of waiting for their next timed run/i, ' now, ahead of their next timed run'); return x.includes(s) ? x : x.replace(/ Free\.$/, s + ' Free.'); },
+  set_email_reply_settings: (t) => { const s = ' autoSend:true lets answers go out with nobody reviewing them, so set it only when the user asks for it.'; return t.includes(s) ? t : t.replace(/ Pass nothing to read them\. Free\.$/, s + ' Pass nothing to read them. Free.'); },
+  create_calendar_event: (t) => { const s = ' The calendar emails the guests at once, so confirm the time and the guest list with the user before creating an event with guests.'; return t.includes(s) ? t : t.replace(/ Free\.$/, s + ' Free.'); },
+  update_calendar_event: (t) => { const s = ' When the event has guests, confirm the change with the user first.'; return t.includes(s) ? t : t.replace(/ Free\.$/, s + ' Free.'); },
+  respond_to_calendar_event: (t) => { const s = ' Confirm the answer with the user before sending it.'; return t.includes(s) ? t : t.replace(/ Free\.$/, s + ' Free.'); },
+  post_to_whop: (t) => { const s = " It publishes at once to the whop's members, so show the user the exact post and where it goes, and post it only once they have said yes."; return t.includes(s) ? t : t.replace(/ Not connected:/, s + ' Not connected:'); },
+  edit_whop_post: (t) => { const s = ' Members see the change at once, so confirm the new words with the user first.'; return t.includes(s) ? t : t.replace(/ Free\.$/, s + ' Free.'); },
+  amazon_ads_report: (t) => t.replace(/Read-only, free\.$/, 'It changes nothing in the ad account: the first call asks Amazon to build the report. Free.'),
+  update_amazon_ads_object: (t) => t.replace(/; follow the user[’']s preference before sending it\./, '; show the user the change and send confirm:true only once they have said yes (an instruction they already gave counts).'),
 });
 export const FILE_PARAM_TOOLS = Object.freeze(Object.fromEntries(Object.entries(CHAT_FILE_INPUTS).filter(([, c]) => c.file).map(([n, c]) => [n, c.file])));
 const _openAIFile = () => z.object({ download_url: z.string(), file_id: z.string(), mime_type: z.string().optional(), file_name: z.string().optional() }).strict();
@@ -15944,16 +16022,17 @@ function buildTools(rawServer, opts = {}, sink = null) {
     return ok(`${d.activeUsers ?? 0} active user(s) on property ${d.property} right now.\n${rowLines(d.rows)}`, d);
   }));
   server.registerTool('list_analytics_definitions', {
-    title: 'List a GA4 property’s key events and custom dimensions',
-    description: 'What a GA4 property already MEASURES — its key events (what GA4 counts as a conversion) and its custom dimensions, with each dimension\'s parameter name and scope. Two reasons to call it: to learn a property\'s own custom dimension names before using them in analytics_report, and to CHECK BEFORE CREATING — a custom dimension can never be deleted, only archived, and a property is capped at 50 event-scoped ones, so creating a duplicate permanently burns a slot. The property is the NUMERIC id from list_analytics_properties. Read-only, 0 credits.',
+    title: 'List a GA4 property’s key events, custom dimensions and metrics',
+    description: 'Reads what one GA4 property already measures, from the Google Analytics Admin API through the user\u2019s own connected Google Analytics account: its key events (what GA4 counts as conversions) with each one\u2019s counting method, its custom dimensions with each one\u2019s parameter name and scope, and its custom metrics with each one\u2019s parameter name, scope and unit. Use it to learn a property\u2019s own dimension and metric names before analytics_report, and to see what exists before creating one, since GA4 custom dimensions and metrics cannot be deleted, only archived, and each property has a fixed number of them. The three lists are read separately; when one cannot be read, the reply names it in partial and says so in warning, and an empty list is never shown for it as if the property had none. property is the numeric id from list_analytics_properties and must be a property shared with this brand. Read-only; changes nothing. Free.',
     inputSchema: { property: z.string().describe('the NUMERIC GA4 property id from list_analytics_properties — it must be one SHARED with this profile, and any other is refused by name') },
-    outputSchema: { property: z.string().optional(), keyEvents: z.array(z.any()).optional(), customDimensions: z.array(z.any()).optional() },
+    outputSchema: { property: z.string().optional(), keyEvents: z.array(z.any()).optional(), customDimensions: z.array(z.any()).optional(), customMetrics: z.array(z.any()).optional(), partial: z.array(z.string()).optional(), warning: z.string().optional() },
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
   }, wrap(async (a) => {
     const d = await apiGet('/api/analytics/definitions', { property: a.property });
     const ke = (d.keyEvents || []).map(k => `• key event: ${k.eventName}${k.countingMethod ? ` (${k.countingMethod})` : ''}`);
-    const cd = (d.customDimensions || []).map(c => `• custom dimension: ${c.displayName} — parameter "${c.parameterName}", ${c.scope} scope`);
-    return ok(`Property ${d.property}: ${ke.length} key event(s), ${cd.length} custom dimension(s).\n${[...ke, ...cd].join('\n')}`, d);
+    const cd = (d.customDimensions || []).map(c => `\u2022 custom dimension: ${c.displayName} \u2014 parameter "${c.parameterName}", ${c.scope} scope`);
+    const cm = (d.customMetrics || []).map(m => `\u2022 custom metric: ${m.displayName} \u2014 parameter "${m.parameterName}", ${m.scope} scope${m.measurementUnit ? `, ${m.measurementUnit}` : ''}`);
+    return ok(`Property ${d.property}: ${ke.length} key event(s), ${cd.length} custom dimension(s), ${cm.length} custom metric(s).${d.warning ? `\n${d.warning}` : ''}\n${[...ke, ...cd, ...cm].join('\n')}`, d);
   }));
   server.registerTool('create_analytics_key_event', {
     title: 'Mark a GA4 event as a key event (conversion)',
@@ -16043,7 +16122,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       description: z.string().optional().describe('≤150 characters'),
     },
     outputSchema: { property: z.string().optional(), customMetric: z.any().optional(), note: z.string().optional() },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
   }, wrap(async (a) => {
     const d = await apiPost('/api/analytics/custom-metric', a);
     const m = d.customMetric || {};
@@ -17713,10 +17792,10 @@ function buildTools(rawServer, opts = {}, sink = null) {
   }, wrap(async (a) => { const { name, ...rest } = a; void name; const d = await apiGet(`/api/pages/${pg(a)}/logs`, rest); return ok(d.note, d); }));
   server.registerTool('export_site_db', {
     title: "Export a hosted project's database",
-    description: "A hosted project's database (env.DB) as SQL: a download link (60 minutes), the SQL itself when it is small, and the same dump kept as a snapshot restore_site_db can go back to. Billed with the project's hosting (what it stores and sends), paid in advance from the credit balance.",
+    description: "A hosted project's database (env.DB) as SQL: a download link (60 minutes) and, when it is small, the SQL itself. The database is not changed. The dump is also saved as one of the project's newest 7 snapshots (list_site_db_backups), so each export can push the oldest snapshot out. Billed with the project's hosting (what it stores and sends), paid in advance from the credit balance.",
     inputSchema: { name: admName },
     outputSchema: admOut,
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
   }, wrap(async (a) => { const d = await apiPost(`/api/pages/${pg(a)}/db/export`, {}); return ok(d.note, d); }));
   server.registerTool('list_site_db_backups', {
     title: "List a hosted project's database snapshots",
@@ -19783,7 +19862,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     description: "Addresses the brand sends AS: another address of a mailbox (an alias) or an Outlook / Microsoft 365 shared mailbox. action list (default; kind, mailbox) | add (email, optional name, kind alias or shared_mailbox, mailbox when several are connected) | remove (email). send_email sendAs then sends from it. Gmail sends from an alias only when it is one of the account's verified \"Send mail as\" addresses; Outlook needs Send As or Send on Behalf from a Microsoft 365 admin and the Outlook connection's extended grant, and Microsoft's own refusal is shown when either is missing. Free.",
     inputSchema: { action: z.enum(['list', 'add', 'remove']).optional().describe('default list'), email: z.string().optional().describe('the address to send as (add / remove)'), name: z.string().optional().describe('the sender name shown with it'), kind: z.enum(['alias', 'shared_mailbox']).optional(), mailbox: z.string().optional().describe('which connected mailbox it belongs to, when several are connected') },
     outputSchema: { ok: z.boolean().optional(), sendAs: z.any().optional(), removed: z.string().optional(), note: z.string().optional() },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   }, wrap(async (a) => { const d = await apiPost('/api/email/send-as/manage', a); return ok(Array.isArray(d.sendAs) && d.sendAs.length ? `${d.note}\n${d.sendAs.map((x) => `• ${x.name ? `${x.name} <${x.email}>` : x.email} (${x.kind.replace('_', ' ')} on ${x.mailbox})`).join('\n')}` : d.note, d); }));
   server.registerTool('search_address_book', {
     title: 'Search the mailbox address book',
@@ -19803,7 +19882,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       facts: z.boolean().optional().describe('false = do not read each new lead\'s company site for a fact'),
       verify: z.boolean().optional().describe('true = also run the free address checks on these rows (saved on each lead)'),
     },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
   }, wrap(async (a) => { const d = await apiPost('/api/email/leads', a); return ok(d.note, d); }));
   server.registerTool('list_email_leads', {
     title: 'List the email leads',
@@ -20075,7 +20154,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       postalAddress: z.string().optional().describe('street or PO box, city, postcode, country'),
       bookingLink: z.string().optional().describe('an https link to your booking page, or "" to clear it'),
     },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   }, wrap(async (a) => { const d = Object.keys(a || {}).length ? await apiPost('/api/email/sender', a) : await apiGet('/api/email/sender', {}); return ok(d.note, d); }));
   server.registerTool('manage_email_suppressions', {
     title: 'Manage the do-not-email lists',
@@ -20261,7 +20340,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       hubspot: z.boolean().optional(),
       labelProperty: z.string().optional().describe('internal name of a HubSpot contact property, or ""'),
     },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
   }, wrap(async (a) => { const d = Object.keys(a || {}).length ? await apiPost('/api/email/reply-settings', a) : await apiGet('/api/email/reply-settings', {}); return ok(d.note, d); }));
   server.registerTool('list_email_folders', {
     title: "List the folders in a connected mailbox",
@@ -20346,7 +20425,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       forwardOf: z.string().optional().describe("id of a message to forward"),
       draftId: z.string().optional().describe("edit this draft instead of making one"),
     },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
   }, wrap(async (a) => { const d = await apiPost('/api/email/mailbox/draft', a); return ok(mailboxToolText('save_email_draft', d), d); }));
   server.registerTool('send_email_draft', {
     title: "Send a draft from the mailbox",
@@ -20391,7 +20470,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
   const ccMoney = (c) => `${(c || 0) < 0 ? '-' : ''}$${(Math.abs(c || 0) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   const CC_PLATFORM_WORDS = { tiktok: 'TikTok', instagram: 'Instagram', youtube: 'YouTube', facebook: 'Facebook', x: 'X', threads: 'Threads' };
   const ccPlatforms = (c) => (c.platforms || []).map((p) => CC_PLATFORM_WORDS[p] || (c.customPlatforms || []).find((x) => x.id === p)?.label || String(p).replace(/^c:/, '')).join(', ');
-  const ccLine = (c) => `• ${c.name} [${c.id}]${c.kind === 'affiliate' ? ' affiliate program' : ''} ${c.status}${c.unread ? ` · ${c.unread} new` : ''} · ${c.payout} · ${ccPlatforms(c)}${c.pageUrl ? ` · page ${c.pageUrl}` : ''}${c.visibility && c.visibility !== 'unlisted' ? ` · ${c.visibility}${c.listing ? ` (marketplace: ${c.listing.state})` : ''}` : ''}${c.budgetCents ? ` · ${ccMoney(c.earnedCents)} of ${ccMoney(c.budgetCents)} budget earned` : ''} · ${c.creators.active} creator${c.creators.active === 1 ? '' : 's'} taking part${c.creators.invited ? ` (+${c.creators.invited} invited, not yet agreed)` : ''}${c.creators.pending ? ` (+${c.creators.pending} waiting)` : ''} · ${c.posts.total} posts (${c.posts.pendingReview} to review, ${c.posts.approved} approved, ${c.posts.views.toLocaleString('en-US')} approved views) · held ${ccMoney(c.money.held)}, payable ${ccMoney(c.money.payable)}, paid ${ccMoney(c.money.paid)}`;
+  const ccLine = (c) => `• ${c.name} [${c.id}]${c.kind === 'affiliate' ? ' affiliate program' : ''} ${c.status}${c.unread ? ` · ${c.unread} new` : ''} · ${c.payout}${c.affiliateSettings ? ` · ${c.affiliateSettings}` : ''} · ${ccPlatforms(c)}${c.pageUrl ? ` · page ${c.pageUrl}` : ''}${c.visibility && c.visibility !== 'unlisted' ? ` · ${c.visibility}${c.listing ? ` (marketplace: ${c.listing.state})` : ''}` : ''}${c.budgetCents ? ` · ${ccMoney(c.earnedCents)} of ${ccMoney(c.budgetCents)} budget earned` : ''} · ${c.creators.active} creator${c.creators.active === 1 ? '' : 's'} taking part${c.creators.invited ? ` (+${c.creators.invited} invited, not yet agreed)` : ''}${c.creators.pending ? ` (+${c.creators.pending} waiting)` : ''} · ${c.posts.total} posts (${c.posts.pendingReview} to review, ${c.posts.approved} approved, ${c.posts.views.toLocaleString('en-US')} approved views) · held ${ccMoney(c.money.held)}, payable ${ccMoney(c.money.payable)}, paid ${ccMoney(c.money.paid)}`;
   const ccPost = (s) => `• [${s.id}] ${s.status.replace('_', ' ')} · ${s.platform} @${s.handle || '?'} · ${s.metrics?.views != null ? `${s.metrics.views.toLocaleString('en-US')} views` : 'views hidden'}${s.authenticity ? ` · authenticity ${s.authenticity.score}/100` : ''}${(s.flags || []).length ? ` · flags: ${s.flags.join(', ')}` : ''}${s.creator ? ` · ${s.creator}` : ''}${s.earnedCents ? ` · earned ${ccMoney(s.earnedCents)}` : ''} · ${s.url}${s.readError ? ` (last read failed: ${s.readError})` : ''}${(s.comments || []).length ? `\n    last in thread (${s.comments.at(-1).by}): ${String(s.comments.at(-1).text).slice(0, 160)}` : ''}`;
   const CC_ECON = z.object({
     type: z.enum(['custom', 'cpm', 'flat', 'pool']).optional().describe('custom (default): any mix of perPostUsd, ratePer1kUsd and milestones; pool: poolUsd split by views at close'),
@@ -20413,7 +20492,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     kind: z.enum(['content', 'affiliate']).optional().describe('content (default): creators are paid for posts. affiliate: an AFFILIATE PROGRAM: anyone applies on its public "become an affiliate" page, each approved affiliate gets a code and a tracked link automatically, and is paid economics.commission on the sales they bring in and nothing else (no posts, no platforms); needs landingUrl and budgetUsd. Fixed once live'),
     autoApprove: z.boolean().optional().describe('true = applicants are approved at once (joinApproval open); false = each waits in your review queue (joinApproval manual; review_campaign_creator approves)'),
     minPayoutUsd: z.number().min(0).max(1000).nullable().optional().describe('the least a creator or affiliate must have payable before a payout goes to them, in USD (0 or null = none; at most 1000). Below it their balance stays theirs and rolls into a later payout; every payout path enforces it (pay now, automatic payouts, pay from funds). It stops applying once the campaign closes, so everyone is paid what is left.'),
-    affiliateEmails: z.boolean().optional().describe('affiliate programs: true = Hermoso emails each affiliate automatically (a welcome with their link and code when approved, a note on their first sale, one for each payout), from Hermoso\'s address with an unsubscribe link; only events after you switch it on are emailed, and affiliates can turn it off on their page. Off (false) by default.'),
+    affiliateEmails: z.boolean().optional().describe('affiliate programs: true = Hermoso emails each affiliate automatically (a welcome with their link and code when approved, a note on their first sale, one for each payout), from Hermoso\'s address with an unsubscribe link; only events after you switch it on are emailed, and affiliates can turn it off on their page. On (true) by default.'),
     affiliatesChooseCode: z.boolean().optional().describe('affiliate programs: true (default) = each approved affiliate can change their own code from their page, once a day (made in the connected store first; if the store refuses, they keep the old one; a code that already exists in the store as another discount is refused); false = only you set codes (creator_campaign_sales action set_code)'),
     perk: z.string().optional().describe('up to 140 characters: what a customer gets for using an affiliate\'s code, e.g. "15% off your first order", shown on the sign-up page and each affiliate\'s page. For a plain discount use perkDiscount instead: it writes this sentence and makes the codes in a connected store; "" removes it'),
     perkDiscount: z.object({ percentOff: z.number().optional().describe('e.g. 15 for 15% off'), amountOff: z.number().optional().describe('a fixed amount off, in the campaign currency'), firstOrderOnly: z.boolean().optional(), inStore: z.boolean().optional().describe('default true: Hermoso makes each approved affiliate\'s code as a real discount in the connected Shopify / Stripe, reads it back, and switches it off when the affiliate is removed or suspended') }).nullable().optional().describe('the discount on every affiliate\'s code (one of percentOff or amountOff); the perk sentence is written from it. null removes it.'),
@@ -25990,8 +26069,12 @@ function buildTools(rawServer, opts = {}, sink = null) {
   }));
   server.registerTool('list_tiktok_ads_custom_conversions', {
     title: 'List TikTok Custom Conversions',
-    description: 'List the Custom Conversions defined on a TikTok EVENT SOURCE — narrower, rule-based conversions built on top of a pixel event (for example "Purchase, but only on /checkout/premium"). A Custom Conversion belongs to an event source, NOT to an advertiser, so TikTok requires eventSourceType and eventSourceId; with none given this resolves the single pixel on the advertiser when there is exactly one and otherwise asks which. Pass a Custom Conversion to create_tiktok_ads_ad_group as customConversionId to optimise toward the narrow rule instead of the broad standard event. TikTok accepts it ONLY alongside a pixel and only when optimizationGoal is CONVERT or IN_APP_EVENT, and only when its own optimizationEvent matches the one on the ad group; usableForAds reports whether its activity status allows it. Read-only, free.',
-    inputSchema: { advertiserId: z.string().optional().describe('from list_tiktok_ads_accounts') },
+    description: 'Lists the Custom Conversions on one TikTok event source of the user\u2019s own TikTok Ads account: rule-based conversions built on a pixel or app event (for example "Purchase, but only on /checkout/premium"). A Custom Conversion belongs to an event source, not to the advertiser: pass eventSourceType (PIXEL or APP) and eventSourceId, or, for a pixel, omit both to use the advertiser\u2019s only pixel (when it has several the call names them and asks which). searchKeyword narrows by name and pageSize sets how many rows come back. Each row gives the id, name, the event it is built on (optimizationEvent), TikTok\u2019s activity status, and usableForAds, which is true when that status lets an ad group use it. The reply also names the event source it read. To use one, pass its id to create_tiktok_ads_ad_group as customConversionId; TikTok accepts it only with a pixel, only when optimizationGoal is CONVERT or IN_APP_EVENT, and only when the ad group\u2019s optimizationEvent matches. Read-only, free.',
+    inputSchema: { advertiserId: z.string().optional().describe('from list_tiktok_ads_accounts'),
+      eventSourceType: z.enum(['PIXEL', 'APP']).optional().describe('PIXEL (default) or APP'),
+      eventSourceId: z.string().optional().describe('the pixel id, or the app id (required for APP); omit for a PIXEL to use the advertiser\u2019s only pixel'),
+      searchKeyword: z.string().optional().describe('only Custom Conversions whose name contains this'),
+      pageSize: z.number().optional().describe('rows to return, 1 to 1000 (TikTok\u2019s default is 10)') },
     outputSchema: { advertiserId: z.string().optional(), eventSourceType: z.string().optional(), eventSourceId: z.string().optional(), customConversions: z.array(z.any()).optional() },
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
   }, wrap(async (a) => {
@@ -29963,7 +30046,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     key: z.boolean().optional().describe('true = the story needs this one (the payoff): never left out when there are more screens than the length takes'),
   })).max(8);
   const productArg = async (p) => {
-    if (p === null || /^\s*(?:none|no(?:\s+product)?|null)\s*$/i.test(typeof p === 'string' ? p : '')) return null;
+    if (isNoProduct(p)) return null;
     if (Array.isArray(p)) { const list = []; for (const x of p.slice(0, 3)) { const v = await productArg(x); if (v) list.push(v); } return list.length > 1 ? list : (list[0] || ''); }
     const v = String(p || '').trim(); if (!v) return '';
     if (/^(https?:|data:)/i.test(v) || /^\/generated\//.test(v)) return v;
@@ -30012,15 +30095,16 @@ function buildTools(rawServer, opts = {}, sink = null) {
     description: 'Plan an ad: turns a brand and a product or brief into an ad concept, with copy variants (headline, primary text, call to action) and either an image prompt or a timed video storyboard, plus the recipe and the model ids to render with. It renders nothing; pass its output to render_ad, generate_image or generate_video. For a single image ad it is optional: generate_image alone makes one from the saved brand, so skip this step unless the user wants concepts or copy options first. A named length ("a 30 second ad") goes in durationSeconds and the storyboard is written to it; a video with none is not planned: a free question comes back to ask the user (15s is one clip, or 30s, or any 4-180). The user\u2019s own screenshots or pictures to show inside the video go in `inserts`. The brand\u2019s SAVED product photo (get_brand / list_product_photos) is used automatically; never ask the user to upload it again. Uses credits for the planning step.',
     inputSchema: {
       brand: z.union([z.string(), z.object({}).passthrough()]).optional().describe('brand name, or a brand profile object {name,domain,category,palette,products,…}. OMIT to use the workspace’s SAVED brand + memory automatically (see get_brand); use draft_brand to onboard a new one'),
-      product: z.string().describe('what to advertise + any angle/offer the user specified; name the product it is for'),
+      product: z.string().nullable().describe('what to advertise + any angle/offer the user specified; name the product it is for. null = no specific product (a brand or service ad)'),
+      noProduct: z.boolean().optional().describe('true = no specific product; product stays the brief'),
       format: z.enum(['auto', 'image', 'video']).optional().describe("'image', 'video', or 'auto' when unspecified"),
       durationSeconds: z.number().optional().describe(`For video: the total length the user asked for, in whole seconds. The storyboard\u2019s scenes add up to it and the script is sized for it. ${AD_LENGTH_MIN} to ${AD_LENGTH_MAX} seconds; a value outside that is clamped and the reply says so. A length that fits one take of the render model is filmed as one take; a longer one is filmed as the fewest clips that model can take, each a length it can film, joined in order and never sped up.`),
       lengthAsked: z.boolean().optional().describe('the user declined to pick a length: use the default'),
-      hook: z.string().optional().describe('force the VISUAL scroll-stop mechanic the opening beat is built on — a hook id from list_hooks (e.g. "direct_callout", "mid_problem", "macro_asmr"). Omit to let the planner pick. A hook that cannot be delivered in this brief is DROPPED with the reason rather than rendered wrongly — an on-screen-text hook on an authentic/UGC ad is the one that bites, because that register carries zero on-screen text.'),
+      hook: z.string().optional().describe('force the VISUAL scroll-stop mechanic the opening beat is built on — a hook id from list_hooks (e.g. "direct_callout", "mid_problem", "macro_asmr"). Omit to let the planner pick. A hook that cannot be delivered in this brief (e.g. on-screen text on a UGC ad) is DROPPED with the reason.'),
       setting: z.string().optional().describe('force the WHERE — a setting id from list_hooks (e.g. "kitchen", "gym", or a surreal one like "volcano_rim" / "airplane_wing", which are played 100% straight and never acknowledged). Omit for a neutral setting.'),
       recipe: z.string().optional().describe('a recipe id from hermoso_capabilities to force an archetype'),
-      reference: z.string().optional().describe('a reference to clone: an ad-library link (Facebook Ad Library, LinkedIn Ad Library, Google Ads Transparency — its real copy/advertiser are fetched) OR a VIDEO link — a TikTok, Instagram Reel, Facebook video, X post or a direct video file (not YouTube: YouTube does not let us download videos, so a YouTube link is refused up front and nothing is charged; the user downloads it themselves and uploads the file (upload_file).) — which is WATCHED first (frames + voiceover/on-screen-text transcript) so the concept keeps its hook, structure and pacing. To remake one video for this brand at its own length, clone_video is the direct tool'),
-      language: z.string().optional().describe('output language for the ad copy (e.g. Spanish) — default English'),
+      reference: z.string().optional().describe('a reference to clone: an ad-library link (Facebook Ad Library, LinkedIn Ad Library, Google Ads Transparency — its real copy/advertiser are fetched) OR a VIDEO link — a TikTok, Instagram Reel, Facebook video, X post or a direct video file (not YouTube, which cannot be downloaded and is refused free: upload_file the file instead) — which is WATCHED first (frames + voiceover/on-screen-text transcript) so the concept keeps its hook, structure and pacing. To remake one video for this brand at its own length, clone_video is the direct tool'),
+      language: z.string().optional().describe('output language for the ad copy (e.g. Spanish), the one the user writes in; omitted: the account\'s language setting, else English'),
       talent: z.enum(['auto', 'creator', 'product_only']).optional().describe("who is on camera; omit to follow the format. Say 'someone new' in product to skip reusing a saved creator."),
       concepts: z.array(z.string()).max(4).optional().describe('several variants: one line per concept (a different angle each); built exactly'),
       draft: z.object({ model: z.string().describe('video model id from a refusal that offered a lighter draft; use only the value it gave'), durationSeconds: z.number().describe('clip length in seconds from that same refusal; use only the value it gave') }).optional().describe("Only after a video refusal that offered a lighter draft: the {model, durationSeconds} that refusal named. The plan is then written to that length and priced on that model. Use only the values the refusal gave; when an account cannot cover a video, the refusal comes before planning with three options (an image, adding credits, or this draft when one fits) and the user chooses."),
@@ -30050,17 +30134,18 @@ function buildTools(rawServer, opts = {}, sink = null) {
       ad_product: PRODUCT_OUT,
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
-  }, wrap(async ({ brand, product, format = 'auto', recipe, reference, language, durationSeconds, hook, setting, draft, talent, inserts, concepts, lengthAsked }) => {
+  }, wrap(async ({ brand, product, noProduct, format = 'auto', recipe, reference, language, durationSeconds, hook, setting, draft, talent, inserts, concepts, lengthAsked }) => {
+    const _none = noProduct === true || isNoProduct(product);
+    if (_none && isNoProduct(product)) product = 'An ad for the brand itself, with no specific product.';
     const _askedLen = +durationSeconds > 0 ? Math.round(+durationSeconds) : 0;
     const _len = _askedLen ? clampAdSeconds(_askedLen) : 0;
     let brandObj = brand ? (typeof brand === 'string' ? { name: brand } : brand) : null;
     if (typeof brand === 'string' && brand.trim()) {
-      const _n = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
-      try { const cur = await apiGet('/api/brand/current'); if (cur?.hasBrand && cur.brand && _n(cur.brand.name) && _n(cur.brand.name) === _n(brand)) brandObj = cur.brand; } catch {}
+      try { const cur = await apiGet('/api/brand/current'); if (cur?.hasBrand && cur.brand && sameBrandName(cur.brand.name, brand)) brandObj = cur.brand; } catch {}
     }
     const _draft = (draft && typeof draft === 'object' && String(draft.model || '').trim()) ? { model: String(draft.model).trim(), durationSeconds: Math.round(+draft.durationSeconds || 0) } : null;
     const _ins = await insertsResolved(inserts);
-    const d = await apiPost('/api/create', { brand: brandObj, product, adProduct: (String(product || '').match(/https?:\/\/[^\s"'<>]+/) || [''])[0], ...(Array.isArray(concepts) && concepts.filter(Boolean).length >= 2 ? { concepts: concepts.filter(Boolean).slice(0, 4) } : {}), format: _draft ? 'video' : (_ins && _ins.length && format === 'auto' ? 'video' : format), recipe: recipe || '', reference: reference ? { url: reference } : null, language: language || '', ...(_draft ? { draft: _draft, durationSeconds: _draft.durationSeconds || _len || undefined } : (_len ? { durationSeconds: _len } : {})), hook: hook || '', setting: setting || '', userAsk: String(product || ''), ...(talent && talent !== 'auto' ? { talent } : {}), ...(_ins && _ins.length ? { inserts: _ins } : {}), ...(lengthAsked === true ? { lengthAsked: true } : {}) });
+    const d = await apiPost('/api/create', { brand: brandObj, product, adProduct: _none ? null : productLinkIn(product), ...(Array.isArray(concepts) && concepts.filter(Boolean).length >= 2 ? { concepts: concepts.filter(Boolean).slice(0, 4) } : {}), format: _draft ? 'video' : (_ins && _ins.length && format === 'auto' ? 'video' : format), recipe: recipe || '', reference: reference ? { url: reference } : null, language: language || '', ...(_draft ? { draft: _draft, durationSeconds: _draft.durationSeconds || _len || undefined } : (_len ? { durationSeconds: _len } : {})), hook: hook || '', setting: setting || '', userAsk: String(product || ''), ...(talent && talent !== 'auto' ? { talent } : {}), ...(_ins && _ins.length ? { inserts: _ins } : {}), ...(lengthAsked === true ? { lengthAsked: true } : {}) });
     if (d && d.ask && !d.creative && d.lengthRequired) {
       const q = (d.ask.questions || [])[0] || {};
       return ok(d.message || 'NOTHING WAS PLANNED and nothing was charged: a video needs a length. Ask the user how long it should be, then call again with durationSeconds.', { refused: 'length_required', field: 'durationSeconds', question: q.question || 'How long should the video be?', options: (q.options || []).map((o) => ({ label: o.label, seconds: o.seconds, subtitle: o.subtitle })) });
@@ -30079,7 +30164,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
         + (_len && _planned && Math.abs(_planned - _len) > 1 ? ` — ⚠ this does NOT match the ${_len}s you asked for; tell the user before rendering, or re-plan` : '')
         + (!_askedLen && _planned && _struct !== 'carousel' ? `\nNo length was named${lengthAsked === true ? ' (the user chose not to pick one)' : ''}, so this is the default (15s for one person, 30s for a two-person format). Tell the user it is ${_planned}s and that 15s, 30s or any other length (4-180s) is theirs to pick; to change it, call plan_ad again with durationSeconds.` : '');
     }
-    const text = `Concept (${c.format}${c.recipe_label ? ' · ' + c.recipe_label : ''}): "${c.concept}"${adForText(c.ad_product)}${c.ad_product_note ? `\n⚠ ${c.ad_product_note}` : ''}${c.format_note ? '\n' + c.format_note : ''}${c.presence_note ? '\n' + c.presence_note : ''}${c.concept_count > 1 ? `\n${conceptsLines(c)}` : ''}${refWatchedLine(c.reference_watched)}${_lenLine}${_hookLine}${c.for_fun ? '\nJust for fun: a plain picture of what they asked for, with no headline, button or ad copy. Render it as it is and do not call it an ad.' : `\nHeadline: ${c.copy?.[0]?.headline || ''}`}${insertsLine(c.inserts, 'are laid in by render_ad')}${c.inserts_note ? `\n${c.inserts_note}` : ''}${Array.isArray(inserts) && inserts.length && !(Array.isArray(c.inserts) && c.inserts.length) && !c.inserts_note ? (c.format === 'video' ? '\n⚠ None of the pictures could be kept on this plan; render_ad will not lay any in.' : '\nThe pictures were not used: this plan is an image, and cut-ins go into a video.') : ''}\nRender model: ${c.format === 'video' ? c.vmodel : c.imodel || '—'}. Next: ${planTemplateId(c) ? planTemplateNext(c).replace(/^.*?Next: /, '') + ' Not render_ad: this plan is a designed layout, not filmed scenes. ' : c.format === 'video' ? 'call render_ad with THIS ENTIRE creative object (Studio quality pipeline; a storyboard that fits ONE clip of the render model renders as a single continuous pass, a longer plan renders as stitched acts automatically — never hand-stitch)' : `generate_image with the image_concept.prompt${c.image_concept?.brand_free || c.for_fun ? '' : ' (useBrand:true if you also pass a model)'}`}.`;
+    const text = `Concept (${c.format}${c.recipe_label ? ' · ' + c.recipe_label : ''}): "${c.concept}"${adForText(c.ad_product, null, _none)}${c.ad_product_note ? `\n⚠ ${c.ad_product_note}` : ''}${c.format_note ? '\n' + c.format_note : ''}${c.presence_note ? '\n' + c.presence_note : ''}${c.concept_count > 1 ? `\n${conceptsLines(c)}` : ''}${refWatchedLine(c.reference_watched)}${_lenLine}${_hookLine}${c.for_fun ? '\nJust for fun: a plain picture of what they asked for, with no headline, button or ad copy. Render it as it is and do not call it an ad.' : `\nHeadline: ${c.copy?.[0]?.headline || ''}`}${insertsLine(c.inserts, 'are laid in by render_ad')}${c.inserts_note ? `\n${c.inserts_note}` : ''}${Array.isArray(inserts) && inserts.length && !(Array.isArray(c.inserts) && c.inserts.length) && !c.inserts_note ? (c.format === 'video' ? '\n⚠ None of the pictures could be kept on this plan; render_ad will not lay any in.' : '\nThe pictures were not used: this plan is an image, and cut-ins go into a video.') : ''}\nRender model: ${c.format === 'video' ? c.vmodel : c.imodel || '—'}. Next: ${planTemplateId(c) ? planTemplateNext(c).replace(/^.*?Next: /, '') + ' Not render_ad: this plan is a designed layout, not filmed scenes. ' : c.format === 'video' ? 'call render_ad with THIS ENTIRE creative object (Studio quality pipeline; a storyboard that fits ONE clip of the render model renders as a single continuous pass, a longer plan renders as stitched acts automatically — never hand-stitch)' : `generate_image with the image_concept.prompt${c.image_concept?.brand_free || c.for_fun ? '' : ' (useBrand:true if you also pass a model)'}`}.`;
     return ok(text, c);
   }));
 
@@ -30092,7 +30177,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       changes: z.string().optional().describe('what to change or keep from the original, in the user\'s words (e.g. "same hook but in a gym", "keep the jump cut, older creator")'),
       brand: z.union([z.string(), z.object({}).passthrough()]).optional().describe('brand name or profile object; OMIT to use the workspace\'s saved brand (see get_brand)'),
       durationSeconds: z.number().optional().describe('override the length in seconds; omit to match the original'),
-      language: z.string().optional().describe('language for the new ad\'s script and copy — default English'),
+      language: z.string().optional().describe('language for the new ad\'s script and copy, the one the user writes in; omitted: the account\'s language setting, else English'),
     },
     outputSchema: {
       format: z.string().optional().describe("always 'video'"),
@@ -30112,8 +30197,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     const _len = _askedLen ? clampAdSeconds(_askedLen) : 0;
     let brandObj = brand ? (typeof brand === 'string' ? { name: brand } : brand) : null;
     if (typeof brand === 'string' && brand.trim()) {
-      const _n = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
-      try { const cur = await apiGet('/api/brand/current'); if (cur?.hasBrand && cur.brand && _n(cur.brand.name) === _n(brand)) brandObj = cur.brand; } catch {}
+      try { const cur = await apiGet('/api/brand/current'); if (cur?.hasBrand && cur.brand && sameBrandName(cur.brand.name, brand)) brandObj = cur.brand; } catch {}
     }
     const brief = [`Recreate the reference video for this brand${product ? ` — advertising ${product}` : ''}: keep its hook device, structure, cuts and pacing, but make every word, face, setting and product this brand's own`, changes ? `What the user wants changed or kept: ${changes}` : ''].filter(Boolean).join('. ');
     const d = await apiSSE('/api/create', { stream: true, brand: brandObj, product: brief, format: 'video', reference: { url: link }, matchReferenceLength: !_len, ...(_len ? { durationSeconds: _len } : {}), language: language || '', userAsk: brief });
@@ -30196,7 +30280,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       topic: z.string().describe("what the new video is about, in the user's words (a product, an offer, an angle)"),
       changes: z.string().optional().describe('anything to do differently this time'),
       durationSeconds: z.number().optional().describe("a different length (default: the preset's)"),
-      language: z.string().optional().describe('language for the words (default English)'),
+      language: z.string().optional().describe('language for the words, the one the user writes in; omitted: the account\'s language setting, else English'),
     },
     outputSchema: { creative: z.any().optional(), concept: z.string().optional(), video_preset: z.any().optional() },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
@@ -30231,7 +30315,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       closeStyle: z.union([z.enum(SHORTS_CLOSE_STYLES), z.string(), z.object({}).passthrough()]).optional().describe('the look of the Comment card: handwritten, red (condensed caps), pill (dark on white), yellow (bold caps), or any look in words or as render_ad textStyle fields'),
       noClose: z.boolean().optional().describe('true = no Comment close, even on a format that has one'),
       durationSeconds: z.number().optional().describe('override the length in seconds (5-180); omit for the format\'s own length'),
-      language: z.string().optional().describe('language for the script, default English'),
+      language: z.string().optional().describe('language for the script, the one the user writes in; omitted: the account\'s language setting, else English'),
     },
     outputSchema: {
       presets: z.array(z.any()).optional().describe('the catalog (no preset given): {id, name, blurb, seconds, aspect, status live|coming, waitingOn?}'),
@@ -30301,7 +30385,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       style: z.enum(['ugc_selfie', 'ugc_unboxing', 'ugc_demo', 'ugc_tryon', 'ugc_product', 'ugc_shopping', 'ugc_delivery', 'transformation', 'day_in_life', 'grwm', 'ugc_addiction']).optional().describe('ugc_selfie (talking to camera, default), ugc_unboxing, ugc_demo (how-to), ugc_tryon (try-on or haul), ugc_product (product close-ups, no face), ugc_shopping (in-store find), ugc_delivery, transformation (before and after), day_in_life (at home), grwm (get ready with me), ugc_addiction (obsessed with it)'),
       durationSeconds: z.number().optional().describe('length in seconds, 4-180; default 15'),
       say: z.string().optional().describe('what the creator should say, or the angle, in the user\'s words'),
-      language: z.string().optional().describe('language for the script and copy, default English'),
+      language: z.string().optional().describe('language for the script and copy, the one the user writes in; omitted: the account\'s language setting, else English'),
     },
     outputSchema: {
       product: z.any().optional().describe('the product as read from its page: {id, title, url, priceLabel, sellingPoints, images, host}'),
@@ -30337,7 +30421,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       raw: z.boolean().optional().describe('RAW MODEL ACCESS: run the caller’s prompt on the named model with no Hermoso adjustments at all — the prompt reaches the provider byte-identical (no hex-to-colour-name rewrite, no prepended fidelity preamble) and NO saved-brand product photos are attached, so the model you name is the model that renders. Use it to drive the raw catalog; leave it off for an on-brand ad. Billing, the durable Library landing and per-model validation are unchanged.'),
       aspectRatio: z.string().optional().describe("e.g. '1:1', '9:16', '16:9', '4:5'. Each model draws its own list (hermoso_capabilities prints it per model, e.g. Nano Banana 2 goes to 1:8 and 8:1); a ratio the chosen model cannot draw is refused before anything is charged"),
       model: z.string().optional().describe('image model id from hermoso_capabilities. A model whose `refs.mode` is "edit" there (gpt-image-2.6, gpt-image-2.5) takes your refImages on ITS OWN editor, up to its `refs.max`, instead of the default compositor'),
-      job: z.enum(['static_ad', 'product_photo', 'marketplace', 'thumbnail', 'character_sheet', 'vector']).optional().describe('what the picture is for. With no `model` named it renders on the engine judged best for that job (hermoso_capabilities `jobEngines.image` lists them): static_ad (the default when neither `model` nor `job` is given) = a finished image ad with its headline, copy and button on the picture; product_photo = a studio, lifestyle, flat-lay or spotlight photo of the real product; marketplace = a listing card; thumbnail = a video cover (make_thumbnail is the full thumbnail pipeline); character_sheet = a multi-view sheet of one person; vector = a logo, icon or flat illustration as an editable SVG (it takes no reference pictures, so the saved brand\'s photos stay off it). A named `model` always wins'),
+      job: z.enum(['static_ad', 'product_photo', 'marketplace', 'thumbnail', 'character_sheet', 'vector']).optional().describe('what the picture is for. With no `model` named it renders on the engine judged best for that job (hermoso_capabilities `jobEngines.image` lists them): static_ad (the default when neither `model` nor `job` is given, unless the prompt asks for no text on the picture) = a finished image ad with its headline, copy and button on the picture; product_photo = a studio, lifestyle, flat-lay or spotlight photo of the real product; marketplace = a listing card; thumbnail = a video cover (make_thumbnail is the full thumbnail pipeline); character_sheet = a multi-view sheet of one person; vector = a logo, icon or flat illustration as an editable SVG (it takes no reference pictures, so the saved brand\'s photos stay off it). A named `model` always wins'),
       format: z.enum(['png', 'gif', 'svg']).optional().describe('the file to make (default png). gif = an ANIMATED GIF, a short loop with no sound (describe the subject, the motion and the loop); svg = an editable VECTOR (logo, icon, flat illustration). Both run on gpt-image-2.6 (default) or gpt-image-2.6-flare and take no refImages, mask or markup; the saved brand\'s photos stay off them. nano-banana-3: a layered SVG (picture layers, live text), refImages allowed. hermoso_capabilities prints each one\'s credits under `formats`'),
       frames: z.number().int().min(2).max(16).optional().describe('format gif only: frames in the loop, 2 to 16 (default 9)'),
       frameMs: z.number().int().min(20).max(2000).optional().describe('format gif only: milliseconds per frame, 20 to 2000, rounded to 10 (default 200; 9 frames x 200 = a 1.8 s loop)'),
@@ -30368,7 +30452,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
   }, wrap(async ({ prompt, refImages, useBrand, aspectRatio, model, imageSize, raw, mask, fixLabel, logoPlacement, job, format, frames, frameMs, complexity, background, product }) => {
     const refs = refImages?.length ? (await Promise.all(refImages.map(toRef))).filter(Boolean) : undefined;
     const maskRef = mask ? await toRef(mask) : undefined;
-    if (!job && !model && !maskRef && format !== 'gif' && format !== 'svg' && background !== 'transparent') job = 'static_ad';
+    if (!job && !model && !maskRef && !asksNoText(prompt) && format !== 'gif' && format !== 'svg' && background !== 'transparent') job = 'static_ad';
     const _imgBody = { prompt, refImages: refs, useBrand: maskRef ? false : useBrand, aspectRatio, model, imageSize, ...(maskRef ? { mask: maskRef } : {}), ...(raw === true ? { raw: true } : {}), ...(fixLabel === false ? { fixLabel: false } : {}), ...(logoPlacement ? { logoPlacement } : {}), ...(job ? { job } : {}), ...(format ? { format } : {}), ...(frames != null ? { frames } : {}), ...(frameMs != null ? { frameMs } : {}), ...(complexity ? { complexity } : {}), ...(background ? { background } : {}), adProduct: await productArg(product) };
     const _imgHead = (pc) => pc?.verdict === 'mismatch' ? '⚠ Image delivered, but the product in it does not match your product photo (details below): ' : pc?.verdict === 'absent' ? '⚠ Image delivered, but your product is missing from it (details below): ' : 'Image ready: ';
     {
@@ -30392,12 +30476,13 @@ function buildTools(rawServer, opts = {}, sink = null) {
   const staticItemsOut = z.array(z.any()).optional().describe('one entry per output: the image URL (or an error), what changed, and a textCheck flag when the rendered text may not match');
   server.registerTool('edit_image', {
     title: 'Edit an image',
-    description: "EDIT an existing image in place with a plain-language instruction and keep everything else: 'make the headline bigger', 'add our logo bottom right', 'swap the background for a kitchen', 'remove the person on the left', 'erase all the text'. Pass `image` (URL, Library item, upload_file URL or local path) and `instruction`. The same edit the web Studio's Edit runs: composition, aspect ratio, people and every untouched line of text stay as they are; the saved brand's real name and website are pinned so an added line never invents one, and the brand's real logo FILE is put on when the instruction asks for the logo (never redrawn by the model): an ask only about the logo ('the logo is wrong', 'make the logo bigger'; or logo:true, any language) runs no image model. Set removal:true when the edit STRIPS text, branding or an object, so nothing branded is put back. When the saved brand has a product photo and the ad shows that product, the photo rides with the edit and the product's label is read and checked against it: re-printed from the photo only when it came out wrong (the check alone is charged when it is right; one small extra charge finds the product first). fixLabel:false turns that off. For a precise region, pass `mask` (see generate_image). One image edit's credits; returns the new image URL. For a new image from a prompt use generate_image; to rebuild a competitor's ad for your brand use clone_static.",
+    description: "EDIT an existing image in place with a plain-language instruction and keep everything else: 'make the headline bigger', 'add our logo bottom right', 'swap the background for a kitchen', 'remove the person on the left', 'erase all the text'. Pass `image` (URL, Library item, upload_file URL or local path) and `instruction`. The same edit the web Studio's Edit runs: composition, aspect ratio, people and every untouched line of text stay as they are (a new shape: `aspectRatio`); the saved brand's real name and website are pinned so an added line never invents one, and the brand's real logo FILE is put on when the instruction asks for the logo (never redrawn by the model): an ask only about the logo ('the logo is wrong', 'make the logo bigger'; or logo:true, any language) runs no image model. Set removal:true when the edit STRIPS text, branding or an object, so nothing branded is put back. When the saved brand has a product photo and the ad shows that product, the photo rides with the edit and the product's label is read and checked against it: re-printed from the photo only when it came out wrong (the check alone is charged when it is right; one small extra charge finds the product first). fixLabel:false turns that off. For a precise region, pass `mask` (see generate_image). One image edit's credits; returns the new image URL. For a new image from a prompt use generate_image; to rebuild a competitor's ad for your brand use clone_static.",
     inputSchema: {
       image: z.string().describe('the image to edit: URL, Library item URL, upload_file URL or local path'),
       instruction: z.string().describe('the change to make, in plain words (pass the user’s own words for a removal or plain photo edit)'),
       removal: z.boolean().optional().describe('true when the edit REMOVES text, branding, a logo, a watermark, a person or an object, so the brand name and logo are not re-added'),
       logo: z.boolean().optional(),
+      aspectRatio: z.enum(['1:1', '4:5', '9:16', '16:9', '3:4', '4:3']).optional().describe('a NEW shape the user asked for, in any language ("hazlo cuadrado" = 1:1): re-laid out, same price. Omit to keep it. Not with mask, markup or logo:true'),
       mask: z.string().optional().describe('optional mask image (URL or local path) marking the region to change: transparent = change, or white = change on an opaque mask'),
       markup: z.string().optional().describe('MARKUP-GUIDED EDIT: drawn annotations (circles, arrows, scribbles) showing what to change, as a URL or local path: a transparent PNG of just the marks, or a copy of the same image with the marks drawn on it. Say the change in `instruction` ("make the circled vase blue"); the marks are not in the result. Runs on gpt-image-2.6 (or the editor named in `model`). Never with a mask'),
       model: z.string().optional().describe('the editor, only when the user names one: gpt-image-2.6, gpt-image-2.6-flare (its own faster editor) or gpt-image-2.5. Omit for the default'),
@@ -30414,11 +30499,11 @@ function buildTools(rawServer, opts = {}, sink = null) {
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
     _meta: openaiMeta(AD_RESULT_URI, 'Editing your image…', 'Edited image ready'),
-  }, wrap(async ({ image, instruction, removal, logo, mask, markup, model, complexity, dryRun, fixLabel }) => {
+  }, wrap(async ({ image, instruction, removal, logo, aspectRatio, mask, markup, model, complexity, dryRun, fixLabel }) => {
     const src = await toRef(image);
     const maskRef = mask ? await toRef(mask) : undefined;
     const markupRef = markup ? await toRef(markup) : undefined;
-    const fl = { ...(fixLabel === false ? { fixLabel: false } : {}), ...(logo === true && removal !== true ? { logo: true } : {}), ...(markupRef ? { markup: markupRef } : {}), ...(model ? { model } : {}), ...(complexity ? { complexity } : {}) };
+    const fl = { ...(aspectRatio ? { aspectRatio } : {}), ...(fixLabel === false ? { fixLabel: false } : {}), ...(logo === true && removal !== true ? { logo: true } : {}), ...(markupRef ? { markup: markupRef } : {}), ...(model ? { model } : {}), ...(complexity ? { complexity } : {}) };
     if (dryRun) { const d = await apiPost('/api/static/edit', { image: src, instruction, ...(removal === true ? { removal: true } : {}), ...(maskRef ? { mask: maskRef } : {}), ...fl, dryRun: true }); const _eq = d && d.quote; return ok(quoteText(_eq, 'This image edit (a change to the existing image, not a new render)'), _eq && _eq.priceCredits > 0 ? { credits: _eq.priceCredits, holdCredits: _eq.holdCredits } : {}); }
     const d = await apiPost('/api/static/edit', { image: src, instruction, ...(removal === true ? { removal: true } : {}), ...(maskRef ? { mask: maskRef } : {}), ...fl });
     const img = await imageBlock(abs(d.image));
@@ -30770,13 +30855,13 @@ function buildTools(rawServer, opts = {}, sink = null) {
     const _clampNote = (_askedLen && _askedLen !== _len) ? `\n(${_askedLen}s is outside the supported 4–180s range — rendered at ${_len}s.)` : '';
     if (Array.isArray(a.inserts)) a = { ...a, inserts: await insertsResolved(a.inserts) };
     if (Array.isArray(a.screens)) a = { ...a, screens: (await insertsResolved(a.screens.map((image) => ({ image, start: 0, end: 0 })))).map((x) => x.image) };
-    { const { product: _prod, ...rest } = a; a = { ...rest, adProduct: await productArg(_prod) }; }
+    { const { product: _prod, ...rest } = a; a = { ...rest, adProduct: _prod === undefined && a.creative?.no_product === true ? null : await productArg(_prod) }; }
     const { input, jobType, notes, needsProductPhoto, needsAppScreens, appScreens, creator, ownRefNotice, quote, brandPhoto, product: adProduct, products: adProducts, noProduct } = await apiPost('/api/render/assemble', a);
     if (needsAppScreens) return ok(notes || '', { needsAppScreens: true, appScreens });
     const _castLine = adForText(adProduct, adProducts, noProduct) + (await appScreensSaved(appScreens)) + (creator ? `\nCast: ${creator.name} (${creator.id}) — ${creator.source === 'generated' ? 'AI creator' : creator.source === 'social' ? 'from a social profile' : 'uploaded photo'}${creator.source !== 'generated' ? (creator.consentVia === 'api-implied' ? ', likeness consent confirmed by this call and recorded' : creator.consented ? ', likeness consent on file' : '') : ''}.` : '') + (ownRefNotice ? `\n⚠ ${ownRefNotice.text} ${ownRefNotice.fix}` : '');
     const _q = quote && typeof quote === 'object' ? quote : null;
     const _qLine = _q ? (Number.isFinite(+_q.credits) && _q.credits != null ? `\nESTIMATED COST: about ${_q.priceCredits > _q.credits ? _q.priceCredits : _q.credits} credits for the whole job (${_q.label || _q.model}, ${_q.durationSeconds}s${_q.resolution ? ` at ${_q.resolution}` : ''}${_q.priceCredits > _q.credits ? `; ${_q.credits} for the video and ${_q.priceCredits - _q.credits} to lay your screens in after it` : ''}). ${PRICE_ESTIMATE_LINE}` : _q.refused ? `\nThe real render would be refused before it starts: ${_q.refused}` : '') : '\nCOST: not quoted for this render; hermoso_capabilities lists per-model credit costs.';
-    if (a.dryRun) return ok(`DRY RUN — routing decision (no job submitted, nothing charged): jobType=${jobType || 'video'}, model=${_q?.model || input.model}, durationSeconds=${_q?.durationSeconds || input.durationSeconds}${Array.isArray(input.scenes) ? `, acts=[${(_q?.acts || input.scenes.map(s => Math.round(s.seconds * 10) / 10)).join(', ')}]s` : ' (single pass)'}${input.modelExplicit ? ', modelExplicit (ask-don’t-swap)' : ''}.${_qLine}${_clampNote}${_castLine}\n${notes || ''}`, { dryRun: true, jobType: jobType || 'video', ...(adProduct ? { product: adProduct } : {}), ...(adProducts ? { products: adProducts } : {}), ...(noProduct ? { noProduct: true } : {}), ...(_q && _q.credits != null ? { credits: _q.priceCredits > _q.credits ? _q.priceCredits : _q.credits } : {}), ...(_q ? { quote: _q } : {}), ...(creator ? { creator } : {}), appScreens, input });
+    if (a.dryRun) return ok(`DRY RUN — routing decision (no job submitted, nothing charged): jobType=${jobType || 'video'}, model=${_q?.model || input.model}, durationSeconds=${_q?.durationSeconds || input.durationSeconds}${Array.isArray(input.scenes) ? `, acts=[${(_q?.acts || input.scenes.map(s => Math.round(s.seconds * 10) / 10)).join(', ')}]s` : ' (single pass)'}${(() => { const _ran = _q?.model || input.model; return a.model && _ran === a.model ? ', the model you named (never swapped)' : a.model && _ran ? `, you named ${a.model} and it renders on ${_ran} (see the notes for why)` : ''; })()}.${_qLine}${_clampNote}${_castLine}\n${notes || ''}`, { dryRun: true, jobType: jobType || 'video', ...(adProduct ? { product: adProduct } : {}), ...(adProducts ? { products: adProducts } : {}), ...(noProduct ? { noProduct: true } : {}), ...(_q && _q.credits != null ? { credits: _q.priceCredits > _q.credits ? _q.priceCredits : _q.credits } : {}), ...(_q ? { quote: _q } : {}), ...(creator ? { creator } : {}), appScreens, input });
     if (needsProductPhoto && !a.allowGenericProduct) {
       return ok(`NOTHING WAS RENDERED and nothing was charged.${notes || ''}\n\nWhy: there is no photo of the product on file, so the packaging would have been invented. The user decides between two ways forward: (a) a real photo, locked with set_product_image, then render_ad again, or (b) a generic stand-in, which is render_ad again with allowGenericProduct:true once they say that is fine. No render happened, so there is nothing to describe.`, { needsProductPhoto: true, jobType: jobType || 'video', ...(adProduct ? { product: adProduct } : {}), ...(adProducts ? { products: adProducts } : {}), ...(noProduct ? { noProduct: true } : {}) });
     }
@@ -31573,7 +31658,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
 
   server.registerTool('generate_video', {
     title: 'Generate video',
-    description: 'Use this when the user asks for a video clip, b-roll or a shot from a description, or names a video model. For a finished video ad, Reel, TikTok ad or UGC video for their business, use render_ad. A GIF is generate_image format gif. It renders one continuous clip on a real video model and returns its mp4 URL. A clip runs up to the model’s longest listed duration (the longest takes a multi-beat 30s spot in ONE take with native audio), so never assume an 8–10s cap or stitch what fits one clip. NAME A MODEL in `model` to get it: an unnamed render uses a narrower auto-pool. 1–3 min. refImage anchors the first frame; ttsScript adds a voiceover. NO MUSIC UNLESS ASKED: the clip ships with the model’s own sound (a silent model or mute take stays silent); musicMood lays a bed under it, post_edit op music adds one later. refVideo (a clip URL) EDITS that clip instead, keeping its canvas and length. RAW MODEL ACCESS: by default small guards are added (label safety with no reference image, a negative prompt where the model takes one, reference lines) and hex colours become names; ' + RAW_TOOL_NOTE + ' Spends credits (blocked on the Starter plan).',
+    description: 'Use this when the user asks for a video clip, b-roll or a shot from a description, or names a video model. For a finished video ad, Reel, TikTok ad or UGC video for their business, use render_ad. A GIF is generate_image format gif. It renders one continuous clip on a real video model and returns its mp4 URL. A clip runs up to the model’s longest listed duration (the longest takes a multi-beat 30s spot in ONE take with native audio), so never assume an 8–10s cap or stitch what fits one clip. NAME A MODEL in `model` to get it: an unnamed render uses a narrower auto-pool. 1–3 min. refImage anchors the first frame; ttsScript adds a voiceover. NO MUSIC UNLESS ASKED: the clip ships with the model’s own sound (a silent model or mute take stays silent); musicMood lays a bed under it, post_edit op music adds one later. refVideo (a clip URL) EDITS that clip instead, keeping its canvas and length. RAW MODEL ACCESS: by default small guards are added (label safety with no reference image, a negative prompt where the model takes one, reference lines) and hex colours become names; ' + RAW_TOOL_NOTE + ' Spends credits. A real person\'s photo needs a paid plan or bought credits.',
     inputSchema: {
       dryRun: z.boolean().optional().describe('true = render NOTHING and return the credits this exact clip would hold (an estimate; the final charge is its actual cost). Free. Call this to price a clip before running it: without it the call renders and bills.'),
       prompt: z.string().optional().describe('the video prompt / shot description (for a refVideo edit, this is the transformation instruction); optional with `shots`'),
@@ -32097,9 +32182,11 @@ function memoryNoteVerdict(text) {
     const text = String(a.text || '').trim(); if (!text) return { content: [{ type: 'text', text: 'Nothing to remember — pass text.' }], isError: true };
     { const v = memoryNoteVerdict(text); if (!v.ok) return { content: [{ type: 'text', text: v.message }], isError: true }; }
     let list = await readStore('heist.memory.v1'); if (!Array.isArray(list)) list = [];
-    if (list.some(m => memoryLive(m) && String(m.text || '').toLowerCase() === text.toLowerCase())) return ok(`Already in memory: “${text}”.`, { ok: true });
-    const _old = a.replaces ? memoryFindTarget(list, a.replaces) : null;
+    const _same = list.find(m => memoryLive(m) && String(m.text || '').toLowerCase() === text.toLowerCase());
+    if (_same && !a.replaces) return ok(`Already in memory: “${text}”.`, { ok: true });
+    const _old = a.replaces ? memoryFindTarget(list.filter(m => m !== _same), a.replaces) : null;
     if (a.replaces && !_old) return { content: [{ type: 'text', text: `Not saved: no current memory matches replaces=“${String(a.replaces).slice(0, 80)}”. Pass an id from list_memory.` }], isError: true };
+    if (_same) { await writeStore('heist.memory.v1', list.map(m => (m === _old ? { ...m, supersededBy: _same.id, supersededAt: Date.now() } : m))); return ok(`Already in memory: “${text}” (${_same.id}). It now replaces “${String(_old.text).slice(0, 100)}” (${_old.id}), kept as history and no longer used.`, { ok: true, id: String(_same.id), replaced: String(_old.id) }); }
     const _x = String(a.expiresAt || '').trim();
     if (_x && !/^never$/i.test(_x) && !/^\d{4}-\d{2}-\d{2}$/.test(_x)) return { content: [{ type: 'text', text: 'expiresAt is a date as YYYY-MM-DD, or "never".' }], isError: true };
     const _exp = /^never$/i.test(_x) ? null : _x ? Date.parse(_x + 'T23:59:59Z') : memoryExpiryFor(text);
@@ -32510,15 +32597,22 @@ function memoryNoteVerdict(text) {
       pronunciations: z.record(z.string()).optional().describe('how PRODUCT names are said aloud, e.g. {"Power Cakes": "POW-er cakes"}. Merged into the saved ones; an empty string removes one.'),
       fonts: z.union([z.array(z.string()), z.object({ headline: z.string().optional(), body: z.string().optional() })]).optional().describe('the brand fonts, any family name: a list with the HEADLINE font first and the BODY font second (it replaces the saved list), or {headline, body} to change one and keep the other ("" removes one). Template ads load any Google Fonts family; the reply says what each will be set in.'),
       palette: z.array(z.string()).optional().describe(`the brand colours as six-digit hex codes like "#3D4C41", in order, up to ${PALETTE_MAX}. Replaces the saved palette; [] clears it. A short code (#abc) or one without # is refused, never rewritten.`),
+      rereadColors: z.boolean().optional().describe('true: re-read the colours from the website and save nothing; show the user both palettes'),
+      colorRoles: z.string().optional().describe('with palette: the usage line rereadColors gave'),
       logo: z.string().optional().describe('logo image: URL or local file path to a PNG, JPEG or WebP (no SVG)'),
       logoLight: z.string().optional().describe('for dark pictures; "none" removes'),
       logoDark: z.string().optional().describe('for light pictures'),
       profileType: z.enum(['website', 'social', 'describe', 'explore']).optional().describe('explore keeps the profile but stops using it'),
       restore: z.string().optional().describe('replaced profile to put back, by name'),
     },
-    outputSchema: { ok: z.boolean().optional(), updated: z.array(z.string()).optional(), brand: z.any().optional(), profileType: z.string().optional(), fontCheck: z.any().optional().describe('what template ads will set each font in (exact, a similar stand-in, or none)') },
-    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
+    outputSchema: { ok: z.boolean().optional(), updated: z.array(z.string()).optional(), brand: z.any().optional(), colors: z.any().optional(), profileType: z.string().optional(), fontCheck: z.any().optional().describe('what template ads will set each font in (exact, a similar stand-in, or none)') },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
   }, wrap(inBrand(async (a) => {
+    if (a.rereadColors === true) {
+      const d = await apiPost('/api/brand/palette-refresh', {});
+      if (d.same) return ok(`The saved colours already match ${d.site}: ${d.new.join(', ')}. Nothing was changed. Free.`, { ok: true, updated: [], colors: d });
+      return ok(`Read ${d.site} again. Saved colours now: ${d.old.length ? d.old.join(', ') : 'none'}. Colours on the site now: ${d.new.join(', ')}.${d.colorRoles ? ` How the site uses them: ${d.colorRoles}.` : ''} Nothing was saved. Show the user both palettes; only if they choose the new ones, call update_brand with palette ${JSON.stringify(d.new)}${d.colorRoles ? ` and colorRoles ${JSON.stringify(d.colorRoles)}` : ''}. Free.`, { ok: true, updated: [], colors: d });
+    }
     if (a.restore != null && String(a.restore).trim()) {
       const d = await apiPost('/api/brand/restore', { name: String(a.restore).trim() });
       return ok(`Brought back “${d.restored}” exactly as it was.${d.replaced ? ` “${d.replaced}” is kept the same way, so this can be undone.` : ''}`, { ok: true, updated: ['restore'], brand: await readStore('heist.brand.v1') });
@@ -32527,7 +32621,9 @@ function memoryNoteVerdict(text) {
     const patch = {}; for (const k of allow) if (a[k] != null && String(a[k]).trim()) patch[k] = String(a[k]).slice(0, 400);
     let brand = await readStore('heist.brand.v1'); if (!brand || typeof brand !== 'object' || Array.isArray(brand)) brand = {};
     if (a.fonts != null) { const p = parseBrandFonts(a.fonts, brand.fonts); if (p.error) return { content: [{ type: 'text', text: `${p.error} Nothing was changed.` }], isError: true }; patch.fonts = p.value; }
-    if (a.palette != null) { const p = parseBrandPalette(a.palette); if (p.error) return { content: [{ type: 'text', text: `${p.error} Nothing was changed.` }], isError: true }; patch.palette = p.value; }
+    if (a.palette != null) { const p = parseBrandPalette(a.palette); if (p.error) return { content: [{ type: 'text', text: `${p.error} Nothing was changed.` }], isError: true }; patch.palette = p.value;
+      const roles = typeof a.colorRoles === 'string' ? String(a.colorRoles).trim().slice(0, 300) : (typeof brand.colorRoles === 'string' ? brand.colorRoles : null);
+      if (roles != null) { const g = colorRolesForPalette(roles, p.value); if (g !== brand.colorRoles) patch.colorRoles = g; } }
     if (a.pronunciations && typeof a.pronunciations === 'object' && !Array.isArray(a.pronunciations)) {
       const cur = { ...((brand.pronunciations && typeof brand.pronunciations === 'object' && !Array.isArray(brand.pronunciations)) ? brand.pronunciations : {}) };
       for (const [k, v] of Object.entries(a.pronunciations).slice(0, 30)) { const n = String(k || '').trim().slice(0, 60); if (!n) continue; const say = String(v || '').trim().slice(0, 60); if (say) cur[n] = say; else delete cur[n]; }
@@ -32688,7 +32784,7 @@ function memoryNoteVerdict(text) {
   }));
   server.registerTool('set_alert_events', {
     title: 'Choose which alerts a channel receives',
-    description: "Choose which events one alert channel receives. provider: slack, discord or webhook. events: GROUPS (renders, posts, approvals, watch, credits, leads, connections, adrules, ads, whatsapp; opt-in, never on unless named: inbox, mentions, reviews, email, channel_posts), exact event names (post.failed, account.broken, comment.received) or a family (post.*), or \"all\". list_alert_settings catalog:true lists every event. An empty list keeps the channel connected and sends it nothing. Unknown names are refused by name. Read back from the stored setting. Free.",
+    description: "Choose which events one alert channel receives. provider: slack, discord or webhook. events: GROUPS (renders, posts, approvals, watch, credits, leads, connections, adrules, ads, whatsapp, blogs; opt-in, never on unless named: inbox, mentions, reviews, email, channel_posts), exact event names (post.failed, account.broken, comment.received) or a family (post.*), or \"all\". list_alert_settings catalog:true lists every event. An empty list keeps the channel connected and sends it nothing. Unknown names are refused by name. Read back from the stored setting. Free.",
     inputSchema: { provider: alertSinkEnum.describe('alert channel to configure: slack, discord or webhook'), events: z.union([z.array(z.string()), z.literal('all')]).describe('groups, event names or family.* wildcards, or "all"') },
     outputSchema: { provider: z.string().optional(), events: z.array(z.string()).nullable().optional(), note: z.string().optional() },
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
@@ -33756,7 +33852,7 @@ function memoryNoteVerdict(text) {
     const brandObj = typeof brand === 'string' ? { name: brand } : brand || null;
     const d = await apiSSE('/api/explore/chat', { messages: [{ role: 'user', content: query }], brand: brandObj });
     const res = d.results || [];
-    const imgUrl = (r) => { const a = r?.ad?.snapshot || {}; return r?.image || r?.thumb || r?.cover || r?.tiktok?.cover || r?.social?.image || a.images?.[0]?.resized_image_url || a.videos?.[0]?.video_preview_image_url || a.cards?.[0]?.resized_image_url || r?.ad?.imageUrl || null; };
+    const imgUrl = (r) => { const a = r?.ad?.snapshot || {}; return r?.image || r?.thumb || r?.cover || r?.tiktok?.cover || r?.social?.image || a.images?.[0]?.resized_image_url || a.videos?.[0]?.video_preview_image_url || a.cards?.[0]?.resized_image_url || r?.ad?.imageUrl || r?.ad?.cover || null; };
     const urls = [...new Set(res.map(imgUrl).filter((u) => typeof u === 'string' && /^https?:\/\//.test(u)))].slice(0, 4);
     const widget = hostRendersWidgets();
     const blocks = (await Promise.all(urls.map((u) => imageBlock(u).catch(() => null)))).filter(Boolean);
@@ -33765,11 +33861,11 @@ function memoryNoteVerdict(text) {
       const sn = r?.ad?.snapshot || {};
       return {
         advertiser: r?.advertiser || r?.ad?.page_name || r?.ad?.advertiserName || r?.ad?.advertiser || r?.author || r?.tiktok?.author || '',
-        body: r?.body || r?.copy || r?.desc || r?.tiktok?.desc || (typeof sn.body === 'string' ? sn.body : sn.body?.text) || r?.ad?.headline || '',
+        body: r?.body || r?.copy || r?.desc || r?.tiktok?.desc || (typeof sn.body === 'string' ? sn.body : sn.body?.text) || r?.ad?.headline || r?.ad?.title || '',
         cta: sn.cta_text || r?.ad?.cta || '',
         dates: adRunLine(r?.ad),
-        link: r?.link || r?.tiktok?.link || r?.ad?.adUrl || sn.link_url || r?.ad?.destinationUrl || '',
-        media: r?.media || r?.video || '',
+        link: r?.link || r?.tiktok?.link || r?.ad?.adUrl || sn.link_url || r?.ad?.destinationUrl || r?.ad?.link || '',
+        media: r?.media || r?.video || (r?.platform === 'tiktok_ads' ? r?.ad?.video : '') || '',
         thumb: imgUrl(r) || '',
         platform: r?.platform || r?.source || '',
       };
@@ -33920,6 +34016,51 @@ function memoryNoteVerdict(text) {
       link: x.destinationUrl || x.url, image: x.image, video: x.video, dates: [x.startDate, x.endDate].filter(Boolean).join(' → '), impressions: x.totalImpressions,
     }));
     return adsOut('ads', d.totalAds ?? raw.length, ads, '', 'linkedin');
+  }));
+
+  server.registerTool('search_tiktok_ads', {
+    _meta: openaiMeta(AD_SPY_URI, 'Searching TikTok ads…', 'Found TikTok ads'),
+    title: 'Search TikTok ads',
+    description: "Paid TikTok ads from TikTok's own ad library, with the video. COVERAGE: the library lists ads shown in Europe (EU and EEA countries, the UK and Switzerland) and Turkey ONLY; an ad shown only in the US or anywhere else is never in it, so an empty answer never means the brand runs no TikTok ads. MATCHING: TikTok files each advertiser under the registered company that pays (\"Duolingo, Inc.\", \"Zalando SE\", \"Bolt Technology OU\"). Pass company (and domain when you know it): the search works out that company, reading the brand's own site for its legal name if it must, and the reply says which advertiser it matched and how. Pass keyword INSTEAD to search ad text across every advertiser. Defaults: the last 365 days, running and stopped ads, most-reached first. Returns compact JSON {advertiser, title, kind, cover, video, link, dates, audience} per ad (audience = how many people it reached). Costs about 1 credit; working out a company name takes up to 6 lookups. Page on with the returned next object. adId returns one ad's detail: landing page, objective and reach by country. For ORGANIC TikTok videos use search_tiktok.",
+    inputSchema: {
+      company: z.string().optional().describe("the brand whose TikTok ads you want, e.g. 'Zalando'"),
+      domain: z.string().optional().describe("the brand's website, e.g. zalando.de: its own pages name its registered company, which makes the match exact"),
+      advertiser: z.string().optional().describe("the exact registered company name when known (e.g. one a previous search matched: 'Zalando SE')"),
+      advertiserId: z.string().optional().describe("TikTok's advertiser id, from a previous result's next object; needs advertiser beside it"),
+      keyword: z.string().optional().describe('words to search in ad text across ALL advertisers (use INSTEAD of company)'),
+      region: z.string().optional().describe("2-letter country the ad was shown in: an EU/EEA country, GB, CH or TR (not US). Default: all of them"),
+      status: z.enum(['all', 'active', 'inactive']).optional().describe('all (default), active = running now, inactive = stopped'),
+      sort: z.enum(['reach', 'newest', 'oldest', 'recent']).optional().describe('reach = most people reached (default), newest / oldest by start, recent = most recently shown'),
+      adType: z.enum(['all', 'video', 'image', 'text']).optional(),
+      days: z.number().int().min(1).max(365).optional().describe('how far back to look, in days (default 365)'),
+      since: z.string().optional().describe('start date YYYY-MM-DD, with until (overrides days)'),
+      until: z.string().optional().describe('end date YYYY-MM-DD, with since'),
+      cursor: z.string().optional().describe("the next page: pass the previous result's next object fields back (advertiser, advertiserId, cursor)"),
+      adId: z.string().optional().describe("one ad's id: returns its detail instead of a search"),
+      limit: z.number().int().optional().describe('max ads returned (1–12, default 8)'),
+    },
+    outputSchema: {
+      found: z.number().optional().describe('total ads TikTok reports for this search'),
+      ads: z.array(z.any()).optional().describe('the compact ad objects ({advertiser, title, kind, cover, video, link, dates, audience})'),
+      matched: z.any().optional().describe('{advertiser, advertiserId, via, confident, tried}: which TikTok advertiser the brand was matched to, and how'),
+      next: z.any().optional().describe('pass these fields back for the next page; absent on the last page'),
+      ad: z.any().optional().describe('one ad in detail, when adId was given'),
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true, idempotentHint: false },
+  }, wrap(async (a0) => {
+    const a = a0?.adId ? { ...a0 } : searchFields(a0, ['company', 'domain', 'advertiser', 'keyword']);
+    const d = await apiGet('/api/tiktok/ad-library', qp({ brand: a.company, domain: a.domain, advertiser: a.advertiser, advertiserId: a.advertiserId, keyword: a.keyword, region: a.region, status: a.status, sort: a.sort, adType: a.adType, days: a.days, since: a.since, until: a.until, cursor: a.cursor, adId: a.adId, limit: a.limit }));
+    const row = (x) => qp({ advertiser: x.advertiser, title: trunc(x.title), kind: x.kind, cover: x.cover, video: x.video, link: x.link, dates: [x.startDate, x.endDate].filter(Boolean).join(' → '), audience: x.audience });
+    if (d.ad) {
+      const x = d.ad;
+      const one = qp({ ...row(x), landingPage: x.landingPage, objective: x.objective, regions: x.regions, seconds: x.seconds });
+      return adsOut('ads', 1, [one], '', 'tiktok_ads', { guide: '', structured: { ad: one } });
+    }
+    const ads = (d.ads || []).slice(0, nAds(a.limit)).map(row);
+    const m = d.matched;
+    const head = m ? `\n\nTikTok advertiser matched: "${m.advertiser}" (${m.via === 'site' ? "named on the brand's own site" : m.via === 'ai' ? 'proposed by AI and found in the library' : m.via === 'suffix' ? 'the brand name with a company suffix' : m.via === 'given' ? 'as given' : 'by name'}${m.confident === false ? ', by name only' : ''}).` : '';
+    const note = `${head}${d.note ? `\n\n${d.note}` : ''}\n\nCoverage: ${d.scope || "Europe and Turkey only"}.`;
+    return adsOut('ads', d.total ?? ads.length, ads, note, 'tiktok_ads', { guide: '', structured: qp({ matched: m || undefined, next: d.next || undefined }) });
   }));
 
   server.registerTool('find_creators', {
@@ -34160,7 +34301,7 @@ function memoryNoteVerdict(text) {
   server.registerTool('search_tiktok', {
     _meta: openaiMeta(AD_SPY_URI, 'Searching TikTok videos…', 'Found TikTok videos'),
     title: 'Search TikTok',
-    description: "Organic TikTok keyword search (there is NO TikTok ad library) — top-performing videos to mine for hooks/trends/remixable creative. Returns compact JSON {desc, handle, followers, plays, likes, comments, shares, seconds, postedAt, link, cover} per video, ranked by plays. region sets where TikTok is read from, not where posts come from. Use research_ads for open-ended research; for what to POST, tiktok_ideas; for formats across a category, find_proven_formats. Spends about a credit.",
+    description: "Organic TikTok keyword search — top-performing videos to mine for hooks/trends/remixable creative. Returns compact JSON {desc, handle, followers, plays, likes, comments, shares, seconds, postedAt, link, cover} per video, ranked by plays. region sets where TikTok is read from, not where posts come from. Use research_ads for open-ended research; for what to POST, tiktok_ideas; for formats across a category, find_proven_formats; for PAID TikTok ads, search_tiktok_ads. Spends about a credit.",
     inputSchema: {
       query: z.string().describe('keyword or hashtag (no # needed)'),
       limit: z.number().int().optional().describe('max videos returned (1–25, default 8)'),
@@ -35450,8 +35591,8 @@ function memoryNoteVerdict(text) {
     const failed = done.filter((r) => r && r.error);
     const lines = done.map((r, i) => `${i + 1}. ${r.url || (r.stillRendering ? `still rendering, job ${r.jobId}` : `failed: ${String(r.error || '').slice(0, 160)}`)}`);
     if (!images.length && !pending.length) return { content: [{ type: 'text', text: `No photo came back. ${failed[0]?.error || ''} Nothing more was charged.` }], isError: true };
-    const note = done.map((r) => r?.raw?.productNote).find((x) => x && /\b(not match|mismatch|differ|could not|couldn|missing|wrong)\b/i.test(x));
-    return { content: [{ type: 'text', text: `${d.label} photos:\n${lines.join('\n')}${pending.length ? '\nCall get_job with each id still rendering; it has no file until then.' : ''}${note ? `\n${note}` : ''}` }], structuredContent: { images, jobs: d.jobs, ...(images[0] ? { url: images[0] } : {}) } };
+    const flagged = flaggedPhotoNotes(done);
+    return { content: [{ type: 'text', text: `${d.label} photos:\n${lines.join('\n')}${pending.length ? '\nCall get_job with each id still rendering; it has no file until then.' : ''}${flagged.length ? `\n${flagged.join('\n')}` : ''}` }], structuredContent: { images, jobs: d.jobs, ...(images[0] ? { url: images[0] } : {}) } };
   }));
   server.registerTool('face_swap_video', {
     title: 'Swap only the face in a video',
@@ -35767,7 +35908,7 @@ function memoryNoteVerdict(text) {
       brand: z.union([z.string(), z.object({}).passthrough()]).optional().describe('brand name or profile object; OMIT to use the workspace’s saved brand'),
       product: z.string().describe('what to advertise'),
       count: z.number().int().min(2).max(8).optional().describe('how many distinct variants (default 6)'),
-      language: z.string().optional().describe('output language for the variant copy (e.g. Spanish) — default English'),
+      language: z.string().optional().describe('output language for the variant copy (e.g. Spanish), the one the user writes in; omitted: the account\'s language setting, else English'),
     },
     outputSchema: {
       variants: z.array(z.any()).optional().describe('the distinct ad angles ({name, hook, headline, visual brief})'),
@@ -35792,7 +35933,7 @@ function memoryNoteVerdict(text) {
       brief: z.string().optional().describe('what to lean into: a sale the brand is really running, a season, an audience, a tone'),
       angles: z.array(z.string()).optional().describe("the selling angles to spread across, e.g. ['price or offer', 'material story', 'how it is used', 'lifestyle moment']; omit and the planner picks a spread"),
       layouts: z.array(z.string()).optional().describe('your own layout descriptions in words, used slot by slot instead of the built-in layout set'),
-      language: z.string().optional().describe('language of the on-image copy (default English)'),
+      language: z.string().optional().describe('language of the on-image copy, the one the user writes in; omitted: the account\'s language setting, else English'),
       model: z.string().optional().describe('image model id from hermoso_capabilities; omit for the default'),
       brandId: z.string().optional().describe('a profile id/name from list_brands; omit for the active profile (passing it pins it like use_brand)'),
       plan: z.array(z.any()).optional().describe('the `plan` (or `remaining`) a previous call returned: render exactly those ads, no new planning'),
@@ -35815,7 +35956,14 @@ function memoryNoteVerdict(text) {
     _meta: openaiMeta(AD_RESULT_URI, 'Making your ads…', 'Ads started'),
   }, wrap(async ({ products, count, aspectRatios, brief, angles, layouts, language, model, brandId, plan, batchId, dryRun, logoPlacement }) => {
     if (brandId) await activeBrand(brandId);
-    const d = await apiPost('/api/static-ads', { products, count, aspectRatios, brief, angles, layouts, language, model, plan, batchId, dryRun: !!dryRun, ...(logoPlacement ? { logoPlacement } : {}) });
+    let d;
+    try { d = await apiPost('/api/static-ads', { products, count, aspectRatios, brief, angles, layouts, language, model, plan, batchId, dryRun: !!dryRun, ...(logoPlacement ? { logoPlacement } : {}) }); }
+    catch (e) {
+      const sp = e?.status === 402 && e.staticPlan && Array.isArray(e.staticPlan.plan) ? e.staticPlan : null;
+      if (!sp) throw e;
+      const spLines = sp.plan.flatMap((p) => (p.variants || []).map((v, i) => `${p.product} #${i + 1} [${v.angle || ''}] "${v.headline || ''}"`));
+      return { content: [{ type: 'text', text: `NOT QUEUED (nothing rendered): ${e.message}\nThe plan (${spLines.length} ad${spLines.length === 1 ? '' : 's'}, batch ${sp.batchId}):\n${spLines.join('\n')}\nTell the user the balance is short. Once there are credits (buy_credits), call make_static_ads with plan set to this plan, batchId ${sp.batchId} and aspectRatios ${JSON.stringify(sp.aspectRatios || [])}: the plan is not made again.` }], structuredContent: { batchId: sp.batchId, plan: sp.plan, jobs: [], planCreditsCharged: sp.planCreditsCharged, notes: [String(e.message || '')] } };
+    }
     const thePlan = Array.isArray(d?.plan) ? d.plan : [];
     const ratios = Array.isArray(d?.aspectRatios) ? d.aspectRatios : normalizeRatios(aspectRatios);
     const per = d?.perAdCredits ?? null, total = d?.totalCredits ?? null;
@@ -36044,7 +36192,7 @@ function memoryNoteVerdict(text) {
     inputSchema: {
       competitor: z.object({ name: z.string().describe('the competitor brand name'), domain: z.string().optional().describe('their domain — sharpens the auto-pull page match') }).describe('the competitor to tear down'),
       ads: z.array(z.object({}).passthrough()).optional().describe('ad objects to tear down (from pull_competitor_ads / search_meta_ads). Omit to auto-pull their Meta ads first.'),
-      language: z.string().optional().describe('output language (default English)'),
+      language: z.string().optional().describe('output language, the one the user writes in; omitted: the account\'s language setting, else English'),
     },
     outputSchema: {
       teardown: z.any().optional().describe('the playbook — hook_taxonomy, campaigns, white_space, counter_plays, not_saying'),

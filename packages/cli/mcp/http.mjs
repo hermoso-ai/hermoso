@@ -15,7 +15,7 @@ import { installAnswerStates } from './answer-states.mjs';
 import { isReadOnlyGrant, readOnlyToolServer } from './grant-scope.mjs';
 
 const PKG_VERSION = (() => { const r = createRequire(import.meta.url); for (const p of ['../cli/package.json', '../package.json']) { try { const v = r(p).version; if (v) return v; } catch {} } return '0.0.0'; })();
-export function mountRemoteMcp(app, { verifyBearer, publicBaseUrl, onSessionStart = null, onSessionEnd = null, onAnonDiscovery = null, onFirstCall = null, onConnectEvent = null, firstRunFor = null, sessionSecret = null, selfhostRelay = null, claudeCardMemory = null } = {}) {
+export function mountRemoteMcp(app, { verifyBearer, publicBaseUrl, onSessionStart = null, onSessionEnd = null, onAnonDiscovery = null, onFirstCall = null, onConnectEvent = null, firstRunFor = null, sessionSecret = null, selfhostRelay = null, claudeCardMemory = null, serverFlagsOn = null } = {}) {
   if (claudeCardMemory) setClaudeCardMemory(claudeCardMemory);
   const connectEvent = (req, evt) => { if (typeof onConnectEvent !== 'function') return; try { onConnectEvent({ ua: String(req?.headers?.['user-agent'] || '').slice(0, 160), ...evt }); } catch {} };
   if (envSetting('MCP_REMOTE') !== '1') return false;
@@ -236,7 +236,9 @@ const inflightNameOf = (body) => { const msgs = Array.isArray(body) ? body : [bo
     const widgetHost = isWidgetHost(clientInfoOf(req.body), req) && !chatgptFull;
     scope = widgetHostScope(scope, widgetHost);
     const server = withToolListCache(new McpServer({ name: 'hermoso', version: PKG_VERSION }, { instructions: instructionsFor(scope, { widgetHost }) }));
-    registerTools(server, { only: scope?.groups || anonDiscoveryGroups(widgetHost), directory: scope?.directory || false, app: scope?.app || null, widgetHost, chatgptFull, hosted: true, ext: extAsked(req, scope) });
+    let anonFlags = null; try { anonFlags = typeof serverFlagsOn === 'function' ? new Set(serverFlagsOn() || []) : null; } catch { anonFlags = null; }
+    const anonConn = anonFlags && anonFlags.size ? { connected: null, readOk: false, flagsOn: anonFlags, withheld: new Set() } : undefined;
+    registerTools(server, { only: scope?.groups || anonDiscoveryGroups(widgetHost), directory: scope?.directory || false, app: scope?.app || null, widgetHost, chatgptFull, hosted: true, ext: extAsked(req, scope), ...(anonConn ? { connectors: anonConn } : {}) });
     if (methodsOf(req.body).includes('initialize')) {
       try { const m = (Array.isArray(req.body) ? req.body : [req.body]).find((x) => x && x.method === 'initialize'); const ci = m?.params?.clientInfo || {}; console.error(`[mcp-anon] initialize client=${JSON.stringify(String(ci.name || '').slice(0, 64))} v=${JSON.stringify(String(ci.version || '').slice(0, 24))} proto=${String(m?.params?.protocolVersion || '').slice(0, 16)} ua=${JSON.stringify(String(req.headers['user-agent'] || '').slice(0, 80))} src=${srcOf(req) || '-'}`); } catch {}
     }

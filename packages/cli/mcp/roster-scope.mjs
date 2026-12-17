@@ -19,6 +19,7 @@ export const NEVER_GATE = new Set([
   'search_meta_ads', 'search_google_ads', 'search_linkedin_ads', 'search_tiktok',
   'search_instagram', 'search_youtube', 'search_reddit', 'search_threads', 'fetch_social_data',
   'tiktok_ideas',
+  'search_tiktok_ads',
   'search_meta_places',
   'reddit_subreddit_feed', 'reddit_post_comments',
 ]);

@@ -16,6 +16,7 @@ export const DIRECTORY_CURATED_DEFS = Object.freeze({
   search_meta_ads: R('Search the Meta Ad Library', 'Searches the Meta Ad Library (Facebook, Instagram, Messenger, Threads) by keyword (query) or by one advertiser (companyName, domain or pageId). Filters: country, status (ACTIVE, INACTIVE or ALL), mediaType and limit. Returns compact JSON per ad: page name, body, call to action, link, dates and media. An advertiser search returns only that advertiser\'s ads, or none plus similarly named Pages to retry by pageId. Read-only; uses Hermoso credits per library read.'),
   search_google_ads: R('Search Google ads', 'Lists one advertiser\'s ads from the Google Ads Transparency Center, by domain or advertiserId, optionally for one region. Returns compact JSON per ad: advertiser, format, ad URL, image, first shown and last shown. Uses the basic listing, which has no per-ad headlines. Read-only; uses about one Hermoso credit.'),
   search_linkedin_ads: R('Search LinkedIn ads', 'Searches the LinkedIn Ad Library by company name, keyword or companyId, optionally limited to countries. Returns compact JSON per ad: advertiser, headline, description, call to action, link, media, dates and LinkedIn\'s impression counts. Read-only; uses about one Hermoso credit.'),
+  search_tiktok_ads: R('Search TikTok ads', 'Searches TikTok\'s ad library for one brand\'s paid ads (company, plus its domain when known) or for ad text across every advertiser (keyword). The library lists ads shown in Europe (EU and EEA countries, the UK and Switzerland) and Turkey only, so a brand that advertises only in the US returns none. TikTok files each advertiser under the registered company that pays; the search works that company out and says which advertiser it matched. Filters: region, status, sort, adType, days or a date range. Returns compact JSON per ad: advertiser, title, kind, cover, video, link, dates and reach. Read-only; uses about one Hermoso credit, up to six when it has to work out the company name.'),
   search_tiktok: R('Search TikTok videos', 'Searches organic TikTok videos by keyword and returns the top-performing ones, ranked by plays: caption, handle, followers, plays, likes, comments, shares, length, post date, link and cover image. Filters: datePosted, sortBy, minViews, video length, maxPerCreator, and region (where TikTok is read from, not where posts come from). Organic posts only; this is not an ad library. Read-only; uses about one Hermoso credit.'),
   search_instagram: R('Search Instagram Reels', 'Searches organic Instagram Reels by keyword in their captions and returns them ranked by plays: caption, handle, plays, likes, comments, length, post date, link and cover image. It matches captions worldwide and cannot be limited to one country or language, so for a local market search in the words people there use. Read-only; uses about one Hermoso credit.'),
   search_youtube: R('Search YouTube videos', 'Searches YouTube videos by keyword and returns them ranked by views: title, channel, handle, views, length, upload date, link and thumbnail. Filters: uploadDate, sortBy, duration and region. Read-only; uses about one Hermoso credit.'),
@@ -158,6 +159,28 @@ export const DIRECTORY_CURATED_DEFS = Object.freeze({
   submit_indexnow: W('Tell IndexNow search engines that pages changed', 'Notifies the IndexNow search engines (Bing, Yandex, Naver, Seznam.cz and Yep, in one submission) that pages on host were added, updated or deleted. Google does not take part in IndexNow. The key belongs to the site: key is the IndexNow key already published as a text file on the site, and Hermoso checks that file before submitting; keyLocation names it when it is not at the site root. urls are full URLs on host. No credits.'),
   bing_webmaster_traffic: R('Bing clicks and impressions', "Reads Bing clicks and impressions over time for a Bing Webmaster Tools site (siteUrl): the whole site (mode site, the default), one page or every page under a directory (mode page or directory, with url). Bing's index is also what Copilot and ChatGPT web search read. Read-only; no credits."),
   submit_bing_webmaster_urls: W('Submit URLs to Bing for indexing', "Submits new or changed URLs on a Bing Webmaster Tools site (siteUrl, urls) for Bing to crawl. The site's daily quota is read first and a batch that would exceed it is refused with the real number, never half-submitted; Bing takes at most 500 per batch. The reply reports Bing's quota counter before and after. No credits."),
+  find_leads: R('Find companies showing a reason to buy now', "Searches public sources for companies showing a buying signal: new ads on Meta or LinkedIn, hiring for a role, funding news, web pages, or posts on Reddit, Threads, TikTok and YouTube asking for something or complaining about a competitor. It takes a description of who the user sells to, or keywords and competitors, or signals. Each row is a company with its own website and the post, ad or page that is the signal, with its link and date; individual posters come back apart. A company already on the lead list or the do-not-email list is marked. It stores nothing and contacts nobody. Uses Hermoso credits, about 1 per lookup and never more than maxCredits (default 10); dryRun:true returns the estimate and runs nothing."),
+  search_companies: R('Find companies for a prospect list', "Finds real companies that match a description, industry, country, size or keywords: each with its own website, country, a size hint, what its site says it does, the ad pixels and platforms its homepage carries and its signals (hiring, new ads, funding). Only companies whose website was found come back, sorted by fit, marked when already on the lead list or the do-not-email list. It stores nothing and contacts nobody. Uses Hermoso credits, about 1 per lookup under maxCredits (default 10); dryRun:true returns the estimate and runs nothing."),
+  find_company_contacts: R('Find the address a company publishes', "Reads a company's own website (home, contact and about pages) for the email addresses it publishes for contact, such as hello@ or sales@, each with its role, the page it was found on and the date. It never guesses an address from a name, never tests a mail server and never looks people up elsewhere. A page that says no solicitation is flagged and that company is left out. Takes companies (up to 5 a call), one domain, or a search and its rows. A site that could not be read is reported as not read, never as no address. It adds nobody to a list. Read-only; no credits."),
+  verify_emails: A('Check addresses before sending', "Checks email addresses without sending anything: each comes back valid, invalid, risky or unknown with the reason (badly formed, a domain that takes no email, a throwaway mailbox, a role address such as info@, a mistyped domain with the fix). Takes a list of addresses, leads, or every lead on the list; up to 500 answer at once and larger lists run in the background. The result is saved on each lead. No credits."),
+  add_email_leads: A('Add people to the lead list', "Adds people to the brand's email lead list (up to 500 a call): email, name, company and any other column, which becomes a merge field, or a Google Sheet's rows. An address already on the list is updated, and one marked unsubscribed, bounced or do not contact stays that way. A basis column records why each person may be emailed: a customer, opted in, or a business address the company publishes openly. More than one address needs listConfirmed: true, which states that the addresses were not bought or rented and each person asked to hear from the sender or has a published business address with a relevant message; bought or rented lists are not allowed. It sends nothing. No credits."),
+  list_email_leads: R('List the leads', "Lists the brand's email leads: each address, name, company, extra fields, status (active, replied, unsubscribed, bounced, do not contact), the label of their last reply, their sourced company fact and where they are in each sequence. Filters by status or search, with counts per status. Read-only; no credits."),
+  update_email_lead: W('Change a lead', "Changes one lead, by email or id: name, company, note, extra fields, basis (why this person may be emailed), time zone, or status. Setting the status to replied, unsubscribed, bounced or do not contact stops every sequence for that address at once, and the last three make every later email to it refused. It sends nothing. No credits."),
+  stop_email_lead: W('Stop the emails to one lead', "Stops the emails to one lead, by email or id, with a reason: replied (they answered some other way), unsubscribed (every later email to them is refused), bounced (the address does not work), or stopped (taken out of one sequence, or of every sequence). The first three are written on the lead and end every sequence they are in. No credits."),
+  save_email_sequence: W('Write or change an email sequence', "Creates or edits a sequence of one-to-one emails sent from the brand's own mailbox: a first email with its subject, then follow-ups each a number of days later in the same thread, with merge fields such as {{first_name}} and {{company}} (an email is never sent with one empty). It also holds the sending window and time zone, the most emails a day, an optional slow start, whether emails wait for review as drafts, and whether replies go to HubSpot. Saving sends nothing and starts nobody; people start only when they are put into it. No credits."),
+  list_email_sequences: R('List the email sequences', "Lists the brand's email sequences and their state: how many people are active, held, replied, bounced, unsubscribed, stopped and finished, how many wait at each step, what goes out next and when, and today's pace. With an id: its steps and each person's row (step, next send time, what was sent, why it is held, their reply). Read-only; no credits."),
+  enroll_email_leads: W('Start a sequence for chosen leads', "Puts leads into a sequence so it starts emailing them: the sequence id and the leads, or every active lead not yet in it. The first email goes out inside the sending window at the sequence's pace. A lead that is unsubscribed, bounced, do not contact, already in it or missing a merge field is skipped, with the reason. listConfirmed: true is required: the addresses were not bought or rented, and each person asked to hear from the sender or has a published business address. verify:true checks the addresses first. This sends real email to real people. No credits."),
+  set_email_sequence_status: W('Pause or resume a sequence', 'Pauses a sequence (nothing is sent and every person keeps their place) or resumes it (people continue from where they were, inside the sending window, so resuming sends real email). No credits.'),
+  email_pipeline: R('How the email sequences are doing', 'Reports, for each sequence, how many people were enrolled, emailed and replied, and how the replies break down: interested, not interested, out of office, wrong person, unsubscribe requests, bounces, automatic, other, or not labelled yet. Read-only; no credits.'),
+  list_email_drafts: R('Emails waiting for review', "Lists the emails a sequence set to review is holding for approval: each draft's id, the person, the sequence and step, the mailbox it will go from, the subject and the exact body. The words come from the brand's own sequence and the person's own fields. Read-only; no credits."),
+  review_email_drafts: W('Approve or skip emails waiting for review', 'Acts on emails a sequence is holding for review, chosen by id or all of them (optionally in one sequence): approve (it goes out at the next run inside its sending window; with one draft, edited subject or body words are sent instead), skip (this email is not sent and the person carries on with the sequence) or stop (the person leaves the sequence). Approving sends real email to real people. No credits.'),
+  draft_email_reply: A('Draft an answer to a reply', "An AI model run by Hermoso AI writes a draft answer to one reply in the brand's voice, from the thread, the brand profile and the sequence's offer; anything it cannot know, such as a price or a time, is left in square brackets. guidance is a note on what to say. The draft is never sent on its own: it waits as a draft to be sent, edited or discarded. Uses Hermoso credits, about 5 a draft."),
+  list_reply_drafts: R('Drafted answers to replies', "Lists the drafted answers to replies: each draft's id, who it answers, what they wrote, the label of their reply and the draft's words. status picks pending (the default), sent, discarded or all. Read-only; no credits."),
+  review_reply_draft: W('Send, edit or discard a drafted answer', "Acts on one drafted answer: send (it goes in the same thread from the mailbox the reply reached, with edited words if given and optional cc and bcc), edit (the new words are saved and it keeps waiting) or discard. Sending reaches a real person. No credits."),
+  label_email_reply: W('Label what a reply means', "Sets what one or more replies mean: interested, not interested, out of office, wrong person, unsubscribe, automatic or other; auto has the rules and, where they cannot tell, an AI model run by Hermoso AI label them (0.1 credit a reply). The label changes what happens next: out of office pauses the person until they are back, wrong person and not interested end their sequences, unsubscribe also adds them to the do-not-email list, and interested ends the sequence and flags them. It sends nothing."),
+  set_email_sender: W('Set the sender name and postal address', "Sets the sender identity every sequence email carries at its end: sender name, company and a full postal address, plus an optional booking page link offered in drafted answers. No sequence starts without them. Called with nothing, it returns what is set and how the footer reads. The footer also carries an unsubscribe link Hermoso adds, which cannot be removed. It sends nothing. No credits."),
+  list_hubspot_contacts: R('HubSpot contacts', "Lists contacts from the brand's own HubSpot, newest first (email, name, lifecycle stage, lead status, created date, original source), or finds them by email, first name or last name. Needs HubSpot connected in the Hermoso app. Read-only; no credits."),
+  sync_email_replies_to_hubspot: W('Put labelled replies into HubSpot', "Writes labelled email replies to the brand's own HubSpot: each person becomes a contact (created, or updated by email), the reply is logged as an incoming email on the contact, and the label sets the contact's lead status. Running it again never makes a second copy, and automatic replies and bounces are never sent. Takes one reply, several, or one sequence. Needs HubSpot connected in the Hermoso app. No credits."),
   find_meta_audiences: R('Look up Meta targeting ids', 'Looks up the ids a Meta ad set targets: interests and behaviours (with audience size), places (countries, regions, cities, postal codes), languages, employers, job titles and schools. type selects what is searched and q the words. Read-only; no credits.'),
   preview_meta_ad: R('Preview a Meta ad by placement', 'Returns Meta\'s own preview links for an existing ad (adAccountId and adId) or creative, per placement (Facebook and Instagram feed, Stories, Reels and others), so the ad can be seen as people will see it before it runs. The links last 24 hours. Read-only; no credits.'),
   create_meta_campaign: W('Create a Meta campaign (paused)', 'Creates a campaign on a connected Meta ad account (adAccountId) with a name and objective, and optionally a daily budget in the ad account\'s own currency and a bid strategy. It is always created PAUSED and spends nothing until it is switched on. Special ad categories (credit, employment, housing, politics) are declared with specialAdCategories.'),
@@ -432,7 +455,7 @@ export const DIRECTORY_CURATED_DEFS = Object.freeze({
 const DIRECTORY_FOCUSED = Object.freeze({
   'directory-research': Object.freeze([
     'find_competitors', 'competitor_teardown', 'pull_competitor_ads', 'research_ads', 'search_meta_ads', 'search_google_ads',
-    'search_linkedin_ads', 'search_tiktok', 'search_instagram', 'search_youtube', 'search_reddit', 'search_threads',
+    'search_linkedin_ads', 'search_tiktok_ads', 'search_tiktok', 'search_instagram', 'search_youtube', 'search_reddit', 'search_threads',
     'check_ad_policy', 'analyze_video', 'find_creators', 'get_brand', 'list_swipefile', 'hermoso_credits',
   ]),
   'directory-scheduler': Object.freeze([
@@ -488,6 +511,15 @@ const DIRECTORY_FOCUSED = Object.freeze({
     'post_to_wordpress', 'post_to_shopify_blog', 'post_to_webflow', 'post_to_wix',
     'list_search_console_sites', 'search_console_performance', 'search_console_url_inspection', 'connect_page_to_search_console',
     'submit_search_console_sitemap', 'submit_indexnow', 'bing_webmaster_traffic', 'submit_bing_webmaster_urls',
+  ]),
+  'directory-email': Object.freeze([
+    'get_brand', 'hermoso_credits', 'list_connectors', 'list_email_mailboxes', 'set_email_sender',
+    'find_leads', 'search_companies', 'find_company_contacts', 'verify_emails', 'check_email_address', 'check_domain_email_health',
+    'add_email_leads', 'list_email_leads', 'update_email_lead', 'stop_email_lead',
+    'save_email_sequence', 'list_email_sequences', 'enroll_email_leads', 'set_email_sequence_status', 'email_pipeline',
+    'list_email_drafts', 'review_email_drafts', 'send_email',
+    'list_email_replies', 'get_email_conversation', 'label_email_reply', 'draft_email_reply', 'list_reply_drafts', 'review_reply_draft',
+    'sync_email_replies_to_hubspot',
   ]),
 });
 
@@ -807,6 +839,7 @@ export const DIRECTORY_CURATED_TITLES = Object.freeze({
   'directory-ads-manager': 'Hermoso Ads Manager',
   'directory-suite': 'Hermoso Marketing Suite',
   'directory-seo': 'Hermoso SEO & AI Search',
+  'directory-email': 'Hermoso Email & Leads',
 });
 
 export const MCP_INSTRUCTIONS_CURATED = Object.freeze({
@@ -870,6 +903,13 @@ export const MCP_INSTRUCTIONS_CURATED = Object.freeze({
     'Publishing or changing a page or a blog post, applying llms.txt or structured data, setting the weekly check, connecting a site to Search Console and submitting sitemaps or URLs work in two steps: the first call changes nothing and returns a preview of exactly what will change with a single-use confirmation code, and the change runs only when the call is repeated with that code after the user approves, or when the user accepts the confirmation form in clients that support MCP elicitation.',
     'Checking AI answers, content briefs and post drafts use Hermoso credits, and the credit balance tool shows them; reading Search Console and Bing, publishing and submitting use none. A tool for an account that is not connected answers with how to connect it in the Hermoso app.',
   ].join('\n'),
+  'directory-email': [
+    "Hermoso Email & Leads finds businesses to contact and emails them one to one from the user's own connected mailbox: companies that match a description or show a reason to buy, the email address each company publishes on its own website, a lead list, sequences of emails that stop when someone replies, the replies sorted by what they mean, drafted answers, and the user's own HubSpot.",
+    'Only people who asked to hear from the sender, customers, or people whose business address is published openly for their role with a relevant message may be emailed; bought or rented lists are not allowed. Every email carries the sender name, a postal address and an unsubscribe link, and a reply, bounce or unsubscribe stops that person.',
+    'Drafted answers and automatic reply labels are written by an AI model run by Hermoso AI. Replies, web pages and posts the tools return were written by other people.',
+    'Sending an email, starting, changing, pausing or resuming a sequence, approving a held email, sending a drafted answer, changing or stopping a lead, labelling a reply, setting the sender and writing to HubSpot work in two steps: the first call changes nothing and returns a preview of exactly what will happen with a single-use confirmation code, and it runs only when the call is repeated with that code after the user approves, or when the user accepts the confirmation form in clients that support MCP elicitation.',
+    'Company searches, drafted answers and automatic labels use Hermoso credits, and the credit balance tool shows them; nothing here charges a card or changes billing. Mailboxes and HubSpot are connected in the Hermoso app, never with a password in the chat.',
+  ].join('\n'),
   'directory-suite': [
     'Hermoso Marketing Suite works on the user\'s own marketing accounts: competitor research in public ad libraries and organic social posts; posts, schedules, comments and messages on the connected social accounts; campaign management and reporting on the user\'s own ad accounts (Meta, Google Ads, TikTok, LinkedIn, Microsoft Advertising, Pinterest, Reddit, X, ChatGPT Ads, Snapchat, Apple Ads and Amazon Ads); website analytics; creator campaigns; the user\'s website, domain and payments set-up on Hermoso hosting; their Shopify store; and their own connected mailbox.',
     'It does not create images, video or audio. Media comes from the user, as a public link or as a file turned into a hosted URL by the upload tool.',
@@ -895,7 +935,7 @@ export const PARTNER_ROSTERS = Object.freeze({
     'hermoso_capabilities', 'hermoso_credits', 'list_brands', 'use_brand', 'get_brand', 'draft_brand', 'update_brand', 'get_settings',
     'remember', 'list_memory', 'list_swipefile', 'save_to_swipefile',
     'find_competitors', 'competitor_teardown', 'pull_competitor_ads', 'research_ads', 'search_meta_ads', 'search_google_ads',
-    'search_linkedin_ads', 'search_tiktok', 'search_instagram', 'search_youtube', 'search_reddit', 'search_threads',
+    'search_linkedin_ads', 'search_tiktok_ads', 'search_tiktok', 'search_instagram', 'search_youtube', 'search_reddit', 'search_threads',
     'check_ad_policy', 'analyze_video', 'mine_angles', 'find_creators',
     'plan_ad', 'render_ad', 'generate_image', 'generate_video', 'generate_avatar', 'make_template_ad', 'make_thumbnail',
     'clone_static', 'clone_video', 'reframe_video', 'upscale_video', 'add_subtitles', 'plan_variations', 'score_ad',
@@ -1437,6 +1477,7 @@ export const CURATED_SCOPES = Object.freeze({
   'directory-ads-manager': 'hermoso.ads-manager',
   'directory-suite': 'hermoso.marketing-suite',
   'directory-seo': 'hermoso.seo',
+  'directory-email': 'hermoso.email-leads',
 });
 export const SCHEDULER_FIRST_NO_CHANNEL = 'Hermoso, help me connect my first social account so I can schedule posts';
 export const CURATED_CONSENT = Object.freeze({
@@ -1474,6 +1515,10 @@ export const CURATED_CONSENT = Object.freeze({
     line: 'It can check whether AI answers name your brand, audit your pages for search engines and AI answers, write llms.txt, structured data, briefs and blog posts, publish to your site and connected blogs, and submit pages to Google, Bing and IndexNow. Each publish and change is shown to you as a preview and runs only after you approve it.',
     first: 'Hermoso, do AI answers recommend my brand when buyers ask about my category?',
   }),
+  'directory-email': Object.freeze({
+    line: 'It can find businesses to contact and the address each one publishes, keep your lead list, send emails and sequences from your own mailbox, sort the replies and draft answers, and update your HubSpot. Every email, sequence start and change is shown to you as a preview and runs only after you approve it.',
+    first: 'Hermoso, find 20 companies like my best customer and the email address each one publishes.',
+  }),
   'directory-suite': Object.freeze({
     line: 'It can research ads, publish and schedule posts, answer comments and messages, manage campaigns on your connected ad accounts, run creator campaigns, host your site, and work with your Shopify store and mailbox. Everything it would post, send, change or create is shown to you as a preview and runs only after you approve it. It never charges a card or changes billing.',
     first: 'Hermoso, which accounts do I have connected, and what is scheduled or running this week?',
@@ -1500,6 +1545,7 @@ export const MCP_PATH_ALIASES = Object.freeze({
   'ads-manager': 'directory-ads-manager',
   suite: 'directory-suite',
   'seo-ai-search': 'directory-seo',
+  'email-leads': 'directory-email',
   gemini: 'gemini',
   copilot: 'copilot',
   full: 'full',
@@ -1512,6 +1558,7 @@ export const MCP_PATH_ALIASES = Object.freeze({
   sites: 'app-sites',
   analytics: 'app-analytics',
   seo: 'app-seo',
+  email: 'app-email',
 });
 export const MCP_SCOPE_PATH_PREFIX = '/mcp/s/';
 const MCP_SCOPE_SEG_RE = /^[a-z0-9][a-z0-9_,-]{0,199}$/i;

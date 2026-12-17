@@ -33,6 +33,15 @@ export function parseBrandPalette(input) {
   return { value: out };
 }
 
+const ROLE_HEX_RE = /#[0-9a-f]{6}\b|#[0-9a-f]{3}\b/gi;
+export function colorRolesForPalette(roles, palette) {
+  const text = s(roles).trim(); if (!text) return '';
+  const list = (Array.isArray(palette) ? palette : []).map((c) => s(typeof c === 'string' ? c : c?.hex || c?.color).trim().toLowerCase()).filter((c) => HEX_RE.test(c));
+  if (!list.length) return text;
+  const keep = new Set(list);
+  return text.split(/\s*[,;]\s*/).filter((part) => part && !(part.match(ROLE_HEX_RE) || []).some((h) => !keep.has(h.toLowerCase()))).join(', ').trim();
+}
+
 export function fontNameRefusal(v) {
   if (typeof v !== 'string') return 'Each font must be a family name written as text, like "Josefin Sans".';
   const t = v.trim();

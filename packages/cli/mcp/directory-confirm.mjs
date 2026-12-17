@@ -12,6 +12,7 @@ export const CONFIRM_GATED = Object.freeze({
   'directory-launch': Object.freeze(['publish_page', 'update_page', 'rollback_page', 'unpublish_page', 'connect_domain', 'disconnect_domain', 'set_dns_record', 'delete_dns_record', 'set_email_forwarding', 'set_site_payments_mode']),
   'directory-ads-manager': Object.freeze(['create_meta_campaign', 'create_meta_adset', 'create_meta_ad', 'update_meta_object', 'set_meta_campaign_status', 'delete_meta_object', 'create_google_ads_campaign', 'create_google_ads_ad_group', 'create_google_ads_ad', 'add_google_ads_keywords', 'set_google_ads_budget', 'set_google_ads_status', 'delete_google_ads_object', 'create_tiktok_ads_campaign', 'create_tiktok_ads_ad_group', 'create_tiktok_ads_ad', 'set_tiktok_ads_status', 'set_tiktok_ads_budget', 'delete_tiktok_ads_object']),
   'directory-seo': Object.freeze(DIRECTORY_CURATED['directory-seo'].filter((n) => { const r = DIRECTORY_CURATED_DEFS[n]; return !!r && !r.ro; })),
+  'directory-email': Object.freeze(DIRECTORY_CURATED['directory-email'].filter((n) => { const r = DIRECTORY_CURATED_DEFS[n]; return !!r && !r.ro && !r.add; })),
   [SUITE_SET_ID]: Object.freeze(DIRECTORY_CURATED[SUITE_SET_ID].filter((n) => { const r = DIRECTORY_CURATED_DEFS[n]; return !!r && !r.ro; })),
 });
 export const isConfirmGated = (tok, name) => !!(tok && Object.prototype.hasOwnProperty.call(CONFIRM_GATED, tok) && CONFIRM_GATED[tok].includes(name));
@@ -23,6 +24,7 @@ export const CONFIRM_DESC = Object.freeze({
   'directory-launch': 'Two steps: the first call only returns a preview of exactly what will change, with a single-use confirmationCode; it runs when repeated with that code after the user approves, or on the user\'s yes in a confirmation form.',
   'directory-ads-manager': 'Two steps: the first call only returns a preview of exactly what will change, with a single-use confirmationCode; it runs when repeated with that code after the user approves, or on the user\'s yes in a confirmation form.',
   'directory-seo': 'Two steps: the first call only returns a preview of exactly what will change, with a single-use confirmationCode; it runs when repeated with that code after the user approves, or on the user\'s yes in a confirmation form.',
+  'directory-email': 'Two steps: the first call only returns a preview of exactly what will happen, with a single-use confirmationCode; it runs when repeated with that code after the user approves, or on the user\'s yes in a confirmation form.',
   [SUITE_SET_ID]: 'Two steps: the first call only returns a preview of exactly what will happen, with a single-use confirmationCode; it runs when repeated with that code after the user approves, or on the user\'s yes in a confirmation form.',
 });
 export const CONFIRM_PARAM_DESC = 'The single-use code from this tool\'s preview of the same arguments, given after the user approves that preview. Absent, the call only returns the preview. Expires after 10 minutes; any change to the arguments needs a new preview.';
@@ -102,6 +104,8 @@ const MEDIA_KEYS = ['imageUrl', 'imageUrls', 'videoUrl', 'mediaUrl', 'mediaUrls'
 const DEST_KEYS = ['target', 'account', 'accounts', 'accountGroup', 'pageId', 'boardId', 'boardSectionId', 'chatId', 'linkedinOrganizationId', 'locationId', 'channels', 'brand', 'brands', 'id', 'campaignId', 'participantId', 'submissionId', 'targetCampaignId'];
 const WHEN_KEYS = ['at', 'atByChannel', 'timezone', 'useQueue', 'scheduleAt', 'publishAt'];
 const ACTION_KEYS = ['action', 'status', 'kind', 'privacy', 'destination', 'visibility'];
+const EMAIL_WORD_TOOLS = new Set(['send_email', 'review_reply_draft', 'review_email_drafts']);
+const EMAIL_WORD_KEYS = ['subject', 'body', 'html'];
 const quote = (s) => `"""\n${String(s)}\n"""`;
 const show = (v) => (typeof v === 'string' ? v : JSON.stringify(v));
 const sizeOf = (v) => (typeof v === 'string' ? `${v.length} characters` : 'empty');
@@ -225,6 +229,16 @@ const ACTION_OF = {
   submit_search_console_sitemap: (a) => `Submit the sitemap ${a.feedpath || ''} to Google Search Console for ${a.siteUrl || 'the property'}`,
   submit_indexnow: (a) => `Tell the IndexNow search engines that ${Array.isArray(a.urls) ? a.urls.length : 0} URL${Array.isArray(a.urls) && a.urls.length === 1 ? '' : 's'} on ${a.host || 'the site'} changed`,
   submit_bing_webmaster_urls: (a) => `Submit ${Array.isArray(a.urls) ? a.urls.length : 0} URL${Array.isArray(a.urls) && a.urls.length === 1 ? '' : 's'} on ${a.siteUrl || 'the site'} to Bing for indexing`,
+  save_email_sequence: (a) => `${a.id ? `Change the email sequence ${a.id}` : `Save a new email sequence${a.name ? ` "${a.name}"` : ''}`}${Array.isArray(a.steps) ? ` with ${a.steps.length} step${a.steps.length === 1 ? '' : 's'}` : ''}${a.status === 'active' ? '; people already in it are emailed by the changed steps' : '; it emails nobody until people are put into it'}`,
+  enroll_email_leads: (a) => `Start the email sequence ${a.id || '(no id)'} for ${a.all === true ? 'every active lead not yet in it' : `${Array.isArray(a.leads) ? a.leads.length : 0} lead${Array.isArray(a.leads) && a.leads.length === 1 ? '' : 's'}${Array.isArray(a.leads) && a.leads.length ? ` (${a.leads.slice(0, 10).join(', ')}${a.leads.length > 10 ? ', …' : ''})` : ''}`}: real emails go to these people from the brand's own mailbox`,
+  set_email_sequence_status: (a) => (a.status === 'paused' ? `Pause the email sequence ${a.id || ''}: nothing more is sent until it is resumed` : `Resume the email sequence ${a.id || ''}: its people are emailed again, inside its sending window`),
+  review_email_drafts: (a) => `${a.decision === 'approve' ? 'Approve, so they are sent,' : a.decision === 'skip' ? 'Skip' : a.decision === 'stop' ? 'Stop the people of' : 'Act on'} ${a.all === true ? `every email waiting for review${a.sequence ? ' in sequence ' + a.sequence : ''}` : `${Array.isArray(a.drafts) ? a.drafts.length : 0} email${Array.isArray(a.drafts) && a.drafts.length === 1 ? '' : 's'} waiting for review`}`,
+  review_reply_draft: (a) => (a.action === 'send' ? `Send the drafted answer ${a.draft || ''} to the person who replied${a.to ? ' (to ' + show(a.to) + ')' : ''}` : a.action === 'discard' ? `Discard the drafted answer ${a.draft || ''}` : `Save new words in the drafted answer ${a.draft || ''} (nothing is sent)`),
+  update_email_lead: (a) => `Change the lead ${a.lead || ''}${a.status ? `: status ${a.status}${/^(replied|unsubscribed|bounced|do_not_contact)$/.test(a.status) ? ', which stops every sequence for that address' : ''}` : ''}`,
+  stop_email_lead: (a) => `Stop the emails to ${a.lead || 'the lead'} (${a.reason || 'no reason given'})${a.id ? ' in sequence ' + a.id : ''}`,
+  label_email_reply: (a) => `Label ${a.replies ? `${Array.isArray(a.replies) ? a.replies.length : 0} replies` : `the reply ${a.reply || ''}`} as ${a.label || '(no label)'}${a.label === 'unsubscribe' ? ', which also adds them to the do-not-email list' : /^(not_interested|wrong_person|interested)$/.test(String(a.label)) ? ', which ends their sequences' : ''}`,
+  set_email_sender: (a) => `Set the sender identity every sequence email ends with${a.senderName ? ` (${a.senderName}${a.company ? ', ' + a.company : ''})` : ''}`,
+  sync_email_replies_to_hubspot: (a) => `Write ${a.reply ? 'the reply ' + a.reply : a.replies ? `${Array.isArray(a.replies) ? a.replies.length : 0} replies` : a.sequence ? 'the labelled replies of sequence ' + a.sequence : 'the labelled replies not yet sent'} to the brand's HubSpot as contacts and logged emails`,
   create_meta_campaign: (a) => `Create the Meta campaign "${a.name || '(unnamed)'}" on ad account ${a.adAccountId}${a.objective ? ', objective ' + a.objective : ''}${a.dailyBudgetUsd != null ? `, daily budget ${a.dailyBudgetUsd} in the ad account's currency` : ''}, PAUSED: it spends nothing until it is switched on`,
   create_meta_adset: (a) => `Create the ad set "${a.name || '(unnamed)'}" on Meta campaign ${a.campaignId}${a.dailyBudgetUsd != null ? `, daily budget ${a.dailyBudgetUsd}` : a.lifetimeBudgetUsd != null ? `, lifetime budget ${a.lifetimeBudgetUsd}` : ''} in the ad account's currency, PAUSED`,
   create_meta_ad: (a) => `Build a Meta ad${a.name ? ` "${a.name}"` : ''} on ad account ${a.adAccountId}${a.adSetId ? ' in ad set ' + a.adSetId : a.campaignId ? ' in campaign ' + a.campaignId : ' with a new campaign and ad set'}${a.dailyBudgetUsd != null ? `, daily budget ${a.dailyBudgetUsd} in the ad account's currency` : ''}, everything PAUSED: nothing spends until the campaign is switched on`,
@@ -466,12 +480,13 @@ export async function describeAction(tool, args, { apiGet, title = '', inbox = n
     if (Array.isArray(v)) { words.push(`${k} (${v.length} parts):\n${v.map((t, i) => `  ${i + 1}. ${quote(typeof t === 'string' ? t : JSON.stringify(t))}`).join('\n')}`); continue; }
     words.push(`${k}${tool === 'reschedule_post' ? ' (new)' : ''}:\n${quote(typeof v === 'string' ? v : JSON.stringify(v))}`);
   }
+  if (EMAIL_WORD_TOOLS.has(tool)) for (const k of EMAIL_WORD_KEYS) if (typeof a[k] === 'string' && a[k]) words.push(`${k === 'html' ? 'Email (html)' : k === 'subject' ? 'Subject' : 'Email text'}:\n${quote(a[k])}`);
   if (words.length) lines.push(words.join('\n'));
   const media = MEDIA_KEYS.filter((k) => a[k] !== undefined && a[k] !== null && a[k] !== '' && !(Array.isArray(a[k]) && !a[k].length)).map((k) => (Array.isArray(a[k]) ? `${k} (in order):\n${a[k].map((u, i) => `  ${i + 1}. ${show(u)}`).join('\n')}` : `${k}: ${show(a[k])}`));
   if (media.length) lines.push(`Media and links:\n${media.join('\n')}`);
   const acts = ACTION_KEYS.filter((k) => a[k] !== undefined && a[k] !== '').map((k) => `${k}: ${show(a[k])}`);
   if (acts.length) lines.push(acts.join('\n'));
-  const shown = new Set([...TEXT_KEYS, ...MEDIA_KEYS, ...WHEN_KEYS, ...ACTION_KEYS, ...DEST_KEYS, CONFIRM_ARG]);
+  const shown = new Set([...TEXT_KEYS, ...MEDIA_KEYS, ...WHEN_KEYS, ...ACTION_KEYS, ...DEST_KEYS, CONFIRM_ARG, ...(EMAIL_WORD_TOOLS.has(tool) ? EMAIL_WORD_KEYS : [])]);
   const rest = Object.keys(a).filter((k) => !shown.has(k) && a[k] !== undefined && a[k] !== '' && !(Array.isArray(a[k]) && !a[k].length)).sort();
   if (rest.length) lines.push(`Other settings sent:\n${rest.map((k) => `  ${k}: ${showArg(k, a[k])}`).join('\n')}`);
   const named = DEST_KEYS.filter((k) => a[k] !== undefined && a[k] !== '' && !['channels', 'id'].includes(k) && !dests.some((d) => d.channel === k)).map((k) => `${k}: ${show(a[k])}`);
