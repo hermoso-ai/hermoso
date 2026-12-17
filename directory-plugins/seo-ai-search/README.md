@@ -1,4 +1,4 @@
-# Hermoso SEO & AI Search for Claude
+# Hermoso SEO, AEO & AI Search for Claude
 
 Get your website found in search engines and named in AI answers. Hermoso checks whether AI assistants with web search
 name, cite or recommend your brand for the questions your buyers ask, audits any public page for search engines and AI
@@ -9,7 +9,7 @@ again. Requires a Hermoso account (free to start).
 
 ## What is in this plugin
 
-- **The Hermoso SEO & AI Search MCP server**, connected remotely at `https://app.hermoso.ai/mcp/seo-ai-search`. Nothing
+- **The Hermoso SEO, AEO & AI Search MCP server**, connected remotely at `https://app.hermoso.ai/mcp/seo-ai-search`. Nothing
   is installed on your machine, no command runs locally and no key is stored: the first time one of its tools runs you
   sign in with your Hermoso account in the browser (in Claude Code, `/mcp` and then `hermoso-seo`).
 - **3 skills** that teach Claude how to use it well:

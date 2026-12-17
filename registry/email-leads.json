@@ -2,8 +2,8 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.hermoso-ai/hermoso-email-leads",
   "title": "Hermoso: Email & Leads",
-  "description": "Email & Leads: find companies to contact, email them from your own mailbox, keep HubSpot current.",
-  "version": "1.0.0",
+  "description": "Lead generation and email outreach: find companies, email them from your mailbox, sort replies.",
+  "version": "1.0.1",
   "websiteUrl": "https://hermoso.ai/mcp/",
   "repository": {
     "url": "https://github.com/hermoso-ai/hermoso",

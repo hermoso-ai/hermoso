@@ -1,8 +1,8 @@
 {
   "name": "hermoso-ads-manager",
   "displayName": "Hermoso Ads Manager",
-  "version": "1.0.0",
-  "description": "Build and manage the campaigns on your own Meta, Google Ads and TikTok ad accounts from Cursor: campaigns, ad sets and ad groups, ads, keywords and budgets. Everything is created paused, and switching a campaign on, changing a budget, editing or deleting is shown to you as a preview and runs only after you approve it. It manages your own campaigns; it does not serve or sell advertising. Requires a Hermoso account (free to start).",
+  "version": "1.0.1",
+  "description": "Create and manage Facebook ads, Instagram ads, Google ads and TikTok ads from Cursor, on your own ad accounts: campaigns, ad sets and ad groups, ads, keywords and budgets. Everything is created paused, and switching a campaign on, changing a budget, editing or deleting is shown to you as a preview and runs only after you approve it. It manages your own campaigns; it does not serve or sell advertising. Requires a Hermoso account (free to start).",
   "author": {
     "name": "Hermoso AI",
     "email": "hello@hermoso.ai"
@@ -11,16 +11,18 @@
   "repository": "https://github.com/hermoso-ai/hermoso",
   "license": "MIT",
   "keywords": [
-    "advertising",
-    "meta-ads",
+    "ads-manager",
     "facebook-ads",
     "instagram-ads",
+    "meta-ads",
     "google-ads",
     "tiktok-ads",
+    "ppc",
+    "paid-ads",
     "campaign-management",
-    "marketing",
-    "small-business",
-    "mcp"
+    "ad-budget",
+    "keywords",
+    "media-buying"
   ],
   "category": "marketing",
   "logo": ".claude-plugin/icon.png",

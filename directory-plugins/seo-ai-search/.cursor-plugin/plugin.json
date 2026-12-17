@@ -1,8 +1,8 @@
 {
   "name": "hermoso-seo-ai-search",
-  "displayName": "Hermoso SEO & AI Search",
-  "version": "1.0.0",
-  "description": "Get your website found in search engines and named in AI answers: see whether AI assistants name, cite or recommend your brand for the questions your buyers ask, audit any page for search and AI answers, write llms.txt and structured data, research keywords, write briefs and blog posts and publish them after you approve them, and submit pages to Google, Bing and IndexNow. Every publish and change is previewed and runs only after you approve it. Briefs, post drafts and the llms.txt and structured data are written by an AI model run by Hermoso AI. Requires a Hermoso account (free to start).",
+  "displayName": "Hermoso SEO, AEO & AI Search",
+  "version": "1.0.1",
+  "description": "SEO and AEO from Cursor: audit any page for search engines and AI answers, research keywords, write briefs and blog posts and publish them after you approve them, write llms.txt and structured data, submit pages to Google, Bing and IndexNow, and see whether AI assistants name, cite or recommend your brand for the questions your buyers ask. Every publish and change is previewed and runs only after you approve it. Briefs, post drafts and the llms.txt and structured data are written by an AI model run by Hermoso AI. Requires a Hermoso account (free to start).",
   "author": {
     "name": "Hermoso AI",
     "email": "hello@hermoso.ai"
@@ -12,15 +12,20 @@
   "license": "MIT",
   "keywords": [
     "seo",
+    "seo-audit",
+    "aeo",
+    "geo",
     "ai-search",
     "ai-visibility",
-    "llms-txt",
-    "structured-data",
     "keyword-research",
     "blog",
+    "content-brief",
+    "llms-txt",
+    "schema-markup",
     "search-console",
+    "bing-webmaster",
     "indexnow",
-    "marketing"
+    "wordpress"
   ],
   "category": "marketing",
   "logo": ".claude-plugin/icon.png",

@@ -1,8 +1,8 @@
 {
   "name": "hermoso-launch",
   "displayName": "Hermoso Launch Your Business",
-  "version": "1.0.2",
-  "description": "Put the website you wrote with Claude live on Hermoso hosting, connect your domain, set up DNS and email forwarding, take payments on the site through Stripe, and see visits, sign-ups and payments. Hermoso hosts your files exactly as given. Every publish and change is previewed and runs only after you approve it. Requires a Hermoso account (free to start).",
+  "version": "1.0.3",
+  "description": "Publish a website: put the site you wrote with Claude live on Hermoso hosting, connect your domain, set up DNS and email forwarding, take payments on the site through Stripe, and see visits, sign-ups and payments. Hermoso hosts your files exactly as given. Every publish and change is previewed and runs only after you approve it. Requires a Hermoso account (free to start).",
   "author": {
     "name": "Hermoso AI",
     "email": "hello@hermoso.ai",
@@ -13,15 +13,16 @@
   "license": "MIT",
   "keywords": [
     "website",
-    "hosting",
+    "publish-website",
+    "website-hosting",
     "landing-page",
     "custom-domain",
     "dns",
+    "business-email",
     "email-forwarding",
     "payments",
     "small-business",
-    "launch",
-    "marketing"
+    "start-a-business"
   ],
   "icon": "./.claude-plugin/icon.png",
   "privacyPolicyUrl": "https://hermoso.ai/privacy",

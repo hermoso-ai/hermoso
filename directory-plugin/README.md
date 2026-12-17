@@ -9,17 +9,17 @@ This plugin bundles seven Hermoso connections, each limited to one job:
 
 | Connection | What it does |
 | --- | --- |
-| Hermoso Ad Research | Reads the Meta, Google and LinkedIn ad libraries and organic TikTok, Instagram, YouTube, Reddit and Threads posts, breaks down video ads, and checks ad copy against Meta's advertising standards. Read-only. |
-| Hermoso Ads Reporting | Reads performance from your own ad accounts (Meta, Google Ads, LinkedIn, TikTok, Microsoft Advertising, Reddit, Pinterest, X and ChatGPT Ads) plus Google Analytics 4 and Search Console. Read-only. |
+| Hermoso Ad Research | Reads the Meta, Google and LinkedIn ad libraries and organic TikTok, Instagram, YouTube, Reddit and Threads posts, breaks down video ads, and checks ad copy against Meta's advertising standards. |
+| Hermoso Ads Reporting | Reads performance from your own ad accounts (Meta, Google Ads, LinkedIn, TikTok, Microsoft Advertising, Reddit, Pinterest, X and ChatGPT Ads) plus Google Analytics 4 and Search Console. |
 | Hermoso Ads Manager | Builds and manages campaigns on your own Meta, Google Ads and TikTok ad accounts: campaigns, ad sets and ad groups, ads, keywords and budgets, switching them on or off and deleting them. Everything is created paused; each change is shown as a preview and runs only after you approve it. It does not serve or sell advertising and changes no billing. |
 | Hermoso Social Scheduler | Publishes and schedules your own posts to your own connected accounts, and shows what is queued and how published posts performed; each post and change is shown as a preview and runs only after you approve it. |
 | Hermoso Creators & Affiliates | Finds creators in a niche, runs campaigns that pay creators for posts and affiliate programs that pay commission on sales, and reviews what they submit. Payouts are made in the Hermoso app, never from here. |
 | Hermoso Launch Your Business | Puts the website files you provide live on Hermoso hosting, connects your domain, manages DNS and email forwarding on a domain registered through Hermoso, sets up payments on the site through Stripe, and reports visits, sign-ups and payments; each publish and change is shown as a preview and runs only after you approve it. Nothing is bought from here. |
-| Hermoso SEO & AI Search | Checks whether AI assistants name, cite or recommend your brand for your buyers' questions, audits any page for search and AI answers, writes llms.txt, structured data, briefs and blog posts, publishes to your site and connected blogs, and submits pages to Google, Bing and IndexNow; each publish and change is shown as a preview and runs only after you approve it. |
+| Hermoso SEO, AEO & AI Search | Checks whether AI assistants name, cite or recommend your brand for your buyers' questions, audits any page for search and AI answers, writes llms.txt, structured data, briefs and blog posts, publishes to your site and connected blogs, and submits pages to Google, Bing and IndexNow; each publish and change is shown as a preview and runs only after you approve it. |
 
 None of them generates images, video or audio. Want only one job? Each connection is also its own plugin: Hermoso Ad
 Research, Hermoso Ads Reporting, Hermoso Ads Manager, Hermoso Social Scheduler, Hermoso Creators & Affiliates, Hermoso Launch
-Your Business and Hermoso SEO & AI Search.
+Your Business and Hermoso SEO, AEO & AI Search.
 
 ## What is in this plugin
 
@@ -63,7 +63,7 @@ Your Business and Hermoso SEO & AI Search.
 - "Build a paused Meta campaign for this photo at $20 a day in Toronto."
 - "Do AI assistants recommend us when people ask for the best CRM for small agencies?"
 
-Nothing is published, scheduled, sent or changed unless you say yes to it: the Ads Manager, Social Scheduler, Creator Campaigns, Launch Your Business and SEO & AI Search servers answer every such call with a preview first, and run it only after you approve it (in a confirmation form, or with the preview's single-use code).
+Nothing is published, scheduled, sent or changed unless you say yes to it: the Ads Manager, Social Scheduler, Creator Campaigns, Launch Your Business and SEO, AEO & AI Search servers answer every such call with a preview first, and run it only after you approve it (in a confirmation form, or with the preview's single-use code).
 
 ## What it sends and stores
 

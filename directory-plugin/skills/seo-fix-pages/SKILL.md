@@ -18,7 +18,7 @@ same arguments plus `confirmationCode`. In a client that supports confirmation f
 form instead. Any change to the arguments needs a new preview.
 
 ## Before you start
-- This plugin connects the Hermoso SEO & AI Search server (`https://app.hermoso.ai/mcp/seo-ai-search`). The first time
+- This plugin connects the Hermoso SEO, AEO & AI Search server (`https://app.hermoso.ai/mcp/seo-ai-search`). The first time
   one of its tools runs, sign in with your Hermoso account in the browser page that opens (in Claude Code, `/mcp` and
   then `hermoso-seo`). No account yet: create one free at https://app.hermoso.ai.
 - `list_connectors` shows whether Search Console, Bing Webmaster Tools and a blog are connected; `list_pages` lists the

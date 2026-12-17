@@ -1,9 +1,9 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.hermoso-ai/hermoso-seo-ai-search",
-  "title": "Hermoso: SEO & AI Search",
-  "description": "SEO and AI search: see if AI assistants name your brand, audit pages, write and publish posts.",
-  "version": "1.0.0",
+  "title": "Hermoso: SEO, AEO & AI Search",
+  "description": "SEO audit, keyword research, blog posts and a check of whether AI assistants name your brand.",
+  "version": "1.0.1",
   "websiteUrl": "https://hermoso.ai/mcp/",
   "repository": {
     "url": "https://github.com/hermoso-ai/hermoso",

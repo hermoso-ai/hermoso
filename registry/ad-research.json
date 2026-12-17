@@ -2,8 +2,8 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.hermoso-ai/hermoso-ad-research",
   "title": "Hermoso: Ad Research",
-  "description": "AI marketing agent for ad research: competitors' running ads and what works in organic social.",
-  "version": "1.0.0",
+  "description": "Ad library search and competitor ad spy: Meta, Google and LinkedIn ads, plus viral posts.",
+  "version": "1.0.1",
   "websiteUrl": "https://hermoso.ai/mcp/",
   "repository": {
     "url": "https://github.com/hermoso-ai/hermoso",
