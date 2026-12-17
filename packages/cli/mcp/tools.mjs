@@ -7514,7 +7514,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       postId: z.string().optional().describe('post/media id — or a COMMENT id, which returns that comment\u2019s replies'),
       order: z.enum(['displayed']).optional().describe('Instagram: the order Instagram shows'),
       adId: z.string().optional().describe('Meta ad id: its Instagram comments, or its Facebook post with placement facebook'),
-      placement: z.enum(['instagram', 'facebook']).optional().describe('with adId: instagram (default) or facebook, the ad\u2019s own Facebook post (a dark post too); reply / hide / delete what comes back by comment id'),
+      placement: z.enum(['instagram', 'facebook']).optional().describe('facebook with postId: a Facebook post. With adId: instagram (default) or facebook, the ad\u2019s own Facebook post (a dark post too)'),
       account: z.string().optional().describe('which Instagram account — an @handle or id from list_connector_accounts("instagram"). Needed when several are linked, and the way an Instagram Login (standalone) account is reached; omit for the one Page-linked account.'),
       pageId: z.string().optional().describe('Page id — omit when only one Page is connected'),
       limit: z.number().optional().describe('how many comments (1–50, default 25)'),
@@ -11535,7 +11535,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
   }, wrap(async (a) => {
     const d = await apiGet('/api/meta/conversations', a);
     if (!d.count) return ok(`⚠ ${d.note || 'No conversation came back.'}`, d);
-    const lines = (d.conversations || []).map(c => `• [${c.platform}·${c.folderLabel || 'inbox'}] ${c.with} — ${c.messages ?? '—'} message(s), ${c.unread ?? 0} unread, last ${String(c.updatedAt || '').slice(0, 16).replace('T', ' ')} · conversationId ${c.id}${c.messageAccessOff ? ' · ⛔ MESSAGE ACCESS OFF: cannot be read until the setting below is on' : ''}`);
+    const lines = (d.conversations || []).map(c => `• [${c.platform}·${c.folderLabel || 'inbox'}] ${c.with} — ${c.messages ?? '—'} message(s), ${c.unread ?? 0} unread, last ${String(c.updatedAt || '').slice(0, 16).replace('T', ' ')} · conversationId ${c.id}${c.messageAccessOff ? ' · ⛔ MESSAGE ACCESS OFF: cannot be read until the setting below is on' : ''}${c.unopenable ? ' · ⛔ META WILL NOT OPEN THIS ONE: do not read it again' : ''}`);
     const head = `${d.count} conversation(s)${d.requests ? ` — ${d.requests} of them MESSAGE REQUESTS from people who do not follow the account` : ''}`;
     return ok(`${head}:\n${lines.join('\n')}${d.note ? `\n\n⚠ ${d.note}` : ''}\n\n${d.window || ''}`, d);
   }));
@@ -11543,13 +11543,13 @@ function buildTools(rawServer, opts = {}, sink = null) {
     title: 'Read one Messenger / Instagram DM thread',
     description: 'The messages in one DM thread, oldest to newest, each marked inbound or outbound — plus WHETHER A REPLY IS ALLOWED RIGHT NOW. Meta only permits a reply within 24 hours of the person acting, and the window is computed from their LAST MESSAGE rather than from the thread’s updated time (which includes the brand’s own replies and would show the window open for a day after the brand replied). Read this before drafting: "can I answer this?" is the question a person actually has, and finding out by being refused is the worst way to learn it. It also hands back `replyTo`, the id a reply goes to, so nobody has to guess which participant is the customer. EVERY MESSAGE SAYS WHAT IT IS: `kind` (text, story_mention, story_reply, share, image, video, audio, file, sticker, gif, template, unsupported, empty), a one-line `summary` to read out, and `attachments` / `story` / `share` / `inReplyTo` / `reactions`; content Meta withholds (unsupported, or a "use the latest app" placeholder) is `unavailable: true` with `unavailableReason`, never blank text. ON INSTAGRAM Meta serves only the 20 most recent messages — a truncated thread is unreachable history, not a short conversation, and the reply says so. Read-only, 0 credits.',
     inputSchema: {
-      conversationId: z.string().describe('from list_meta_conversations'),
+      conversationId: z.string().describe('whole, as any list or search gave it'),
       platform: z.enum(['MESSENGER', 'INSTAGRAM']).optional().describe('so the Instagram 20-message ceiling can be stated when it applies'),
       limit: z.number().optional().describe('messages (1–100, default 25)'),
       account: z.string().optional().describe('which Instagram account — an @handle or id from list_connector_accounts("instagram"). The way a DIRECT (Instagram Login) account is reached; omit for the Page-linked one.'),
       pageId: z.string().optional().describe('Facebook Page that owns the DM thread; omit when only one Page is connected'),
     },
-    outputSchema: { conversationId: z.string().optional(), count: z.number().optional(), messages: z.array(z.any()).optional(), kinds: z.record(z.string(), z.number()).optional(), unavailableCount: z.number().optional(), kindsNote: z.string().optional(), replyTo: z.string().optional(), windowState: z.string().optional(), hoursLeft: z.number().nullable().optional(), window: z.string().optional(), historyNote: z.string().optional() },
+    outputSchema: { conversationId: z.string().optional(), account: z.string().optional(), pageId: z.string().optional(), count: z.number().optional(), messages: z.array(z.any()).optional(), kinds: z.record(z.string(), z.number()).optional(), unavailableCount: z.number().optional(), kindsNote: z.string().optional(), replyTo: z.string().optional(), windowState: z.string().optional(), hoursLeft: z.number().nullable().optional(), window: z.string().optional(), historyNote: z.string().optional() },
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
   }, wrap(async (a) => {
     const d = await apiGet('/api/meta/conversation', a);
