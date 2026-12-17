@@ -35,6 +35,15 @@ works over [MCP](https://modelcontextprotocol.io) tools, a CLI, or installable s
   Threads, and turn a competitor's longest-running ads into angles you can use.
 - **Posting.** Post and schedule to your own social channels, then read each post's results. The channel list
   is under *What it connects to* below.
+- **Inbox.** Read and answer comments, direct messages and reviews from your connected channels in one place
+  (`list_inbox`, `reply_to_inbox_item`).
+- **SEO and AEO.** Audit any page for search engines and AI answers, research keywords, write blog posts and put them live,
+  submit pages to Google, Bing and IndexNow, and check whether AI assistants recommend your brand (`audit_url`,
+  `seo_keyword_research`, `write_and_publish_seo_post`, `ai_search_visibility`).
+- **Creators and affiliates.** Find creators in your niche, run UGC campaigns that pay for views or approved posts, and
+  run affiliate programs that pay commission on sales (`find_creators`, `create_creator_campaign`).
+- **Leads and email.** Find companies to contact, get the contact address on its own site, and send sequences from your own
+  mailbox that stop on a reply (`find_leads`, `find_company_contacts`, `save_email_sequence`).
 - **Launch.** Put the site your AI wrote live on Hermoso hosting, connect or buy a domain, get email on that
   domain and take payments. Apps can also ship server functions and get a database and sign-in for their users.
   Hermoso hosts the files your agent wrote and never rewrites them (`publish_page`, `update_page`, `find_domain`,
@@ -655,7 +664,10 @@ profiles and the contact details creators chose to publish.
   business email or link they chose to list on their profile.
 - **Legal basis.** Legitimate interests (GDPR Art. 6(1)(f)) in contacting creators about paid collaborations, using
   contact details they published for business inquiries. Under PIPEDA, this is business contact information used for
-  its business purpose. We hold only what the creator made public, and we never sell lists.
+  its business purpose. Creator search returns only what creators made public.
+- **What is kept.** Your workspace keeps the creators you save, with the status and notes you add, and the records of
+  your campaigns: what a creator gives when they join (name, email, accounts and answers), the posts they submit, what
+  they earned and their payout status.
 - **Opt out.** Email [hello@hermoso.ai](mailto:hello@hermoso.ai) with "remove me from creator search" and your handle
   or email. We remove you from creator search results and add you to a suppression list, so you do not come back in
   later searches.

@@ -18,11 +18,13 @@ approves each post, and approved posts earn under the campaign's payout model. P
 and paid through Stripe; nothing on this connection charges a card or sends money.
 
 ## How the server confirms a change
-Every tool here that approves, rejects, removes, invites, emails a creator or changes a campaign runs in two steps.
+Every tool here that changes a campaign, makes a join link, invites or emails a creator, approves, suspends or removes
+a creator, or decides on a post runs in two steps.
 The first call changes nothing and returns a preview of exactly what will change with a single-use confirmation code;
 show it to the user, and after their yes call the same tool again with the same arguments plus `confirmationCode`. In
 a client that supports confirmation forms the server asks the user in a form instead. Any change needs a new preview,
-and a code works once and expires after 10 minutes.
+and a code works once and expires after 10 minutes. Creating a campaign is one step, because it is always a draft
+that nobody can join.
 
 ## Before you start
 - This plugin connects the Hermoso Creators & Affiliates server
@@ -38,7 +40,9 @@ Agree these with the user, in their words:
 - the payout model in `economics`: cpm (per 1,000 verified views, with a `budgetUsd`), flat (per approved post) or
   pool (a fixed amount split by views at close);
 - the requirements: an ad disclosure (posts made for a campaign are paid partnerships), any hashtag or mention;
-- the hold before earnings become payable (`holdDays`), the dates, any caps and the usage rights.
+- the hold before earnings become payable (`holdDays`), the dates, any caps and the usage rights;
+- how people join (`joinApproval`): open (anyone with the campaign's link is in at once) or manual (each one waits for
+  the user). A creator invited by name is in without waiting.
 Show the whole set back as a short summary and get a yes.
 
 ### An affiliate program instead
@@ -53,6 +57,8 @@ commission on sales and nothing else. Agree:
 - `landingUrl` (each affiliate's tracked link points there) and `budgetUsd` (the most all affiliates can earn);
 - `autoApprove` true (anyone who applies is in at once) or false (each applicant waits for the user's approval with
   `review_campaign_creator`);
+- `affiliateEmails`: on unless the user says no. Hermoso then emails each affiliate a welcome, a note on their first
+  sale and one for each payout, with an unsubscribe link;
 - optionally `perkDiscount`, what a customer gets for using an affiliate's code: `percentOff` or `amountOff`, and
   `firstOrderOnly`. The sentence customers read is written from it, and where Shopify or Stripe is connected each
   approved affiliate's code is made there as a real discount, read back, and switched off if they leave. A perk that
@@ -79,7 +85,7 @@ explicit yes, `update_creator_campaign` with `campaignId` and `status` active.
   `confirm` true only after their yes.
 
 ## Step 4. Invite creators
-Hermoso sends nothing by itself unless the user asks; the user shares the links.
+Hermoso emails an invite only when the user asks; otherwise the user shares the links.
 - An open join link: `creator_campaign_link` with `campaignId` (anyone with it can join; the previous open link
   stops working, so say so).
 - Named creators: `creator_campaign_link` with `creators` (up to 25 rows, for example the saved shortlist from
@@ -90,5 +96,5 @@ Hermoso sends nothing by itself unless the user asks; the user shares the links.
 
 ## Step 5. Report
 `read_creator_campaigns` with `campaignId` shows the creators, the posts waiting for review and the money held,
-payable and paid. `creator_campaign_report` gives spend against budget, approved views, cost per 1,000 views and
-each creator's earnings and payout status (`format` csv for a file). Report amounts exactly as returned.
+payable and paid. `creator_campaign_report` gives spend against budget, approved views, the campaign's cost per
+1,000 views and each creator's own posts, views, earnings and payout status, alphabetical by name (`format` csv for a file). Report amounts exactly as returned.

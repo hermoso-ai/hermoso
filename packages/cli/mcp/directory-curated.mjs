@@ -25,8 +25,8 @@ export const DIRECTORY_CURATED_DEFS = Object.freeze({
   check_ad_policy: R('Check ad copy against Meta policy', 'Checks ad copy against Meta\'s Advertising Standards, read live from Meta\'s policy pages. Returns a verdict (pass, fix or block); each flagged issue quotes the relevant policy text and suggests compliant wording. Takes the copy, and optionally the claims, the category and a description of the image. It only reports: nothing is changed or submitted. Read-only; uses one Hermoso credit.'),
   analyze_video: R('Analyze a video ad', 'Reads a video from a public URL and returns its structure: a verbatim transcript (voiceover and on-screen text), a beat list with timestamps, the duration and the sampled frame times. Read-only; uses Hermoso credits for one transcription.'),
   get_brand: R('Get the saved brand profile', 'Returns the brand profile saved in the user\'s Hermoso workspace (name, website, products, positioning, palette and saved notes), or hasBrand:false when none is saved. brand reads a specific brand in the workspace. Read-only; no credits.'),
-  list_swipefile: R('List saved ads and creators', 'Lists the ads and creators saved in this workspace\'s swipefile, by collection: advertiser, headline, body copy, media URL, platform, date saved and any tags. A saved creator also carries its handle, platform, public contact details, public numbers (followers, median views, engagement) and outreach status. collection reads one collection and limit caps the rows. Read-only; no credits.'),
-  find_creators: R('Find creators in a niche', 'Searches organic TikTok, Instagram Reels and YouTube for a niche, product category or hashtag and groups the posts by creator. Returns the public numbers each platform reports for every creator: handle, platform, posts found for the niche, median views and likes, engagement rate and sample posts; the first rows also get follower counts and the public profile details the creator lists (bio link, business email or category). The list is ordered by one number the user picks in sortBy (median views by default), highest first; no rating of a creator is computed. Filters: platforms, limit, minAvgViews, minEngagement. Read-only; uses Hermoso credits per search.'),
+  list_swipefile: R('List saved ads and creators', 'Lists the ads and creators saved in this workspace\'s swipefile, by collection: advertiser, headline, body copy, media URL, platform, date saved and any tags. A saved creator also carries its handle, platform, public contact details, public counts (followers, median views) and outreach status; creators are listed alphabetically. collection reads one collection and limit caps the rows. Read-only; no credits.'),
+  find_creators: R('Find creators in a niche', 'Searches organic TikTok, Instagram Reels and YouTube for a niche, product category or hashtag and groups the posts by creator. Returns public counts for every creator: handle, platform, posts found for the niche, the median views and likes of those posts, and sample posts; the first 3 listed on TikTok and on Instagram also get follower counts and the public profile details the creator lists (bio link, business email or category). Creators are listed alphabetically by handle, and limit and offset page through all of them: there is no rating and no order by any number. Filters the user can set: platforms, minAvgViews, minEngagement. Read-only; uses Hermoso credits per search.'),
   hermoso_credits: R('Credit balance', 'Returns the workspace\'s Hermoso credit balance and the recent calls that used credits, with the credits each used. Read-only; no credits.'),
 
   list_connectors: R('List connected accounts', 'Lists the third-party accounts connected to this Hermoso workspace (provider, status and account label) and the providers available to connect. It also flags a connection whose permissions are out of date; the user fixes that by reconnecting it in the Hermoso app. Read-only; no credits.'),
@@ -110,25 +110,25 @@ export const DIRECTORY_CURATED_DEFS = Object.freeze({
   bulk_invite_creators: W('Invite many creators to a campaign', 'Invites up to 100 creators to a campaign at once (name, and optionally email, handle or profile link). Each gets a personal link and a ready-to-send message, returned in the reply; a personal invite skips join approval. Names already in the campaign are skipped. Hermoso emails none of them: the user sends the links. No credits.'),
   email_campaign_creator: W('Email a creator their invite or link', 'Emails one campaign creator, by participantId, from Hermoso\'s address, at the user\'s request: kind invite (the invite with their personal link) or link (a fresh personal link; the old one stops working). Needs the creator\'s email (email adds one). At most 3 emails a day to one creator, and a creator who unsubscribed is never emailed. No credits.'),
   review_campaign_creator: W('Approve, suspend or remove a creator', 'Decides on one creator in a campaign, by participantId: approve or deny a creator waiting to join, suspend (their posts stop counting and payouts skip them) or reinstate one, or remove one (earnings already approved stay theirs). grant_retainer, with period (YYYY-MM), grants a retainer month that had fewer approved posts than the minimum, which adds that month\'s retainer to what the brand owes the creator. No credits.'),
-  list_campaign_posts: R('List submitted campaign posts', 'Lists posts creators submitted to the brand\'s campaigns: the views, likes, comments and shares each platform reports, how the views changed between readings, whether the caption shows the ad disclosure, hashtag and mention the campaign asks for, status and what each has earned. campaignId and status filter it (pending_review for the posts waiting for the user\'s decision); limit and offset page through. Read-only; no credits.'),
-  review_campaign_post: W('Approve or reject a campaign post', 'Decides on one submitted post, by submissionId: approve (it earns under the campaign\'s payout model; earnings are held, then payable), reject with a reason (its unpaid earnings are cancelled), request_changes (with what to change; atSecond points at a moment in the video), or comment. The creator sees it in the post\'s feedback thread and is emailed. taken_down records that a post came down early (a preview first, then confirm:true) and cancels its unpaid earnings; restore undoes it. Hermoso never approves or rejects on its own. No credits.'),
-  creator_campaign_report: R('Creator campaign report', 'One campaign\'s report, by campaignId: spend against budget, posts, approved views, cost per 1,000 views, each creator\'s posts, views, earnings and payout status, and the posts with the most views. format csv returns it as CSV (rows creators or posts, money in US dollars) with a download link. Read-only; no credits.'),
+  list_campaign_posts: R('List submitted campaign posts', 'Lists posts creators submitted to the brand\'s campaigns: the views, likes, comments and shares each platform reports, how the views changed between readings, status and what each has earned, newest first. It also counts, across the posts listed, how many captions show no ad label or required hashtag or mention; it rates no post and no creator. campaignId and status filter it (pending_review for the posts waiting for the user\'s decision); limit and offset page through. Read-only; no credits.'),
+  review_campaign_post: W('Approve or reject a campaign post', 'Decides on one submitted post, by submissionId: approve (it earns under the campaign\'s payout model; earnings are held, then payable), reject with a reason (its unpaid earnings are cancelled), request_changes (with what to change; atSecond points at a moment in the video), or comment. The creator sees it in the post\'s feedback thread and is emailed. taken_down records that a post came down early (a preview first, then confirm:true) and cancels its unpaid earnings; restore undoes it. Only the user\'s decision approves or rejects a post. No credits.'),
+  creator_campaign_report: R('Creator campaign report', 'One campaign\'s report, by campaignId: spend against budget, posts, approved views, cost per 1,000 views, each creator\'s own posts, views, earnings and payout status, alphabetical by name, and the newest posts. view ledger lists every money movement, newest first; view ad_results shows what the posts did as ads, per post. format csv returns it as CSV (rows creators or posts, money in US dollars) with a download link. No creator is rated or ordered by results. Read-only; no credits.'),
 
   list_pages: R('List hosted sites', 'Lists the brand\'s sites hosted on Hermoso: each site\'s name, status (live, preview, unpublished or taken down), live address, live version, file count and the sign-ups its forms collected. Read-only; no credits.'),
   get_page: R('Read one hosted site', 'Returns one hosted site: its live and preview addresses, every version, its files, and the sign-ups from its forms by version and A/B variant. With file (for example index.html, optionally with version) it returns that file\'s source as it was published, ready to edit and publish again. With platform (meta, google, tiktok, linkedin, microsoft, reddit, pinterest, snapchat, x or chatgpt) it returns the site address tagged with UTM parameters for an ad on that platform. Read-only; no credits.'),
   publish_page: W('Publish a site', 'Puts a page or small static site live at https://<name>.hermoso.page from files the user supplies. Hermoso writes none of the content; on the Free plan each HTML page gets a small "Made with Hermoso" link to hermoso.ai (none on paid plans). name: 3 to 40 lower-case letters, digits and dashes. html becomes index.html, or files [{path, content}] holds up to 100 web files (base64 for binary, or {path, url} for a hosted file). A form marked data-hermoso-lead sends sign-ups to the lead list. Every file is public. live:false publishes a preview only. No credits for publishing.'),
   update_page: W('Change a published site', 'Changes a site published on Hermoso hosting. files [{path, content | url}] adds or replaces only those files and keeps the rest; remove [paths] deletes files; html replaces index.html; replace:true publishes exactly the files sent. On the Free plan each HTML page keeps a small "Made with Hermoso" link. Each change is a new version with its own preview link; live:false keeps the live site as it is. setLive <version> makes that version live. abTest {version, split} shows that version to split% of visitors and the live one to the rest; abTest:false ends the test. No credits.'),
   rollback_page: W('Roll a site back', 'Puts a hosted site back on an earlier version: with no version, the version that was live before the current one (a second call undoes the rollback); version names one. The site\'s files and server code go back; its database rows, uploads and settings do not. No credits.'),
-  unpublish_page: W('Take a site offline', 'Takes a hosted site offline: its live address and every preview link answer that it is not published, including for ads that point at it. Its versions are kept, so it can be made live again. It changes nothing unless the call includes confirm:true. No credits.'),
+  unpublish_page: W('Take a site offline', 'Takes a hosted site offline: its live address and every preview link answer that it is not published, including for ads that point at it. Its versions are kept, so it can be made live again. confirm:true is required. No credits.'),
   audit_page: R('Check a site\'s search basics', 'Checks a hosted site for search and sharing basics: title, description, headings, image alt text, viewport, canonical link, Open Graph tags, structured data, broken links, favicon and llms.txt. Each finding says what to change. Read-only; the files it reads count toward the site\'s hosting usage.'),
   find_domain: R('Check domain availability', 'Checks whether domain names can be registered through Hermoso and what each costs in dollars for the first year and each renewal. names takes full names (yourbrand.com) or one brand word, which is tried across .com, .co, .io and .app and with get and try prefixes. It reserves and buys nothing; a domain is bought in the Hermoso app. Read-only; no credits.'),
   list_domains: R('List the account\'s domains', 'Lists the domains this account registered through Hermoso: status, expiry date, renewal price, whether auto-renew is on, and the card on file for renewals. Read-only; no credits.'),
   connect_domain: W('Connect a domain the user owns', 'Serves a hosted site on a domain the user already owns, on a subdomain such as www.brand.com or go.brand.com (a bare root domain cannot take the record; it is redirected to www at the DNS host). Returns the one DNS record (a CNAME) to add at the user\'s DNS host; the HTTPS certificate is issued once the record resolves, and the site then goes live there. Needs a paid Hermoso plan or a funded balance. No credits.'),
   domain_status: R('Check a connected domain', 'Reports whether a connected domain serves its site yet: waiting for the DNS record (with the record to add), certificate being issued, live, or what went wrong. Read-only; no credits.'),
-  disconnect_domain: W('Disconnect a domain', 'Stops a connected domain serving its site; the site\'s hermoso.page address keeps working. It changes nothing unless the call includes confirm:true. No credits.'),
+  disconnect_domain: W('Disconnect a domain', 'Stops a connected domain serving its site; the site\'s hermoso.page address keeps working. confirm:true is required. No credits.'),
   list_dns_records: R('List DNS records', 'Lists the DNS records on a domain registered through Hermoso: type, name, value and id, and which records Hermoso keeps for the site or the email forwarding. Read-only; no credits.'),
   set_dns_record: W('Add or change a DNS record', 'Adds a DNS record to a domain registered through Hermoso, or changes one by id: a TXT record to verify a service, MX for a mail provider, a CNAME or A record for another tool, or CAA. name is @ for the domain itself or a subdomain. Records that serve the site or the email forwarding are refused. No credits.'),
-  delete_dns_record: W('Delete a DNS record', 'Deletes one DNS record, by id, on a domain registered through Hermoso. It changes nothing unless the call includes confirm:true. No credits.'),
+  delete_dns_record: W('Delete a DNS record', 'Deletes one DNS record, by id, on a domain registered through Hermoso. confirm:true is required. No credits.'),
   set_email_forwarding: W('Forward email on a domain', 'Forwards mail sent to an address on a domain registered through Hermoso to an existing email address: alias (for example hello, or * for every address) and to (that address). Its owner confirms once by email before forwarding starts. remove:true with confirm:true stops it. No credits.'),
   start_payments_onboarding: A('Start payments setup', 'Starts Hermoso Payments for this brand, so its hosted sites can take card payments without a Stripe account of their own. An AI model run by Hermoso AI first checks the business against Stripe\'s prohibited and restricted business list (a small credit charge), then the reply carries Stripe\'s own onboarding link, where the user enters identity and bank details with Stripe. country is where the business is registered. Sellers pay Stripe\'s fees plus 3%, and money reaches the bank 31 days after each sale. Paid plans only. No money moves in this step.'),
   payments_status: R('Payments status', 'Reports whether Hermoso Payments is ready for this brand, what Stripe still needs, which sites use it, any block or suspension, and the fee and payout terms. Read-only; no credits.'),
@@ -140,14 +140,14 @@ export const DIRECTORY_CURATED_DEFS = Object.freeze({
   set_site_spend_cap: W('Set a monthly hosting cap', 'Sets a monthly credit cap on the account\'s hosting usage: the owner is emailed at 80%, and at 100% every hosted site answers that it is paused until the cap is raised or removed, or the month turns. monthlyCredits null removes the cap. No credits.'),
   hermoso_tag_report: R('Site visits, sign-ups and revenue by source', 'Reports what the Hermoso tag recorded on the brand\'s website: visits, then leads, purchases and revenue, grouped by channel (default), source, medium, campaign, post, ad or landing page. Money stays in each currency, days are UTC, bots are excluded and counted, and test events are reported apart from the totals. from and to (YYYY-MM-DD) or days (up to 92) set the window. Read-only; no credits.'),
 
-  ai_search_visibility: R('Check whether AI answers name the brand', "Puts 1 to 10 buyer questions (or 8 drafted from the brand profile when none are given) to AI assistants with live web search, ChatGPT, Perplexity and Gemini among them, and records for each answer whether it names the brand, recommends it, its position among the brands named, the competitors named and the URLs cited, including whether any is the brand's own site. engines picks a subset. Answers come from each engine's API and approximate the consumer apps. An engine that fails is reported as failed and left out of the rates. For the brand's own site in Search Console, Google AI Overviews and AI Mode clicks and impressions are added. Uses Hermoso credits, each answer at its real cost; dryRun:true returns the estimate and runs nothing."),
+  ai_search_visibility: R('AI search visibility check', "Measures a brand's AI search visibility (AEO). It puts 1 to 10 buyer questions, or 8 drafted from the brand profile, to AI engines with live web search (ChatGPT, Perplexity and Gemini among them) and records for each answer whether the brand is named or recommended, its position, the competitors named and the URLs cited, including the brand's own site. engines picks a subset. Answers come from each engine's API and approximate the consumer apps. An engine that fails is reported as failed and left out of the rates. For the brand's own site in Search Console, Google AI Overviews and AI Mode clicks and impressions are added. Uses Hermoso credits, each answer at its real cost; dryRun:true returns the estimate and runs nothing."),
   ai_search_visibility_history: R('AI search visibility history', "Returns the brand's saved AI search visibility results: the mention, recommendation and citation rate per engine for each past check, oldest first, the weekly check's settings, and the last check in full. Read-only; no credits; it never runs a check."),
   set_ai_search_watch: W('Set the weekly AI search check', "Turns the brand's weekly AI search visibility check on or off and sets its questions and engines; each weekly result is added to the history. Only what is passed changes, and turning it off keeps the history. Saving uses no credits; each weekly check uses Hermoso credits at its real cost, and dryRun:true returns that estimate and saves nothing. runNow:true runs the first check now."),
-  audit_url: R('Audit any page for search and AI answers', 'Audits any public web page, wherever it is hosted, for search engines and AI answers: title, description, canonical, hreflang, headings, indexability (meta robots, X-Robots-Tag, the robots.txt rule for that path and which search and AI crawlers may read it), sitemap, llms.txt, JSON-LD validity and the schema types to add, Open Graph, image alt text, internal links, page weight and how quotable the page is. Returns a score and a fix list ordered by priority. Read-only; no credits.'),
-  generate_llms_txt_and_schema: R('Write llms.txt and structured data', "Writes an llms.txt and JSON-LD structured data for a site from its own pages (the home page and a few key pages robots.txt allows) and, for the brand's own site, its profile: Organization or LocalBusiness and WebSite, FAQPage only from questions answered on a page, Product only where a page states a price. Types the site already has are not repeated. Returns the files, the install steps for the site's platform, and a filesId. Nothing is changed on the site. Reading the site uses no credits; the writing step uses Hermoso credits."),
-  apply_llms_txt_and_schema: W('Put llms.txt and structured data on a site', "Applies the files behind a filesId where an API allows it: a site hosted on Hermoso gets llms.txt and the structured data as a new version (the previous version stays one rollback away), and IndexNow and the Search Console sitemap are then notified; a linked WordPress site gets the site-wide structured data in a footer block, read back and undone if WordPress strips it. Shopify, Webflow, Wix and other platforms offer no API for these files, so it returns the files and that platform's install steps. It changes nothing unless the call includes confirm:true. No credits."),
-  seo_keyword_research: R('Find keywords with real search demand', "Finds keywords for a seed topic (seed, or up to 10 seeds) from the brand's connected accounts and its own site, grouped into topic clusters: Google Keyword Planner volumes when a Google Ads account is connected, Bing search counts when Bing Webmaster Tools is connected, the queries the site already appears for in Search Console, and topics from the site's sitemap. Every number says which of those it is, and each source is reported as used, empty, not connected, failed or skipped, never as zero. Intent per keyword is inferred from its words. country and language set the market. Read-only; no credits."),
-  seo_content_brief: R('Write a content brief for one keyword', "An AI model run by Hermoso AI writes a content brief for one keyword: search intent, title options, meta description, slug, an H2/H3 outline, questions to answer (each marked with where it came from), self-contained answer passages, the schema.org types to add, internal links from the brand's own sitemap, gaps in the pages compared and a word-count range. It first reads the brand's Search Console queries for the keyword, its related pages, and the competitorUrls passed or matching pages from the competitors in the brand profile, which are not Google's top results, as the brief says. Returns a briefId. Publishes nothing; uses Hermoso credits."),
+  audit_url: R('SEO and AI search audit of any page', 'Runs an SEO and AI search audit of any public web page, wherever it is hosted: title, description, canonical, hreflang, headings, indexability (meta robots, X-Robots-Tag, the robots.txt rule for that path and which search and AI crawlers may read it), sitemap, llms.txt, JSON-LD validity and the schema types to add, Open Graph, image alt text, internal links, page weight and how quotable the page is. Returns a score and a fix list ordered by priority. Read-only; no credits.'),
+  generate_llms_txt_and_schema: A('Write llms.txt and structured data', "Writes an llms.txt and JSON-LD structured data for a site from its own pages (the home page and a few key pages robots.txt allows) and, for the brand's own site, its profile: Organization or LocalBusiness and WebSite, FAQPage only from questions answered on a page, Product only where a page states a price. Types the site already has are not repeated. Returns the files, the install steps for the site's platform, and a filesId; putting them on the site is a separate step. Reading the site uses no credits; the writing step uses Hermoso credits."),
+  apply_llms_txt_and_schema: W('Put llms.txt and structured data on a site', "Applies the files behind a filesId where an API allows it: a site hosted on Hermoso gets llms.txt and the structured data as a new version (the previous version stays one rollback away), and IndexNow and the Search Console sitemap are then notified; a linked WordPress site gets the site-wide structured data in a footer block, read back and undone if WordPress strips it. Shopify, Webflow, Wix and other platforms offer no API for these files, so it returns the files and that platform's install steps. confirm:true is required. No credits."),
+  seo_keyword_research: R('SEO keyword research', "Finds SEO keywords with real search demand for a seed topic (seed, or up to 10 seeds) from the brand's connected accounts and its own site, grouped into topic clusters: Google Keyword Planner volumes when a Google Ads account is connected, Bing search counts when Bing Webmaster Tools is connected, the queries the site already appears for in Search Console, and topics from the site's sitemap. Every number says which of those it is, and each source is reported as used, empty, not connected, failed or skipped, never as zero. Intent per keyword is inferred from its words. country and language set the market. Read-only; no credits."),
+  seo_content_brief: A('Write an SEO content brief', "Writes and saves an SEO content brief for one keyword, with an AI model run by Hermoso AI: search intent, title options, meta description, slug, an H2/H3 outline, questions to answer (each marked with where it came from), self-contained answer passages, the schema.org types to add, internal links from the brand's own sitemap, gaps in the pages compared and a word-count range. It first reads the brand's Search Console queries for the keyword, its related pages, and the competitorUrls passed or matching pages from the competitors in the brand profile, which are not Google's top results, as the brief says. Returns a briefId. Uses Hermoso credits."),
   write_and_publish_seo_post: W('Write an SEO blog post and publish it once approved', "Writes a blog post in the brand's voice. draft (default): an AI model run by Hermoso AI writes it from briefId, or keyword after a brief, and publishes nothing (Hermoso credits). revise saves the user's own edits as written; publish (draftId and approvalCode, after the user's yes) publishes it with nothing added but, on a Free-plan Hermoso-hosted site, a small \"Made with Hermoso\" link; track follows a post the user published (url); discard drops a draft. Then the URL goes to IndexNow, Search Console and Bing where verified, rechecked on day 7, 28, 90."),
   seo_post_performance: R('How the SEO posts are doing in search', "Lists the brand's SEO posts with each one's status, address and its day 7, 28 and 90 readings: Search Console impressions, clicks, average position, top queries, the numbers inside Google's AI features (AI Overviews, AI Mode) and Google's index status. id picks one post, and refresh:true with id takes a reading now from the site's own Search Console quota. A reading that could not be taken says why; it is never shown as zero. No credits."),
   connect_page_to_search_console: W('Put a hosted site on Search Console', 'Adds a site hosted on Hermoso to the connected Google Search Console, serves its verification file (verificationFile: the google...html name Search Console shows under ownership verification), and once verified submits the sitemap and reads coverage and the top searches. siteUrl defaults to the custom domain, else the hermoso.page address. No credits.'),
@@ -186,17 +186,19 @@ export const DIRECTORY_CURATED_DEFS = Object.freeze({
   create_meta_campaign: W('Create a Meta campaign (paused)', 'Creates a campaign on a connected Meta ad account (adAccountId) with a name and objective, and optionally a daily budget in the ad account\'s own currency and a bid strategy. It is always created PAUSED and spends nothing until it is switched on. Special ad categories (credit, employment, housing, politics) are declared with specialAdCategories.'),
   create_meta_adset: W('Create a Meta ad set (paused)', 'Creates an ad set on an existing Meta campaign: audience (targeting, or a saved audience), budget in the ad account\'s currency, schedule, placements, bidding and the conversion event it optimizes for. Created PAUSED and read back from Meta; it holds no ads until one is added to it.'),
   create_meta_ad: W('Build a Meta ad (paused)', 'Builds a Meta ad from creative the user supplies (imageUrl, imageUrls, videoUrl, a carousel of cards, or an existing post to boost), with its text, headline, link and button. It creates the campaign, ad set and ad together, or adds to an existing campaign or ad set. Everything is created PAUSED and read back from Meta; nothing spends until the campaign is switched on.'),
-  update_meta_object: W('Edit a Meta campaign, ad set or ad', 'Changes an existing Meta campaign, ad set or ad (objectId): its name, daily or lifetime budget, bid strategy and bid, end time, targeting, the conversion event and attribution an ad set optimizes for, or an ad\'s creative, text, headline, link, button and UTM tags. Meta\'s refusal of a change on a delivering object is passed on in its own words. On/off is a separate tool here.'),
+  update_meta_object: WP('Edit a Meta campaign, ad set or ad', 'Changes an existing Meta campaign, ad set or ad (objectId): its name, daily or lifetime budget, bid strategy and bid, end time, targeting, the conversion event and attribution an ad set optimizes for, or an ad\'s creative, text, headline, link, button and UTM tags. Meta\'s refusal of a change on a delivering object is passed on in its own words. On/off is a separate tool here.', {
+    'directory-ads-manager': { confirm: 'true when the change is to the budget, bid, schedule, targeting, conversion event, attribution or creative of an object that is switched on.' },
+  }),
   set_meta_campaign_status: W('Switch a Meta campaign on or off', 'Switches a Meta campaign on (ACTIVE) or off (PAUSED). Switching on starts real ad spend on the ad account at the campaign\'s budget; pausing stops it.'),
-  delete_meta_object: W('Delete a Meta campaign, ad set or ad', 'Permanently deletes a Meta campaign, ad set or ad (objectId, adAccountId). Deleting a campaign also deletes every ad set and ad under it, and deleting an ad set deletes its ads; each is read back and the reply lists exactly what went. Without confirm and confirmChildren it changes nothing and reports what would be deleted.'),
+  delete_meta_object: W('Delete a Meta campaign, ad set or ad', 'Permanently deletes a Meta campaign, ad set or ad (objectId, adAccountId). Deleting a campaign also deletes every ad set and ad under it, and deleting an ad set deletes its ads; each is read back and the reply lists exactly what went. confirm:true is required, and confirmChildren when ads or ad sets sit under it.'),
   find_google_ads_locations: R('Look up Google Ads locations', 'Turns a place name (a country, region, city or postal code) into the location target ids Google Ads uses, with each one\'s type and reach, so a campaign targets exactly the place meant. Read-only; no credits.'),
   create_google_ads_campaign: W('Create a Google Ads campaign (paused)', 'Creates a Search or Display campaign on a connected Google Ads account (customerId) with a daily budget in the account\'s currency, bidding, locations, languages and dates, and optionally its first ad group, ad and keywords in the same call. It is always created PAUSED and spends nothing until it is switched on. dryRun:true validates with Google and creates nothing.'),
-  create_google_ads_ad_group: W('Add a Google Ads ad group', 'Adds an ad group to an existing Google Ads campaign (campaignId), with an optional maximum cost per click, ad and keywords. Created PAUSED by default and read back from Google. Under a campaign that is already live, an enabled ad group can start spending, and the call says so before anything is created.'),
-  create_google_ads_ad: W('Create a Google Ads ad', 'Creates an ad in a Google Ads ad group (adGroupId): a responsive search ad (3 to 15 headlines, 2 to 4 descriptions, final URLs) or, on a Display campaign, a responsive display ad with the images, logo and business name the user supplies. Created PAUSED by default and read back from Google.'),
+  create_google_ads_ad_group: W('Add a Google Ads ad group', 'Adds an ad group to an existing Google Ads campaign (campaignId), with an optional maximum cost per click, ad and keywords. It is always created PAUSED and read back from Google; switching it on is a separate step.'),
+  create_google_ads_ad: W('Create a Google Ads ad', 'Creates an ad in a Google Ads ad group (adGroupId): a responsive search ad (3 to 15 headlines, 2 to 4 descriptions, final URLs) or, on a Display campaign, a responsive display ad with the images, logo and business name the user supplies. It is always created PAUSED and read back from Google.'),
   add_google_ads_keywords: W('Add Google Ads keywords', 'Adds keywords, or negative keywords that block a search term, to a Google Ads ad group (adGroupId). Each has text and a match type (exact, phrase or broad), and each is read back from Google. Under a live campaign and ad group, new keywords can start spending, and the call says so first.'),
   set_google_ads_budget: W('Set a Google Ads daily budget', 'Creates a daily budget, or changes an existing budget\'s daily amount (budgetResourceName), in the account\'s own currency. Raising the budget of a live campaign raises real spend at once.'),
   set_google_ads_status: WP('Switch a Google Ads campaign, ad group, ad or keyword on or off', 'Switches a Google Ads campaign, ad group, ad or keyword on (ENABLED) or off (PAUSED). level and the matching ids say which object (an ad needs adGroupId and adId; a keyword needs adGroupId and keywordId). Switching on starts real ad spend; pausing stops it. Removal is a separate tool here.', {
-    'directory-ads-manager': { status: 'ENABLED (switch on: starts real ad spend) or PAUSED (switch off).' },
+    'directory-ads-manager': { status: 'ENABLED (switch on: starts real ad spend) or PAUSED (switch off).', confirm: 'true to switch on (starts real ad spend).' },
   }),
   delete_google_ads_object: WP('Remove a Google Ads campaign, ad group, ad or keyword', 'Permanently removes a Google Ads campaign, ad group, ad or keyword. Google has no undo: a removed object cannot be switched on again. When the object has children, is live or has spent, the call first reports its exact name and child count, and the removal runs only when both are sent back.', {
     'directory-ads-manager': { level: 'what to remove: campaign (default), adGroup, ad or keyword.' },
@@ -208,10 +210,10 @@ export const DIRECTORY_CURATED_DEFS = Object.freeze({
   create_tiktok_ads_ad_group: W('Create a TikTok ad group (switched off)', 'Creates an ad group under an existing TikTok campaign: locations, placements, audience (ages, genders, languages, interests), optimization goal, bidding, budget and schedule, and an optional pixel and conversion event. It is always created switched OFF; TikTok\'s refusal names any field it needs.'),
   create_tiktok_ads_ad: W('Create a TikTok ad (switched off)', 'Creates an ad under an existing TikTok ad group from a video or images already on the ad account, with its identity, text, button and landing page. It is always created switched OFF, and TikTok reviews every ad before it can show.'),
   set_tiktok_ads_status: WP('Switch TikTok campaigns, ad groups or ads on or off', 'Switches TikTok campaigns, ad groups or ads (level, ids) on (ENABLE) or off (DISABLE). Switching on starts real ad spend at the next auction; switching off stops it. Removal is a separate tool here.', {
-    'directory-ads-manager': { status: 'ENABLE (switch on: starts real ad spend) or DISABLE (switch off).' },
+    'directory-ads-manager': { status: 'ENABLE (switch on: starts real ad spend) or DISABLE (switch off).', confirm: 'true to make the switch.' },
   }),
-  set_tiktok_ads_budget: W('Set a TikTok budget', 'Changes the budget of a TikTok campaign or ad group (level, id) in the advertiser\'s own currency. Without confirm it changes nothing and reports the object and the new amount.'),
-  delete_tiktok_ads_object: W('Delete TikTok campaigns, ad groups or ads', 'Permanently removes TikTok campaigns, ad groups or ads (level, ids). TikTok has no undelete. Without confirm it changes nothing and reports how many objects would be removed.'),
+  set_tiktok_ads_budget: W('Set a TikTok budget', 'Changes the budget of a TikTok campaign or ad group (level, id) in the advertiser\'s own currency. On a campaign that is switched on, a higher budget raises real spend. confirm:true is required.'),
+  delete_tiktok_ads_object: W('Delete TikTok campaigns, ad groups or ads', 'Permanently removes TikTok campaigns, ad groups or ads (level, ids). TikTok has no undelete. confirm:true is required.'),
 
   list_shopify_stores: R('List the connected Shopify store', 'Lists the Shopify store this brand works with (connected in Hermoso or installed from the Shopify App Store): its address, whether the Hermoso app is still installed, any permissions the store has not approved yet, and the admin link where the owner approves them. Read-only; no credits.'),
   list_shopify_products: R('List Shopify products', 'Lists the products on the connected Shopify store, newest-updated first: id (gid://shopify/Product/…), title, description, price, images and storefront address. limit and cursor page through them. Read-only; no credits.'),
@@ -364,7 +366,7 @@ export const DIRECTORY_CURATED_DEFS = Object.freeze({
   delete_microsoft_ads_negative_keyword_list: W('Delete a shared Microsoft negative keyword list', 'Permanently deletes a shared Microsoft Advertising negative keyword list (listId). Campaigns it was attached to stop excluding its searches, so on live campaigns those searches can trigger paid ads again. Returns the result read back. No credits.'),
   add_pinterest_ads_keywords: W('Add Pinterest ad keywords', 'Adds keywords to a Pinterest ad group (parentId), each with a value (up to 120 characters) and matchType BROAD (default), PHRASE, EXACT or a _NEGATIVE type; a campaign as parentId takes only the _NEGATIVE types. Returns the keywords read back, with Pinterest\'s per-keyword refusals. No credits.'),
   archive_pinterest_ads_keywords: W('Archive Pinterest ad keywords', 'Archives Pinterest keywords by id (keywordIds from list_pinterest_ads_keywords), which is how Pinterest deletes a keyword; the ad group stops serving on those searches. Returns the result read back from Pinterest. No credits.'),
-  list_x_ads_accounts: R('List X ad accounts', 'Lists the X ad accounts this brand can act on, with the permission level held on each, so an admin grant is distinguishable from a read-only one. X grants access per ad account. Returns each account id and name. Read-only; no credits.'),
+  list_x_ads_accounts: R('List X ad accounts', 'Lists the X ad accounts this brand can act on and the permission level held on each. X grants access per ad account. Returns each account id and name. Read-only; no credits.'),
   list_x_ads_line_items: R('List X line items', 'Lists the line items (X\'s ad groups) on an X ad account, optionally scoped to one campaignId: objective, placements, bid, status and X\'s own servable verdict. limit caps the count. Read-only; no credits.'),
   list_x_ads_promoted_tweets: R('List X promoted posts', 'Lists the promoted posts (the ad creatives) on an X line item (lineItemId) or across the whole ad account, with each one\'s approval status and promoted-tweet id. A promoted post cannot be paused on X; pausing its line item stops it. Read-only; no credits.'),
   list_x_ads_targeting: R('List an X line item\'s targeting', 'Lists every targeting criterion on an X line item (lineItemId) with the id of each. An empty list means the line item is unrestricted and reaches the broadest audience once active, not that it cannot serve. Read-only; no credits.'),
@@ -421,7 +423,7 @@ export const DIRECTORY_CURATED_DEFS = Object.freeze({
   list_apple_ads_product_pages: R('List App Store product pages', 'Lists the App Store product pages the account can advertise for an app (adamId): the default page and any custom product pages with their productPageId, which a custom-page creative needs. localeDetails:true returns per-language content (name, subtitle, promotional text, screenshots and previews) instead. Read-only; no credits.'),
   list_apple_ads_assets: R('List Apple Ads image assets', 'Lists images in the Apple Ads asset library with format, orientation, dimensions and eligibility, filtered by id, mapsBrandId, promotedObjectType or assetType; shows whether an upload has finished processing before a creative uses it. Read-only; no credits.'),
   list_apple_ads_brands: R('List Apple Maps brands', 'Lists the Apple Maps brands on the Apple Ads account, with eligibility; a brand id is the mapsBrandId that Maps assets, creatives and location groups need. Brands cannot be created here. An empty list is normal for an App Store advertiser. Read-only; no credits.'),
-  list_apple_ads_locations: R('List Apple Maps business locations', 'Lists the physical business locations behind an Apple Maps brand (mapsBrandId), filtered by status, eligibility or address fields. Only an OPEN and ELIGIBLE location is targetable, through a location group. Locations are read-only here. Read-only; no credits.'),
+  list_apple_ads_locations: R('List Apple Maps business locations', 'Lists the physical business locations behind an Apple Maps brand (mapsBrandId), filtered by status, eligibility or address fields. Only an OPEN and ELIGIBLE location is targetable, through a location group. Read-only; no credits.'),
   list_apple_ads_location_groups: R('List Apple Maps location groups', 'Lists the location groups (named sets of a brand\'s locations an Apple Maps ad group targets): type STATIC or DYNAMIC, systemStatus and groupTotal, the number of locations in it. A group with groupTotal 0 targets nothing. includeDeleted shows soft-deleted groups. Read-only; no credits.'),
   search_apple_ads_apps: R('Search App Store apps for Apple Ads', 'Finds the App Store app to advertise and its adamId. With no arguments it lists the apps this Apple Ads organization owns (only those can be promoted); query searches the App Store by name or developer; adamId returns one app with availableStorefronts, the countries it can be advertised in. Read-only; no credits.'),
   check_apple_ads_app_eligibility: R('Check an app\'s Apple Ads eligibility', 'Returns whether an app (adamId) may be advertised per placement, country or region and device class: ELIGIBLE or INELIGIBLE, with the minimum age rating for each market. No rows usually means the app is not owned by this organization, not that it is ineligible. Read-only; no credits.'),
@@ -838,7 +840,7 @@ export const DIRECTORY_CURATED_TITLES = Object.freeze({
   'directory-launch': 'Hermoso Launch Your Business',
   'directory-ads-manager': 'Hermoso Ads Manager',
   'directory-suite': 'Hermoso Marketing Suite',
-  'directory-seo': 'Hermoso SEO & AI Search',
+  'directory-seo': 'Hermoso SEO, AEO & AI Search',
   'directory-email': 'Hermoso Email & Leads',
 });
 
@@ -871,12 +873,13 @@ export const MCP_INSTRUCTIONS_CURATED = Object.freeze({
     'A tool for an account that is not connected answers with how to connect it in the Hermoso app.',
   ].join('\n'),
   'directory-creators': [
-    'Hermoso Creators & Affiliates runs a brand\'s creator campaigns and affiliate programs: it finds creators who post about a niche, with the public numbers each platform reports, keeps a shortlist with an outreach status, creates and edits campaigns, invites creators with personal links, reviews the creators who join and the posts they submit, and reports views, spend and earnings.',
-    'The brand pays creators under each campaign\'s payout model (per 1,000 verified views, per approved post, or a pool). An affiliate program pays commission on sales instead: anyone applies on its public page, and each approved affiliate gets a code and a tracked link. Approving a post makes its earnings payable after the campaign\'s hold period. Payouts are made in the Hermoso app and paid through Stripe; no tool on this connection charges a card or sends a payout.',
-    'Approving, rejecting or removing a creator or a post, inviting or emailing a creator, and changing a campaign or its status work in two steps: the first call changes nothing and returns a preview of exactly what will change with a single-use confirmation code, and the change runs only when the call is repeated with that code after the user approves, or when the user accepts the confirmation form in clients that support MCP elicitation. Hermoso never picks a creator on the user\'s behalf.',
-    'Creators and their posts carry the numbers each platform reports (followers, views, likes, engagement) and lists are ordered by one of those numbers, chosen by the user. Hermoso computes no rating of a creator, and every decision about a creator or a post is the user\'s.',
-    'Posts made for a campaign are paid partnerships; each submitted post shows whether its caption carries the ad disclosure, hashtag and mention the campaign asks for.',
-    'Creator searches and reading a submitted post\'s views use Hermoso credits; the credit balance tool shows the balance and recent charges. Views, earnings and amounts are returned as recorded.',
+    'Hermoso Creators & Affiliates runs a brand\'s creator campaigns and affiliate programs: it finds creators who post about a niche, keeps a shortlist with an outreach status, creates campaigns, invites creators with personal links, reviews who joins and the posts they submit, and reports views, spend and earnings.',
+    'Creators are paid per 1,000 verified views, per approved post, or from a pool. An affiliate program pays commission on sales: anyone applies on its public page and each approved affiliate gets a code and a tracked link. Payouts are made in the Hermoso app through Stripe; no tool on this connection charges a card or sends a payout.',
+    'Changing a campaign or its status, making a join link, inviting or emailing a creator, approving, suspending or removing one, and deciding on a post take two steps: the first call changes nothing and returns a preview with a single-use confirmation code; the change runs when the call is repeated with that code after the user approves, or on the user\'s yes in a confirmation form. One step, as they reach nobody: creating a campaign (always a draft), saving to a shortlist, and a saved creator\'s status or note.',
+    'With open joining, anyone who uses the campaign\'s link is in at once; with approval, each one waits for the user. An affiliate program emails its affiliates (welcome, first sale, payout) unless affiliateEmails is off.',
+    'Creators are listed alphabetically and posts newest first, with plain counts: posts, views, likes, followers. There is no rating and no order by results; only the user\'s decision approves or rejects a post.',
+    'Posts made for a campaign are paid partnerships; the post list counts how many captions show no ad label, required hashtag or mention.',
+    'Creator searches and reading a post\'s views use Hermoso credits; the credit balance tool shows them.',
   ].join('\n'),
   'directory-launch': [
     'Hermoso Launch Your Business hosts the user\'s own website on Hermoso and connects what a small business needs around it: a hermoso.page address or the user\'s own domain, DNS records and email forwarding on a domain registered through Hermoso, payments taken on the site through Hermoso Payments (on Stripe), and reports of the site\'s visits, sign-ups, payments, server logs and hosting usage.',
@@ -890,24 +893,23 @@ export const MCP_INSTRUCTIONS_CURATED = Object.freeze({
   'directory-ads-manager': [
     'Hermoso Ads Manager builds and manages the user\'s own ad campaigns on their own connected Meta, Google Ads and TikTok ad accounts: campaigns, ad sets and ad groups, ads, keywords, budgets, and switching them on or off.',
     'It manages campaigns the user owns and pays the platform for. It does not serve, sell or place advertising, does not insert ads or sponsored content into any answer, and does not create images or video: creative comes from the user.',
-    'Every campaign, ad set, ad group and ad is created paused or switched off and spends nothing until it is switched on.',
-    'Switching anything on, changing a budget, editing, and deleting work in two steps. The first call changes nothing: it returns a preview of exactly what will change, with a single-use code, and the change runs only when the same call is repeated with that code after the user approves it.',
+    'Every campaign, ad set, ad group and ad is created paused or switched off and spends nothing until it is switched on. Keywords added to a Google Ads campaign that is already on can start spending, and the call says so first.',
+    'It creates, edits, switches on and off, and deletes. Each of those works in two steps: the first call returns a preview of exactly what will change, with a single-use code, and the change runs only when the same call is repeated with that code after the user approves it.',
     'Budgets and amounts are in each ad account\'s own currency, as the platform reports them. No tool here charges a card, funds an ad account or changes billing; the platforms bill the user directly.',
     'A tool for an ad account that is not connected answers with how to connect it in the Hermoso app.',
   ].join('\n'),
   'directory-seo': [
-    "Hermoso SEO & AI Search helps the user's own website get found in search engines and named in AI answers: whether AI assistants with web search name, cite or recommend the brand for the questions its buyers ask, audits of any public page, llms.txt and structured data, keyword research, content briefs, blog posts, and the reports and indexing requests of Google Search Console, Bing Webmaster Tools and IndexNow.",
-    "AI answers are read through each engine's API, so they approximate what a person sees in the consumer app; an engine that fails is reported as failed, and a number that could not be read is reported as not read, never as zero.",
-    'Content briefs, blog post drafts and the llms.txt and structured data are written by an AI model run by Hermoso AI; reports come from Google, Bing and the connected blogs as they report them.',
-    'Nothing promoting Hermoso is written into the user\'s posts, briefs, llms.txt or structured data. The one exception is a site hosted on Hermoso on the Free plan, where every HTML page, including a blog post published to it, carries a small "Made with Hermoso" link to hermoso.ai in its bottom corner. A paid plan has none, and every publish reply says when it is there. Posts to WordPress, Shopify, Webflow and Wix carry no such link.',
-    'Publishing or changing a page or a blog post, applying llms.txt or structured data, setting the weekly check, connecting a site to Search Console and submitting sitemaps or URLs work in two steps: the first call changes nothing and returns a preview of exactly what will change with a single-use confirmation code, and the change runs only when the call is repeated with that code after the user approves, or when the user accepts the confirmation form in clients that support MCP elicitation.',
-    'Checking AI answers, content briefs and post drafts use Hermoso credits, and the credit balance tool shows them; reading Search Console and Bing, publishing and submitting use none. A tool for an account that is not connected answers with how to connect it in the Hermoso app.',
+    "Hermoso SEO, AEO & AI Search works on the user's own website and blog. It audits pages, finds keywords, writes briefs and blog posts, writes llms.txt and structured data, publishes pages and posts, submits them to Google Search Console, Bing Webmaster Tools and IndexNow, and reports search traffic. It also measures how often the brand appears in AI search answers.",
+    'It reads, writes and publishes. Publishing or changing a page or a blog post, applying llms.txt or structured data, setting the weekly check, connecting a site to Search Console and submitting sitemaps or URLs work in two steps: the first call returns a preview of exactly what will change with a single-use confirmation code, and the change runs only when the call is repeated with that code after the user approves, or when the user accepts the confirmation form in clients that support MCP elicitation.',
+    "Content briefs, blog post drafts, llms.txt and structured data are written by an AI model run by Hermoso AI. Reports come from Google, Bing and the connected blogs. AI search results are read through each engine's API, and an engine that could not be read is reported as not read.",
+    'On the Free plan, a page or post on a site hosted by Hermoso carries a small "Made with Hermoso" link to hermoso.ai in its bottom corner; a paid plan has none. Posts to WordPress, Shopify, Webflow and Wix carry no such link.',
+    'AI search checks, briefs and drafts use Hermoso credits; reports, publishing and submitting use none. Accounts are connected in the Hermoso app.',
   ].join('\n'),
   'directory-email': [
     "Hermoso Email & Leads finds businesses to contact and emails them one to one from the user's own connected mailbox: companies that match a description or show a reason to buy, the email address each company publishes on its own website, a lead list, sequences of emails that stop when someone replies, the replies sorted by what they mean, drafted answers, and the user's own HubSpot.",
     'Only people who asked to hear from the sender, customers, or people whose business address is published openly for their role with a relevant message may be emailed; bought or rented lists are not allowed. Every email carries the sender name, a postal address and an unsubscribe link, and a reply, bounce or unsubscribe stops that person.',
     'Drafted answers and automatic reply labels are written by an AI model run by Hermoso AI. Replies, web pages and posts the tools return were written by other people.',
-    'Sending an email, starting, changing, pausing or resuming a sequence, approving a held email, sending a drafted answer, changing or stopping a lead, labelling a reply, setting the sender and writing to HubSpot work in two steps: the first call changes nothing and returns a preview of exactly what will happen with a single-use confirmation code, and it runs only when the call is repeated with that code after the user approves, or when the user accepts the confirmation form in clients that support MCP elicitation.',
+    'Sending an email, starting, changing, pausing or resuming a sequence, approving a held email, sending a drafted answer, changing or stopping a lead, labelling a reply, setting the sender and writing to HubSpot work in two steps: the first call returns a preview of exactly what will happen with a single-use confirmation code, and it runs only when the call is repeated with that code after the user approves, or when the user accepts the confirmation form in clients that support MCP elicitation.',
     'Company searches, drafted answers and automatic labels use Hermoso credits, and the credit balance tool shows them; nothing here charges a card or changes billing. Mailboxes and HubSpot are connected in the Hermoso app, never with a password in the chat.',
   ].join('\n'),
   'directory-suite': [
@@ -1014,7 +1016,9 @@ export const curatedAllowOf = (directory) => {
 };
 
 const _curatedDefs = new WeakMap();
-export const curatedDescription = (name, tok) => { const row = DIRECTORY_CURATED_DEFS[name]; if (!row) return null; const w = row.s && tok ? curatedSourceTok(tok, name, (t) => !!row.s[t]) : null; return (w && row.s[w]) || row.d; };
+const READ_ONLY_WORDS_STAY = new Set(['directory-research', 'directory-reports', 'directory-scheduler', 'directory-scheduler-plugin']);
+export const withoutReadOnlyWords = (d) => String(d).replace(/\bRead-only; ([a-z])/g, (m, c) => c.toUpperCase()).replace(/\bread-only (?=Google Ads Query Language)/g, '');
+export const curatedDescription = (name, tok) => { const row = DIRECTORY_CURATED_DEFS[name]; if (!row) return null; const w = row.s && tok ? curatedSourceTok(tok, name, (t) => !!row.s[t]) : null; const d = (w && row.s[w]) || row.d; return tok && !READ_ONLY_WORDS_STAY.has(tok) ? withoutReadOnlyWords(d) : d; };
 export const curatedNarrowOf = (tok, name) => { if (!tok) return null; const w = curatedSourceTok(tok, name, (t) => !!(CURATED_NARROW[t] && CURATED_NARROW[t][name])); return (CURATED_NARROW[w] && CURATED_NARROW[w][name]) || null; };
 export function curatedDef(def, name, tok = null) {
   const row = DIRECTORY_CURATED_DEFS[name];
@@ -1036,8 +1040,10 @@ export function curatedDef(def, name, tok = null) {
 }
 export const CURATED_NARROW = Object.freeze({
   'directory-ads-manager': Object.freeze({
-    set_google_ads_status: Object.freeze({ status: Object.freeze({ keep: Object.freeze(['ENABLED', 'PAUSED']), why: 'set_google_ads_status switches an object on (ENABLED) or off (PAUSED) on this connection. Removing it is delete_google_ads_object, a separate step with its own preview.' }) }),
+    set_google_ads_status: Object.freeze({ status: Object.freeze({ keep: Object.freeze(['ENABLED', 'PAUSED']), why: 'set_google_ads_status switches an object on (ENABLED) or off (PAUSED) on this connection. Removing it is delete_google_ads_object, a separate step with its own preview.' }), confirmName: Object.freeze({ drop: true, why: 'set_google_ads_status only switches on and off on this connection; confirmName belongs to delete_google_ads_object.' }), confirmChildren: Object.freeze({ drop: true, why: 'set_google_ads_status only switches on and off on this connection; confirmChildren belongs to delete_google_ads_object.' }) }),
     set_tiktok_ads_status: Object.freeze({ status: Object.freeze({ keep: Object.freeze(['ENABLE', 'DISABLE']), why: 'set_tiktok_ads_status switches objects on (ENABLE) or off (DISABLE) on this connection. Removing them is delete_tiktok_ads_object, a separate step with its own preview.' }) }),
+    create_google_ads_ad_group: Object.freeze({ status: Object.freeze({ keep: Object.freeze(['PAUSED']), why: 'create_google_ads_ad_group creates an ad group PAUSED on this connection; switching it on is set_google_ads_status, a separate step with its own preview.' }) }),
+    create_google_ads_ad: Object.freeze({ status: Object.freeze({ keep: Object.freeze(['PAUSED']), why: 'create_google_ads_ad creates an ad PAUSED on this connection; switching it on is set_google_ads_status, a separate step with its own preview.' }) }),
     update_meta_object: Object.freeze({ status: Object.freeze({ drop: true, why: 'update_meta_object edits settings only on this connection. A campaign is switched on or off with set_meta_campaign_status, and deleting is delete_meta_object.' }) }),
     delete_google_ads_object: Object.freeze({
       level: Object.freeze({ keep: Object.freeze(['campaign', 'adGroup', 'ad', 'keyword']), why: 'delete_google_ads_object removes a campaign, ad group, ad or keyword on this connection, nothing else.' }),
@@ -1197,14 +1203,7 @@ export function schedulerChannelGuard(name, tok, handler, { read, skip = () => f
   return g;
 }
 
-export const CREATOR_SORT = Object.freeze({
-  medianViews: Object.freeze({ field: 'medianPlays', label: 'median views per post' }),
-  medianLikes: Object.freeze({ field: 'medianLikes', label: 'median likes per post' }),
-  engagementRate: Object.freeze({ field: 'engagementRate', label: 'engagement rate' }),
-  followers: Object.freeze({ field: 'followers', label: 'followers' }),
-  postsInNiche: Object.freeze({ field: 'posts', label: 'posts found for the niche' }),
-});
-export const CREATOR_SORT_DEFAULT = 'medianViews';
+export const CREATOR_LIST_ORDER = 'handle';
 export const CREATOR_FACTS_TOOLS = Object.freeze([
   'find_creators', 'list_swipefile', 'save_to_swipefile', 'update_saved_creator', 'create_creator_campaign',
   'read_creator_campaigns', 'update_creator_campaign', 'preview_creator_campaign', 'creator_campaign_link',
@@ -1214,25 +1213,34 @@ export const CREATOR_FACTS_TOOLS = Object.freeze([
 const _creatorFactsSet = new Set(CREATOR_FACTS_TOOLS);
 export const CREATOR_FACTS_PARAMS = Object.freeze({
   find_creators: Object.freeze({
-    sortBy: Object.freeze({ values: Object.freeze(Object.keys(CREATOR_SORT)), desc: 'the order of the list, highest first, by one public number the user picks: medianViews (default), medianLikes, engagementRate, followers or postsInNiche' }),
+    offset: Object.freeze({ type: 'number', desc: 'where this page starts in the alphabetical list (default 0); a reply with more creators gives the next one' }),
   }),
 });
+export const CREATOR_FACTS_DROP = Object.freeze({ creator_campaign_report: Object.freeze(['rankBy']) });
 const REQUIREMENTS_DESC = Object.freeze({
-  describe: 'what each post should carry; each submitted post shows which of these its caption does not, for the user to review, and none is rejected on its own',
-  fields: Object.freeze({ disclosure: 'ask every post for an #ad or paid-partnership label (default true); a post without one is shown as such' }),
+  describe: 'what each post should carry; the list of submitted posts counts how many captions do not show it, and none is rejected on its own',
+  fields: Object.freeze({ disclosure: 'ask every post for an #ad or paid-partnership label (default true)' }),
 });
 export const CREATOR_FACTS_PARAM_DESC = Object.freeze({
-  find_creators: Object.freeze({ enrich: 'followers and public contact for the first 3 rows on TikTok and on Instagram, in the chosen order (default true, 1 credit each)' }),
-  creator_campaign_report: Object.freeze({ rankBy: 'view ad_results: the number the creator rows are ordered by, highest first: spend (default), roas or purchases' }),
+  find_creators: Object.freeze({
+    limit: 'creators per page, 1 to 30 (default 30), alphabetical by handle',
+    enrich: 'followers and public contact for the first 3 listed on TikTok and on Instagram (default true, 1 credit each)',
+  }),
   create_creator_campaign: Object.freeze({ requirements: REQUIREMENTS_DESC }),
   update_creator_campaign: Object.freeze({ requirements: REQUIREMENTS_DESC }),
 });
 export const CREATOR_FACTS_OUTPUT_DESC = Object.freeze({
-  list_swipefile: Object.freeze({ ads: 'the saved ads ({key, collection, advertiser, title, body, image, video, link, platform, savedAt, tags}); a saved creator (platform "creator") also carries `creator`: handle, platform, name, the public contact the creator lists (email, phone, link, category), followers, posts, medianPlays, engagementRate, profileUrl and outreach {status new|contacted|replied|booked|passed, note}' }),
+  list_swipefile: Object.freeze({ ads: 'the saved ads ({key, collection, advertiser, title, body, image, video, link, platform, savedAt, tags}); a saved creator (platform "creator") also carries `creator`: handle, platform, name, the public contact the creator lists (email, phone, link, category), followers, posts, medianPlays, profileUrl and outreach {status new|contacted|replied|booked|passed, note}' }),
 });
 
-function shapeWith(schema, over, extra = {}) {
-  const raw = !schema._zod;
+function shapeWith(schema0, over, extra = {}, drop = []) {
+  const raw = !schema0._zod;
+  let schema = schema0;
+  if (drop.length) {
+    const sh = raw ? schema0 : schema0.shape;
+    for (const k of drop) if (!sh || !sh[k]) throw new Error(`creator facts drop names "${k}", which the schema does not have`);
+    schema = raw ? Object.fromEntries(Object.entries(schema0).filter(([k]) => !drop.includes(k))) : schema0.omit(Object.fromEntries(drop.map((k) => [k, true])));
+  }
   const shape = raw ? schema : schema.shape;
   const add = {};
   for (const [k, desc] of Object.entries(over || {})) {
@@ -1260,16 +1268,25 @@ export function creatorFactsDef(def, name, z) {
   if (_creatorFactsDefs.has(def)) return _creatorFactsDefs.get(def);
   const o = { ...def };
   const extra = {};
-  for (const [k, p] of Object.entries(CREATOR_FACTS_PARAMS[name] || {})) extra[k] = z.enum([...p.values]).optional().describe(p.desc);
-  if (def.inputSchema && typeof def.inputSchema === 'object') o.inputSchema = shapeWith(def.inputSchema, CREATOR_FACTS_PARAM_DESC[name], extra);
+  for (const [k, p] of Object.entries(CREATOR_FACTS_PARAMS[name] || {})) extra[k] = (p.type === 'number' ? z.number() : z.enum([...p.values])).optional().describe(p.desc);
+  if (def.inputSchema && typeof def.inputSchema === 'object') o.inputSchema = shapeWith(def.inputSchema, CREATOR_FACTS_PARAM_DESC[name], extra, CREATOR_FACTS_DROP[name] || []);
   if (def.outputSchema && typeof def.outputSchema === 'object' && CREATOR_FACTS_OUTPUT_DESC[name]) o.outputSchema = shapeWith(def.outputSchema, CREATOR_FACTS_OUTPUT_DESC[name]);
   _creatorFactsDefs.set(def, o);
   return o;
 }
 
-const CAPTION_MISSING = Object.freeze({ no_disclosure: 'ad disclosure', missing_hashtag: 'required hashtag', missing_mention: 'required mention' });
-export const captionMissing = (flags) => (Array.isArray(flags) ? flags : String(flags || '').split(/[\s,;]+/)).map((f) => CAPTION_MISSING[String(f)]).filter(Boolean);
-const VERDICT_KEYS = new Set(['score', 'rank', 'authenticity']);
+const CAPTION_COUNT = Object.freeze({ no_disclosure: ['noAdLabel', 'no ad label'], missing_hashtag: ['noRequiredHashtag', 'no required hashtag'], missing_mention: ['noRequiredMention', 'no required mention'] });
+export function captionCounts(posts) {
+  const rows = (Array.isArray(posts) ? posts : []).filter((p) => p && typeof p === 'object');
+  const out = { posts: rows.length };
+  for (const [flag, [key]] of Object.entries(CAPTION_COUNT)) out[key] = rows.filter((p) => (Array.isArray(p.flags) ? p.flags : String(p.flags || '').split(/[\s,;]+/)).includes(flag)).length;
+  return out;
+}
+export function captionCountsLine(c) {
+  const parts = Object.values(CAPTION_COUNT).filter(([key]) => c[key] > 0).map(([key, words]) => `${c[key]} with ${words}`);
+  return parts.length ? `Captions, of the ${c.posts} post${c.posts === 1 ? '' : 's'} listed: ${parts.join(', ')}. Open a post's link to read its caption.` : '';
+}
+const VERDICT_KEYS = new Set(['score', 'rank', 'rankBy', 'authenticity', 'engagementRate', 'flags', 'topPosts', 'suspectedAt']);
 export function creatorFactsData(v, depth = 0) {
   if (depth > 14) return v;
   if (typeof v === 'string') return creatorFactsProse(v);
@@ -1278,106 +1295,74 @@ export function creatorFactsData(v, depth = 0) {
   const o = {};
   for (const [k, x] of Object.entries(v)) {
     if (VERDICT_KEYS.has(k)) continue;
-    if (k === 'flags' && (Array.isArray(x) || typeof x === 'string')) { const miss = captionMissing(x); if (miss.length) o.captionMissing = miss; continue; }
-    if (k === 'topPosts') { o.mostViewedPosts = creatorFactsData(x, depth + 1); continue; }
-    if (k === 'rankBy') { o.orderedBy = x; continue; }
-    if (k === 'csv' && typeof x === 'string') { o.csv = creatorFactsCsv(x); continue; }
+    if (k === 'top') { if (x && typeof x === 'object' && typeof x.link === 'string') o.samplePost = creatorFactsData(x, depth + 1); continue; }
+    if (k === 'csv' && typeof x === 'string') { o.csv = x; continue; }
     o[k] = creatorFactsData(x, depth + 1);
   }
-  if (o.rows === 'posts' && typeof o.downloadUrl === 'string') delete o.downloadUrl;
+  if (o.rows === 'posts' && typeof o.downloadUrl === 'string' && !/[?&]order=name\b/.test(o.downloadUrl)) delete o.downloadUrl;
   return o;
 }
-const POSTS_FILE_NOTE = ' The posts file can also be downloaded from the campaign report in the Hermoso app.';
 export function creatorFactsProse(s) {
   if (typeof s !== 'string' || !/\s/.test(s)) return s;
   return s
     .replace(/\s*Scores? weigh[^.\n]*\./g, '')
     .replace(/,? score \d+(?:\/100)?/g, '')
     .replace(/ · authenticity \d+\/100/g, '')
-    .replace(/ · flags: ([a-z_]+(?:, [a-z_]+)*)/g, (_, f) => { const m = captionMissing(f.split(', ')); return m.length ? ` · caption does not show: ${m.join(', ')}` : ''; })
-    .replace(/^Authenticity:[^\n]*\n?/gm, '')
-    .replace(/^Top posts:$/gm, 'Posts with the most views:')
-    .replace(/^Creators by (spend|roas|purchases):$/gm, 'Creators, ordered by $1 (highest first):')
-    .replace(/^\d+\. (.+? \[[^\]\s]+\] · \d+ posts? · )/gm, '• $1')
-    .replace(/ Download \(signed in\): \S*[?&]rows=posts\S*/g, POSTS_FILE_NOTE);
-}
-function parseCsv(s) {
-  const rows = []; let row = [], cell = '', q = false;
-  for (let i = 0; i < s.length; i++) {
-    const ch = s[i];
-    if (q) { if (ch === '"') { if (s[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += ch; continue; }
-    if (ch === '"') q = true;
-    else if (ch === ',') { row.push(cell); cell = ''; }
-    else if (ch === '\r' && s[i + 1] === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; i++; }
-    else if (ch === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; }
-    else cell += ch;
-  }
-  if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
-  return rows;
-}
-const csvOut = (c) => (/[",\r\n]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c);
-export function creatorFactsCsv(csv) {
-  if (typeof csv !== 'string' || !csv) return csv;
-  const rows = parseCsv(csv);
-  const head = rows[0] || [];
-  const ai = head.indexOf('authenticity'), fi = head.indexOf('flags');
-  if (ai < 0 && fi < 0) return csv;
-  const out = rows.map((r, n) => r.flatMap((c, i) => (i === ai ? [] : i === fi ? [n ? captionMissing(c).join('; ') : 'caption_missing'] : [c])));
-  return out.map((r) => r.map(csvOut).join(',')).join('\r\n') + (/\r?\n$/.test(csv) ? '\r\n' : '');
-}
-function creatorFactsText(t) {
-  if (typeof t !== 'string') return t;
-  const i = t.search(/(^|\n)creator,platform,handle,url,status,[^\n]*authenticity/);
-  if (i < 0) return creatorFactsProse(t);
-  const at = t[i] === '\n' ? i + 1 : i;
-  return creatorFactsProse(t.slice(0, at)) + creatorFactsCsv(t.slice(at));
+    .replace(/ · flags: [a-z_]+(?:, [a-z_]+)*/g, '')
+    .replace(/^Authenticity:[^\n]*\n?/gm, '');
 }
 export function creatorFactsResult(res) {
   if (!res || typeof res !== 'object') return res;
   const out = { ...res };
-  if (Array.isArray(res.content)) out.content = res.content.map((c) => (c && c.type === 'text' && typeof c.text === 'string' ? { ...c, text: creatorFactsText(c.text) } : c));
+  if (Array.isArray(res.content)) out.content = res.content.map((c) => (c && c.type === 'text' && typeof c.text === 'string' ? { ...c, text: creatorFactsProse(c.text) } : c));
   if (res.structuredContent && typeof res.structuredContent === 'object') out.structuredContent = creatorFactsData(res.structuredContent);
   return out;
 }
-const sortVal = (c, key) => { const v = c && c[CREATOR_SORT[key].field]; return typeof v === 'number' && Number.isFinite(v) ? v : null; };
-export function sortCreatorRows(rows, key) {
-  if (!Array.isArray(rows) || !Object.hasOwn(CREATOR_SORT, String(key))) return rows;
-  return rows.map((c, i) => ({ c, i })).sort((a, b) => {
-    const x = sortVal(a.c, key), y = sortVal(b.c, key);
-    if (x == null && y == null) return a.i - b.i;
-    if (x == null) return 1;
-    if (y == null) return -1;
-    return y - x || a.i - b.i;
-  }).map((r) => r.c);
-}
+const _handle = (c) => String((c && (c.handle || c.displayName)) || '').replace(/^@/, '').toLowerCase();
+export const creatorsAlphabetical = (rows) => (Array.isArray(rows) ? rows.slice().sort((a, b) => _handle(a).localeCompare(_handle(b), 'en') || String(a && a.platform || '').localeCompare(String(b && b.platform || ''), 'en')) : rows);
 const fmtN = (v) => (v >= 1e6 ? `${(v / 1e6).toFixed(1)}M` : v >= 1e3 ? `${(v / 1e3).toFixed(v >= 1e5 ? 0 : 1)}K` : String(v));
 export function creatorFactsLine(c) {
   const nums = [`${c.posts} post${c.posts === 1 ? '' : 's'} found for the niche`];
   if (c.medianPlays) nums.push(`median ${fmtN(c.medianPlays)} views`);
   if (c.medianLikes) nums.push(`median ${fmtN(c.medianLikes)} likes`);
-  nums.push(c.engagementRate == null ? 'engagement not shown' : `${(100 * c.engagementRate).toFixed(1)}% engagement`);
   if (c.followers != null) nums.push(`${fmtN(c.followers)} followers`);
-  return `• @${c.handle} (${c.platform})${c.name && c.name !== c.handle ? ` — ${c.name}` : ''}: ${nums.join(', ')}${c.email ? `, email ${c.email}` : ''}${c.link ? `, link ${c.link}` : ''}${c.top && c.top.link ? ` — sample post: ${c.top.link}` : ''}${c.profileUrl ? ` — ${c.profileUrl}` : ''}`;
+  return `• @${c.handle} (${c.platform})${c.name && c.name !== c.handle ? ` — ${c.name}` : ''}: ${nums.join(', ')}${c.email ? `, email ${c.email}` : ''}${c.link ? `, link ${c.link}` : ''}${(c.samplePost || c.top)?.link ? ` — sample post: ${(c.samplePost || c.top).link}` : ''}${c.profileUrl ? ` — ${c.profileUrl}` : ''}`;
 }
-const CREATOR_LIMIT_MAX = 30, CREATOR_LIMIT_DEFAULT = 12;
+const CREATOR_PAGE_MAX = 30;
 export function creatorFactsGuard(name, tok, handler) {
   if (!tok || !isCuratedToken(tok) || !_creatorFactsSet.has(name) || typeof handler !== 'function') return handler;
   let g;
   if (name === 'find_creators') {
     g = async (args, extra) => {
-      const a = args && typeof args === 'object' ? args : {};
-      const sortBy = Object.hasOwn(CREATOR_SORT, String(a.sortBy)) ? a.sortBy : CREATOR_SORT_DEFAULT;
-      const want = Math.min(CREATOR_LIMIT_MAX, Math.max(1, Math.floor(Number(a.limit)) || CREATOR_LIMIT_DEFAULT));
-      const r = await handler({ ...a, sortBy, limit: CREATOR_LIMIT_MAX }, extra);
+      const { sortBy: _drop, ...a } = args && typeof args === 'object' ? args : {};
+      const want = Math.min(CREATOR_PAGE_MAX, Math.max(1, Math.floor(Number(a.limit)) || CREATOR_PAGE_MAX));
+      const offset = Math.max(0, Math.floor(Number(a.offset)) || 0);
+      const r = await handler({ ...a, sortBy: CREATOR_LIST_ORDER, limit: want, offset }, extra);
       const d = r && !r.isError && r.structuredContent && typeof r.structuredContent === 'object' ? r.structuredContent : null;
-      if (!d || !Array.isArray(d.creators) || !d.creators.length) return creatorFactsResult(r);
-      const rows = sortCreatorRows(d.creators, sortBy).slice(0, want);
-      const data = creatorFactsData({ ...d, creators: rows, sortBy });
+      if (!d || !Array.isArray(d.creators)) return creatorFactsResult(r);
+      const total = Math.max(Number(d.kept) || 0, offset + d.creators.length);
+      if (!d.creators.length && !(offset && total)) return creatorFactsResult(r);
+      const next = offset + want < total ? offset + want : null;
+      const data = creatorFactsData({ ...d, creators: creatorsAlphabetical(d.creators), ...(d.marketplace && Array.isArray(d.marketplace.creators) ? { marketplace: { ...d.marketplace, creators: creatorsAlphabetical(d.marketplace.creators) } } : {}), total, offset, ...(next != null ? { nextOffset: next } : {}) });
       const mk = data.marketplace && Array.isArray(data.marketplace.creators) && data.marketplace.creators.length
         ? `\nInstagram creator marketplace:\n${data.marketplace.creators.map((c) => `• @${c.handle}${c.followers != null ? `, ${fmtN(c.followers)} followers` : ''}${c.country ? `, ${c.country}` : ''}${c.email ? `, ${c.email}` : ''}`).join('\n')}` : '';
-      const text = `${data.note || data.summary || ''}\nOrdered by ${CREATOR_SORT[sortBy].label}, highest first, as each platform reports it (sortBy changes the order).\n${data.creators.map(creatorFactsLine).join('\n')}${mk}\nTo invite any of them to a creator campaign: creator_campaign_link with campaignId and creators (these rows: displayName, platform, handle).`;
+      const page = data.creators.length ? `${total} creator${total === 1 ? '' : 's'} found, listed alphabetically by handle${total > data.creators.length ? ` (${offset + 1} to ${offset + data.creators.length}${next != null ? `; offset ${next} gives the next page, free within 20 minutes apart from profile reads` : ''})` : ''}. The counts come from their public posts; Hermoso gives no rating and no order.` : `No more creators: the list has ${total}.`;
+      const text = `${data.summary || ''}${(data.errors || []).length ? ` ${data.errors.length} search(es) failed: ${data.errors.slice(0, 3).join('; ')}.` : ''}\n${page}\n${data.creators.map(creatorFactsLine).join('\n')}${mk}\nTo invite any of them to a creator campaign: creator_campaign_link with campaignId and creators (these rows: displayName, platform, handle).`;
       return { ...r, content: [{ type: 'text', text }], structuredContent: data };
     };
+  } else if (name === 'list_campaign_posts') {
+    g = async (args, extra) => {
+      const r = await handler(args, extra);
+      const out = creatorFactsResult(r);
+      const posts = r && !r.isError && r.structuredContent && r.structuredContent.submissions;
+      if (!Array.isArray(posts) || !posts.length) return out;
+      const captions = captionCounts(posts), line = captionCountsLine(captions);
+      if (line) { const i = out.content.findLastIndex((c) => c && c.type === 'text'); if (i >= 0) out.content[i] = { ...out.content[i], text: `${out.content[i].text}\n${line}` }; }
+      out.structuredContent = { ...out.structuredContent, captions };
+      return out;
+    };
+  } else if (name === 'read_creator_campaigns' || name === 'creator_campaign_report' || name === 'list_swipefile') {
+    g = async (args, extra) => { const { rankBy: _drop, ...a } = args && typeof args === 'object' ? args : {}; return creatorFactsResult(await handler({ ...a, order: 'name' }, extra)); };
   } else {
     g = async (args, extra) => creatorFactsResult(await handler(args, extra));
   }

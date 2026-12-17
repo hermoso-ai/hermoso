@@ -1,13 +1,21 @@
 # Hermoso Creators & Affiliates for Claude
 
-Run creator campaigns from Claude. Find creators who post about your niche, with the public numbers each
-platform reports (followers, median views, engagement), keep a shortlist with an outreach status, create a
-campaign that pays creators per 1,000 verified views, per approved post or from a pool, invite creators with
-personal links, and review the creators who join and the posts they submit, with their views and whether the
-caption shows the ad disclosure the campaign asks for. Every decision about a creator or a post is yours: the
-plugin shows public numbers, sorted by the one you pick, and computes no rating of anyone. Payouts are made in the
-Hermoso app and paid through Stripe; nothing here charges a card or sends money. Requires a Hermoso account (free
-to start).
+Run influencer marketing, UGC campaigns and affiliate programs from Claude. Find creators who post about your niche,
+listed alphabetically with their public counts (posts found, median views and likes, followers), keep a shortlist with
+an outreach status and notes, create a campaign that pays creators per 1,000 verified views, per approved post or from
+a pool, or an affiliate program that pays commission on sales, invite creators with personal links, approve or reject
+the posts they submit, and read the report. Hermoso gives plain counts with no rating of anyone and no order by
+results: who you work with, and which posts are approved, is your decision. Payouts are made in the Hermoso app and
+paid through Stripe; nothing here charges a card or sends money. Requires a Hermoso account (free to start).
+
+## What asks you first
+
+Changing a campaign or its status, making a join link, inviting or emailing a creator, approving, suspending or
+removing a creator, and deciding on a post each return a preview first and run only after you approve it. Creating a
+campaign (always a draft), saving to a shortlist and setting a saved creator's status or note take one step: they stay
+in your workspace and reach nobody. With open joining, anyone who uses your campaign's link is in at once; with
+approval, each one waits for you. An affiliate program emails its affiliates a welcome, their first sale and each
+payout unless you turn that off.
 
 ## What is in this plugin
 
@@ -18,25 +26,25 @@ to start).
 
 | Skill | Use it for |
 | --- | --- |
-| `find-creators` | List creators in a niche with their public numbers, save a shortlist and track outreach |
+| `find-creators` | List creators in a niche with their public counts, save a shortlist and track outreach |
 | `run-creator-campaign` | Brief, payout model, draft, preview, go live and invite, each step with your yes |
 | `review-campaign-posts` | Approve, reject or request changes on submitted posts, and read the campaign report |
 
 ## Ask in your own words
 
-- "Find TikTok and Instagram creators in home espresso with at least 20k median views."
+- "Find TikTok and Instagram creators in home espresso with at least 20k average views."
 - "Set up a campaign paying $3 per 1,000 views, $2,000 budget, TikTok and Reels."
-- "Which posts are waiting for review, and which ones are missing a disclosure?"
+- "Which posts are waiting for my review, and how many of them have no ad label?"
 - "How much have we spent and what did it cost per 1,000 views?"
 
 ## What it sends and stores
 
 Each tool call sends its arguments to Hermoso at `app.hermoso.ai` over HTTPS, signed in with your Hermoso
-account. Creator searches read public posts and profiles; campaign tools change only your own campaigns, and every invite link is handed to you to send. Your Hermoso workspace keeps your sign-in, your brand profile, your creator shortlist and your campaigns, their creators and submitted posts, and a log of the calls that
+account. Creator searches read public posts and profiles; campaign tools change only your own campaigns. Invite links are handed to you to send, and Hermoso emails an invite only when you ask. Your Hermoso workspace keeps your sign-in, your brand profile, your creator shortlist and your campaigns, their creators and submitted posts, and a log of the calls that
 used credits. The plugin reads nothing from your computer and no environment variable or local credential.
 Creator searches and reading a submitted post's views use Hermoso credits; `hermoso_credits` shows the balance. Nothing is bought from inside Claude.
 
-**Who writes the answers.** Creator numbers and campaign reports come from the public posts and the views each platform reports, added up by Hermoso; no AI model writes them, and nothing rates a creator. Claude writes the summary you read.
+**Who writes the answers.** Creator counts and campaign reports come from the public posts and the views each platform reports, added up by Hermoso; no AI model writes them, and nothing rates a creator. Claude writes the summary you read.
 
 ## Creator data
 
@@ -46,7 +54,10 @@ Creator search returns public creator profiles and the contact details creators 
   business email or link they chose to list on their profile.
 - **Legal basis.** Legitimate interests (GDPR Art. 6(1)(f)) in contacting creators about paid collaborations, using
   contact details they published for business inquiries. Under PIPEDA, this is business contact information used for
-  its business purpose. We hold only what the creator made public, and we never sell lists.
+  its business purpose. Creator search returns only what creators made public.
+- **What is kept.** Your workspace keeps the creators you save, with the status and notes you add, and the records of
+  your campaigns: what a creator gives when they join (name, email, accounts and answers), the posts they submit, what
+  they earned and their payout status.
 - **Opt out.** Email [hello@hermoso.ai](mailto:hello@hermoso.ai) with "remove me from creator search" and your handle
   or email. We remove you from creator search results and add you to a suppression list, so you do not come back in
   later searches.

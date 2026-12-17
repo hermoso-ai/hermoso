@@ -76,7 +76,7 @@ from your computer and no environment variable or local credential.
 any caption you ask Hermoso to fit to each channel, the business check before a site takes payments, and SEO briefs, post drafts, llms.txt and structured
 data are written by an AI model run by Hermoso AI. AI search results are the answers the AI assistants gave. Your website is the files you provide; Hermoso hosts them and writes none of them. Ad-library rows,
 ad and analytics numbers come straight from the platforms, and creator numbers are the platforms' own, added up by
-Hermoso (medians and engagement rates); nothing rates a creator.
+Hermoso (medians); nothing rates a creator.
 
 Searches, AI search checks, SEO briefs and post drafts use Hermoso credits from your account, and so do posts on X at X's per-post price; reports, other posts and
 managing campaigns use none. Ad spend is billed by Meta, Google or TikTok to your own ad account. Nothing is bought from
@@ -90,7 +90,10 @@ Creator search returns public creator profiles and the contact details creators 
   business email or link they chose to list on their profile.
 - **Legal basis.** Legitimate interests (GDPR Art. 6(1)(f)) in contacting creators about paid collaborations, using
   contact details they published for business inquiries. Under PIPEDA, this is business contact information used for
-  its business purpose. We hold only what the creator made public, and we never sell lists.
+  its business purpose. Creator search returns only what creators made public.
+- **What is kept.** Your workspace keeps the creators you save, with the status and notes you add, and the records of
+  your campaigns: what a creator gives when they join (name, email, accounts and answers), the posts they submit, what
+  they earned and their payout status.
 - **Opt out.** Email [hello@hermoso.ai](mailto:hello@hermoso.ai) with "remove me from creator search" and your handle
   or email. We remove you from creator search results and add you to a suppression list, so you do not come back in
   later searches.

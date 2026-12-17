@@ -11,7 +11,7 @@ export const CONFIRM_GATED = Object.freeze({
   'directory-creators': Object.freeze(['update_creator_campaign', 'creator_campaign_link', 'bulk_invite_creators', 'email_campaign_creator', 'review_campaign_creator', 'review_campaign_post']),
   'directory-launch': Object.freeze(['publish_page', 'update_page', 'rollback_page', 'unpublish_page', 'connect_domain', 'disconnect_domain', 'set_dns_record', 'delete_dns_record', 'set_email_forwarding', 'set_site_payments_mode']),
   'directory-ads-manager': Object.freeze(['create_meta_campaign', 'create_meta_adset', 'create_meta_ad', 'update_meta_object', 'set_meta_campaign_status', 'delete_meta_object', 'create_google_ads_campaign', 'create_google_ads_ad_group', 'create_google_ads_ad', 'add_google_ads_keywords', 'set_google_ads_budget', 'set_google_ads_status', 'delete_google_ads_object', 'create_tiktok_ads_campaign', 'create_tiktok_ads_ad_group', 'create_tiktok_ads_ad', 'set_tiktok_ads_status', 'set_tiktok_ads_budget', 'delete_tiktok_ads_object']),
-  'directory-seo': Object.freeze(DIRECTORY_CURATED['directory-seo'].filter((n) => { const r = DIRECTORY_CURATED_DEFS[n]; return !!r && !r.ro; })),
+  'directory-seo': Object.freeze(DIRECTORY_CURATED['directory-seo'].filter((n) => { const r = DIRECTORY_CURATED_DEFS[n]; return !!r && !r.ro && !r.add; })),
   'directory-email': Object.freeze(DIRECTORY_CURATED['directory-email'].filter((n) => { const r = DIRECTORY_CURATED_DEFS[n]; return !!r && !r.ro && !r.add; })),
   [SUITE_SET_ID]: Object.freeze(DIRECTORY_CURATED[SUITE_SET_ID].filter((n) => { const r = DIRECTORY_CURATED_DEFS[n]; return !!r && !r.ro; })),
 });
