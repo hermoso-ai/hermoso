@@ -30,7 +30,8 @@ export const CONFIRM_DESC = Object.freeze({
 export const CONFIRM_PARAM_DESC = 'The single-use code from this tool\'s preview of the same arguments, given after the user approves that preview. Absent, the call only returns the preview. Expires after 10 minutes; any change to the arguments needs a new preview.';
 
 export const confirmPassThrough = (name, args) => !!args && ((args.dryRun === true && (name === 'schedule_post' || name === 'post_to_x' || name === 'set_ai_search_watch' || /^create_google_ads_(campaign|ad_group|ad)$|^add_google_ads_keywords$/.test(name))) || (args.draft === true && name === 'schedule_post')
-  || (name === 'write_and_publish_seo_post' && (args.action === undefined || args.action === 'draft' || args.action === 'revise')));
+  || (name === 'write_and_publish_seo_post' && (args.action === undefined || args.action === 'draft' || args.action === 'revise'))
+  || (name === 'list_email_replies' && args.refresh !== true));
 
 const KEY = randomBytes(32);
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';

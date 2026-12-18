@@ -3,7 +3,7 @@ export const STATIC_BATCH = Object.freeze({
   COUNT_MAX: 20,
   COUNT_DEFAULT: 4,
   PRODUCTS_MAX: 10,
-  RATIOS: Object.freeze(['1:1', '4:5', '9:16']),
+  RATIOS: Object.freeze(['1:1', '4:5', '9:16', '16:9', '2:3']),
   RATIO_DEFAULT: '4:5',
   QUEUE_PER_CALL: 12,
 });

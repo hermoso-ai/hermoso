@@ -4,9 +4,11 @@ Run influencer marketing, UGC campaigns and affiliate programs from Claude. Find
 listed alphabetically with their public counts (posts found, median views and likes, followers), keep a shortlist with
 an outreach status and notes, create a campaign that pays creators per 1,000 verified views, per approved post or from
 a pool, or an affiliate program that pays commission on sales, invite creators with personal links, approve or reject
-the posts they submit, and read the report. Hermoso gives plain counts with no rating of anyone and no order by
-results: who you work with, and which posts are approved, is your decision. Payouts are made in the Hermoso app and
-paid through Stripe; nothing here charges a card or sends money. Requires a Hermoso account (free to start).
+the posts they submit, and read the report. Hermoso gives plain counts with no rating of anyone, no order by results and no minimum on any
+number: which creators you invite and which posts are approved is your decision, and you choose whether a campaign
+lets anyone with its link join or has you approve each one. Payouts are made in the Hermoso app and paid through
+Stripe; where you switch on automatic payouts for a campaign there, approved earnings are paid after the hold from the
+money already put into it. Nothing here charges a card. Requires a Hermoso account (free to start).
 
 ## What asks you first
 
@@ -32,7 +34,7 @@ payout unless you turn that off.
 
 ## Ask in your own words
 
-- "Find TikTok and Instagram creators in home espresso with at least 20k average views."
+- "Find TikTok and Instagram creators who post about home espresso, with their public view and follower counts."
 - "Set up a campaign paying $3 per 1,000 views, $2,000 budget, TikTok and Reels."
 - "Which posts are waiting for my review, and how many of them have no ad label?"
 - "How much have we spent and what did it cost per 1,000 views?"
@@ -40,7 +42,7 @@ payout unless you turn that off.
 ## What it sends and stores
 
 Each tool call sends its arguments to Hermoso at `app.hermoso.ai` over HTTPS, signed in with your Hermoso
-account. Creator searches read public posts and profiles; campaign tools change only your own campaigns. Invite links are handed to you to send, and Hermoso emails an invite only when you ask. Your Hermoso workspace keeps your sign-in, your brand profile, your creator shortlist and your campaigns, their creators and submitted posts, and a log of the calls that
+account. Creator searches read public posts and profiles; campaign tools change only your own campaigns and, for an affiliate program's discount, its codes in your connected Shopify or Stripe. Invite links are handed to you to send, and Hermoso emails an invite only when you ask. Your Hermoso workspace keeps your sign-in, your brand profile, your creator shortlist and your campaigns, their creators and submitted posts, and a log of the calls that
 used credits. The plugin reads nothing from your computer and no environment variable or local credential.
 Creator searches and reading a submitted post's views use Hermoso credits; `hermoso_credits` shows the balance. Nothing is bought from inside Claude.
 

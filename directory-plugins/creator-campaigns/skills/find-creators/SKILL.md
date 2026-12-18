@@ -24,15 +24,14 @@ shortlist, and who is contacted, is the user's choice.
 
 ## Procedure
 1. **Agree the niche.** Use the words creators put in captions and hashtags, not the brand's own category name.
-   Ask which platforms matter and any minimum the user wants ("at least 20k average views").
-2. **Search**: `find_creators` with `niche`, and `platforms`, `minAvgViews` or `minEngagement` when the user gave
-   them. Pass `get_cost` first to quote a large search. Each row has the handle, platform, posts found for the
+   Ask which platforms matter.
+2. **Search**: `find_creators` with `niche`, and `platforms` when the user named them. Pass `get_cost` first to quote a large search. Each row has the handle, platform, posts found for the
    niche, the median views and likes of those posts, and sample posts; the first rows also carry followers and the
    public profile details the creator lists (bio link, business email or category). The reply says how many creators
    were found; `offset` gives the next page.
 3. **Show the list as returned**, alphabetical by handle: a table of handle, platform, median views, median likes,
    followers, posts found for the niche, and one sample post link. Report the counts only; do not add a rating, a
-   verdict or an order by results. To narrow the list, search again with the minimum the user names.
+   verdict, an order by results or a cut by any number. To narrow the list, search again with a narrower niche.
 4. **Save the ones the user names**: `save_to_swipefile` with `collection` (for example "Creators: home espresso")
    and `items` set to the creator rows the user named, as the search returned them. Saving again moves a row rather
    than duplicating it.

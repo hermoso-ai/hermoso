@@ -15,7 +15,8 @@ argument-hint: "[the product, platforms and budget, e.g. 'TikTok and Reels for o
 
 Creators join by link without a Hermoso account, post on their own channels and submit the links. The brand
 approves each post, and approved posts earn under the campaign's payout model. Payouts are made in the Hermoso app
-and paid through Stripe; nothing on this connection charges a card or sends money.
+and paid through Stripe; where the user switched on automatic payouts for a campaign there, approved earnings are
+paid after the hold from the money already put into it. Nothing on this connection charges a card.
 
 ## How the server confirms a change
 Every tool here that changes a campaign, makes a join link, invites or emails a creator, approves, suspends or removes
