@@ -52,7 +52,9 @@ export async function asAnswerState(result, outputSchema = null) {
   }
   const content = (Array.isArray(result.content) ? result.content : []).map((c, i) => (i === 0 && c && c.type === 'text' ? { ...c, text: `${LEAD[state]}\n${String(c.text || '').replace(/^Error:\s*/, '')}` } : c));
   if (!content.length) content.push({ type: 'text', text: LEAD[state] });
-  return { ...result, content, structuredContent: sc, isError: false, _meta: { ...(result._meta || {}), 'hermoso.ai/answerState': state } };
+  const prev = result.structuredContent && typeof result.structuredContent === 'object' ? result.structuredContent : {};
+  const card = { ...(prev.cardNote ? { cardNote: prev.cardNote } : {}), ...(typeof prev.cardTool === 'string' && prev.cardTool ? { cardTool: prev.cardTool } : {}) };
+  return { ...result, content, structuredContent: { ...sc, ...card }, isError: false, _meta: { ...(result._meta || {}), 'hermoso.ai/answerState': state } };
 }
 
 export function toolHasCard(tool) {

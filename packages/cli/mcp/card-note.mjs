@@ -36,6 +36,6 @@ export function cardNote(tool, args, r) {
 export function withCardNote(tool, args, r) {
   if (!r || typeof r !== 'object' || !Array.isArray(r.content)) return r;
   let note = null; try { note = cardNote(String(tool || ''), args, r); } catch { return r; }
-  if (note) return { ...r, structuredContent: { ...(r.structuredContent || {}), cardNote: note } };
+  if (note) return { ...r, structuredContent: { ...(r.structuredContent || {}), cardNote: note, cardTool: String(tool || '') } };
   const s = r.structuredContent; return s && !['jobId', 'url', 'image', 'video', 'jobs'].some((k) => full(s[k])) ? { ...r, structuredContent: { ...s, cardTool: String(tool || '') } } : r;
 }
