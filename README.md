@@ -1,4 +1,6 @@
 # Hermoso
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-hermoso-ai-hermoso-6f673954/badge.svg)](https://www.tensorblock.co/mcp/servers/github-hermoso-ai-hermoso-6f673954)
+
 
 **The open-source AI marketing platform.**
 Make ads, post everywhere, run paid campaigns, send email, automate DMs, track results and build sites, from your own AI.
