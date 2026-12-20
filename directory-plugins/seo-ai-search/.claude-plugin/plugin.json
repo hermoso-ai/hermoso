@@ -1,8 +1,8 @@
 {
   "name": "hermoso-seo-ai-search",
   "displayName": "Hermoso SEO, AEO & AI Search",
-  "version": "1.0.1",
-  "description": "SEO and AEO from Claude: audit any page for search engines and AI answers, research keywords, write briefs and blog posts and publish them after you approve them, write llms.txt and structured data, submit pages to Google, Bing and IndexNow, and see whether AI assistants name, cite or recommend your brand for the questions your buyers ask. Every publish and change is previewed and runs only after you approve it. Briefs, post drafts and the llms.txt and structured data are written by an AI model run by Hermoso AI. Requires a Hermoso account (free to start).",
+  "version": "1.0.2",
+  "description": "SEO and AEO from Claude: audit any page for search engines and AI answers, research keywords, write briefs and blog posts and publish them after you approve them, write llms.txt and structured data, submit pages to Google, Bing and IndexNow, and see whether AI assistants name, cite or recommend your brand for the questions your buyers ask. Every publish and change is previewed and runs only after you approve it. Briefs, post drafts and the llms.txt and structured data are written by an AI model run by Hermoso AI. A page or post published to a Hermoso-hosted site on the Free plan carries a small \"Made with Hermoso\" link to hermoso.ai, beside a Report link, in the page's bottom-right corner; on a paid plan it is off unless you choose to keep it. Requires a Hermoso account (free to start).",
   "author": {
     "name": "Hermoso AI",
     "email": "hello@hermoso.ai",

@@ -4,7 +4,8 @@ Get your website found in search engines and named in AI answers. Hermoso checks
 name, cite or recommend your brand for the questions your buyers ask, audits any public page for search engines and AI
 answers, writes llms.txt and structured data from your site's own facts, researches keywords with real search demand,
 writes briefs and blog posts, publishes them to your Hermoso-hosted site, WordPress, a Shopify blog, Webflow or Wix
-after you approve them, and submits pages to Google Search Console, Bing Webmaster Tools and IndexNow. Then it measures
+after you approve them (on the Free plan, a Hermoso-hosted page carries a small "Made with Hermoso" link in its
+bottom-right corner), and submits pages to Google Search Console, Bing Webmaster Tools and IndexNow. Then it measures
 again. Requires a Hermoso account (free to start).
 
 ## What is in this plugin
@@ -48,6 +49,9 @@ inside Claude.
 model run by Hermoso AI, and you approve each one before it is published or applied. The AI search results are the
 answers the AI assistants gave, read through each one's API, which approximates what a person sees in the app. Reports
 come from Google, Bing and your blog as they report them, and Claude writes the summary you read.
+
+**What Hermoso adds to what you publish.** On the Free plan, a page or post published to a Hermoso-hosted site carries
+Hermoso's promotion: a small "Made with Hermoso" link to hermoso.ai, beside a Report link, in the bottom-right corner of each HTML page. On a paid plan it is off unless you choose to keep it.
 
 ## Privacy and support
 

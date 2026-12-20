@@ -12,7 +12,9 @@ argument-hint: "[what to publish or check, e.g. 'the landing page we just wrote,
 # Launch a site
 
 Hermoso hosts the files the user and Claude wrote and writes none of their content; it adds its analytics tag and a
-forms helper to each HTML page, and on the Free plan a small "Made with Hermoso" link. A site lives at
+forms helper to each HTML page, and on the Free plan a small "Made with Hermoso" link to hermoso.ai (beside a Report
+link) in each page's bottom-right corner; on a paid plan it is off unless the user chooses to keep it. Tell the user about the badge before a Free-plan
+publish. A site lives at
 `https://<name>.hermoso.page` and can later be served on the user's own domain. Every published file is public.
 
 ## How the server confirms a change

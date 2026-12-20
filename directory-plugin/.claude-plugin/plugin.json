@@ -1,8 +1,8 @@
 {
   "name": "hermoso",
   "displayName": "Hermoso",
-  "version": "2.5.1",
-  "description": "Do your marketing from Claude: schedule social media posts, see the ads your competitors run, create and manage your own Facebook, Instagram, Google and TikTok ads, report on every ad account and your website analytics, run influencer (UGC) campaigns and affiliate programs, put your website live with your domain, email forwarding and payments, and do its SEO and AEO. Seven Hermoso connections in one plugin: Ad Research, Ads Reporting, Ads Manager, Social Scheduler, Creators & Affiliates, Launch Your Business and SEO, AEO & AI Search. Research summaries, teardowns, fitted captions, the business check before a site takes payments, and SEO briefs, post drafts, llms.txt and structured data are written by an AI model run by Hermoso AI. Requires a Hermoso account (free to start).",
+  "version": "2.5.2",
+  "description": "Do your marketing from Claude: schedule social media posts, see the ads your competitors run, create and manage your own Facebook, Instagram, Google and TikTok ads, report on every ad account and your website analytics, run influencer (UGC) campaigns and affiliate programs, put your website live with your domain, email forwarding and payments, and do its SEO and AEO. Seven Hermoso connections in one plugin: Ad Research, Ads Reporting, Ads Manager, Social Scheduler, Creators & Affiliates, Launch Your Business and SEO, AEO & AI Search. Research summaries, teardowns, fitted captions, the business check before a site takes payments, and SEO briefs, post drafts, llms.txt and structured data are written by an AI model run by Hermoso AI. On the Free plan, Hermoso adds its promotion to every site it hosts for you: each HTML page carries a small \"Made with Hermoso\" link to hermoso.ai, beside a Report link, in the page's bottom-right corner; on a paid plan it is off unless you choose to keep it. Requires a Hermoso account (free to start).",
   "author": {
     "name": "Hermoso AI",
     "email": "hello@hermoso.ai",

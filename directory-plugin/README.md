@@ -14,7 +14,7 @@ This plugin bundles seven Hermoso connections, each limited to one job:
 | Hermoso Ads Manager | Builds and manages campaigns on your own Meta, Google Ads and TikTok ad accounts: campaigns, ad sets and ad groups, ads, keywords and budgets, switching them on or off and deleting them. Everything is created paused; each change is shown as a preview and runs only after you approve it. It does not serve or sell advertising and changes no billing. |
 | Hermoso Social Scheduler | Publishes and schedules your own posts to your own connected accounts, and shows what is queued and how published posts performed; each post and change is shown as a preview and runs only after you approve it. |
 | Hermoso Creators & Affiliates | Finds creators in a niche, runs campaigns that pay creators for posts and affiliate programs that pay commission on sales, and reviews what they submit. Payouts are made in the Hermoso app, never from here. |
-| Hermoso Launch Your Business | Puts the website files you provide live on Hermoso hosting, connects your domain, manages DNS and email forwarding on a domain registered through Hermoso, sets up payments on the site through Stripe, and reports visits, sign-ups and payments; publishing or taking down a site and each domain, DNS, email forwarding and payment-mode change is shown as a preview and runs only after you approve it (uploading a file, starting payments setup and the hosting cap run at once). Nothing is bought from here. |
+| Hermoso Launch Your Business | Puts the website files you provide live on Hermoso hosting, connects your domain, manages DNS and email forwarding on a domain registered through Hermoso, sets up payments on the site through Stripe, and reports visits, sign-ups and payments. On the Free plan each HTML page it hosts carries a small "Made with Hermoso" link in its bottom-right corner. Publishing or taking down a site and each domain, DNS, email forwarding and payment-mode change is shown as a preview and runs only after you approve it (uploading a file, starting payments setup and the hosting cap run at once). Nothing is bought from here. |
 | Hermoso SEO, AEO & AI Search | Checks whether AI assistants name, cite or recommend your brand for your buyers' questions, audits any page for search and AI answers, writes llms.txt, structured data, briefs and blog posts, publishes to your site and connected blogs, and submits pages to Google, Bing and IndexNow; each publish and change is shown as a preview and runs only after you approve it. |
 
 None of them generates images, video or audio. Want only one job? Each connection is also its own plugin: Hermoso Ad
@@ -75,9 +75,13 @@ when you or Claude upload it.
 
 **Who writes the answers.** Competitor lists, teardowns, research summaries, video breakdowns, ad-policy verdicts,
 any caption you ask Hermoso to fit to each channel, the business check before a site takes payments, and SEO briefs, post drafts, llms.txt and structured
-data are written by an AI model run by Hermoso AI. AI search results are the answers the AI assistants gave. Your website is the files you provide; Hermoso hosts them, writes none of their content, and adds its analytics tag and a forms helper to each HTML page. Ad-library rows,
+data are written by an AI model run by Hermoso AI. AI search results are the answers the AI assistants gave. Your website is the files you provide; Hermoso hosts them, writes none of their content, and adds its analytics tag and a forms helper to each HTML page (and, on the Free plan, the badge described below). Ad-library rows,
 ad and analytics numbers come straight from the platforms, and creator numbers are the platforms' own, added up by
 Hermoso (medians); nothing rates a creator.
+
+**What Hermoso adds to what you publish.** On the Free plan, every site Hermoso hosts for you carries Hermoso's
+promotion: a small "Made with Hermoso" link to hermoso.ai, beside a Report link, in the bottom-right corner of each HTML page (this includes pages and posts the
+SEO connection publishes to a Hermoso-hosted site). On a paid plan it is off unless you choose to keep it.
 
 Searches, AI search checks, SEO briefs and post drafts use Hermoso credits from your account, and so do posts on X at X's per-post price; reports, other posts and
 managing campaigns use none. Ad spend is billed by Meta, Google or TikTok to your own ad account. Nothing is bought from

@@ -5,7 +5,8 @@ website; Hermoso puts those files live at your own hermoso.page address or on yo
 and email forwarding on a domain registered through Hermoso, lets the site take card payments through Stripe, and
 reports visits, sign-ups, payments, server logs and hosting usage. Hermoso writes none of your site's content: it
 publishes your files with the Hermoso analytics tag and a forms helper added to each HTML page, and on the Free plan a
-small "Made with Hermoso" link. Requires a Hermoso account (free to start).
+small "Made with Hermoso" link to hermoso.ai, beside a Report link, in the bottom-right corner of each HTML page (on a paid
+plan it is off unless you choose to keep it). Requires a Hermoso account (free to start).
 
 ## What is in this plugin
 
