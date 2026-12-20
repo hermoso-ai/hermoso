@@ -6633,6 +6633,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     const per = Math.max(1, Math.min(100, Number(limit) || 25));
     const items = []; const notes = [];
     const argValues = { postId, videoId, tiktokVideoId, linkedinPostUrn, discordMember, conversationId };
+    const probe = !(Array.isArray(sources) && sources.length);
     let conn = null;
     try { conn = await connectedProviders(); } catch { conn = null; }
     const wantKinds = Array.isArray(kinds) && kinds.length ? new Set(kinds.map((k) => String(k).trim().toLowerCase())) : null;
@@ -6646,10 +6647,12 @@ function buildTools(rawServer, opts = {}, sink = null) {
         if (given) q[src.needs.param] = given;
       }
       const whole = !!(src.readAll && src.needs && !argValues[src.needs.arg]);
-      Object.assign(q, src.query || {}, whole ? (src.readAllQuery || {}) : {});
+      const allQ = whole ? { ...(src.readAllQuery || {}) } : {};
+      if (!probe) delete allQ.ifConnected;
+      Object.assign(q, src.query || {}, allQ);
       if (pageId && (src.provider === 'meta' || src.provider === 'instagram')) q.pageId = String(pageId).trim();
       try {
-        const call = apiGet(whole ? src.readAll : src.read, q);
+        const call = apiGet(whole ? src.readAll : src.read, q, { subcall: probe });
         const d = await (INBOX_WAIT_FOR_PROVIDERS.has(src.provider) ? call : inboxWithDeadline(call, INBOX_SOURCE_TIMEOUT_MS));
         const rows = Array.isArray(d) ? d : (d.comments || d.replies || d.mentions || d.reviews || d.messages || d.events || d.items || d.conversations || d.data || []);
         const short = inboxShortNote(src, d);
@@ -6664,7 +6667,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
         if (e?.apiCode === 'meta_page_not_connected') return { items, notes, fatal: String(e.message) };
         const msg = String(e?.message || e);
         if ((e?.status === 401 || /not connected/i.test(msg)) && /expired|revoked|re-?authori[sz]e|reconnect/i.test(msg) && !/not connected/i.test(msg)) { notes.push(`${src.label}s could not be read: ${msg.slice(0, 220)}`); return { items, notes }; }
-        if (e?.status === 401 || /not connected/i.test(msg)) return { items, notes };
+        if (e?.status === 401 || /not connected/i.test(msg)) { if (!probe) notes.push(`${src.label}s were not read: ${msg.slice(0, 160)}`); return { items, notes }; }
         notes.push(`${src.label}s could not be read: ${msg.slice(0, 140)}`);
       }
       return { items, notes };
@@ -11127,7 +11130,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       languageCode: z.string().optional().describe('BCP 47, default en'),
       view: z.enum(['BASIC', 'FULL']).optional().describe('FULL adds service types and valid attributes'),
       filter: z.string().optional().describe('search the display names, e.g. \u201ccoffee\u201d'),
-      pageSize: z.number().optional().describe('categories per page'), pageToken: z.string().optional().describe('next page token from the previous reply'),
+      pageSize: z.number().optional().describe('categories per page, 1 to 100 (default 100)'), pageToken: z.string().optional().describe('next page token from the previous reply'),
     },
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
   }, wrap(async (a) => {
@@ -25300,7 +25303,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       sortField: z.enum(['likes', 'replies', 'create_time']).optional().describe('likes, replies or create_time'),
       sortOrder: z.enum(['asc', 'desc']).optional().describe('asc or desc'),
       cursor: z.number().optional().describe("pagination cursor from the previous reply's cursor field"),
-      maxCount: z.number().optional().describe('number of replies to return in this page'),
+      maxCount: z.number().optional().describe('1-100; above 30 (TikTok\'s page size) Hermoso reads several pages'),
     },
     outputSchema: { videoId: z.string().optional(), commentId: z.string().optional(), replies: z.array(z.any()).optional(), cursor: z.any().optional(), hasMore: z.boolean().optional(), note: z.string().optional() },
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
