@@ -9,7 +9,7 @@ changed. Requires a Hermoso account (free to start); ad accounts are connected i
 ## What is in this plugin
 
 - **The Hermoso Ads Reporting MCP server**, connected remotely at `https://app.hermoso.ai/mcp?tools=directory-reports`. Nothing is
-  installed on your machine, no command runs locally and no key is stored: the first time one of its tools runs you
+  installed on your machine, no command runs locally and no key is stored on your machine: the first time one of its tools runs you
   sign in with your Hermoso account in the browser (in Claude Code, `/mcp` and then `hermoso-ads-reporting`).
 - **3 skills** that teach Claude how to use it well:
 
@@ -30,7 +30,7 @@ changed. Requires a Hermoso account (free to start); ad accounts are connected i
 
 Each tool call sends its arguments to Hermoso at `app.hermoso.ai` over HTTPS, signed in with your Hermoso
 account. The tools read the ad accounts and analytics properties you connected in the Hermoso app and ticked for your brand, and return the numbers to Claude. Your Hermoso workspace keeps your sign-in, your brand profile, the connections you made in the Hermoso app, and a log of the calls that
-used credits. The plugin reads nothing from your computer and no environment variable or local credential.
+used credits. The plugin reads no environment variable or local credential, and nothing from your computer on its own.
 Reading reports uses no credits. Nothing is bought from inside Claude.
 
 **Who writes the answers.** The numbers come straight from each ad platform and analytics property; no AI model on Hermoso's side writes them. Claude writes the summary you read.

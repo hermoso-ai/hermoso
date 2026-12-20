@@ -9,7 +9,7 @@ account. Requires a Hermoso account (free to start).
 ## What is in this plugin
 
 - **The Hermoso Ad Research MCP server**, connected remotely at `https://app.hermoso.ai/mcp?tools=directory-research`. Nothing is
-  installed on your machine, no command runs locally and no key is stored: the first time one of its tools runs you
+  installed on your machine, no command runs locally and no key is stored on your machine: the first time one of its tools runs you
   sign in with your Hermoso account in the browser (in Claude Code, `/mcp` and then `hermoso-ad-research`).
 - **4 skills** that teach Claude how to use it well:
 
@@ -31,7 +31,7 @@ account. Requires a Hermoso account (free to start).
 
 Each tool call sends its arguments to Hermoso at `app.hermoso.ai` over HTTPS, signed in with your Hermoso
 account. The tools read public ad libraries and public social posts and return them to Claude. Your Hermoso workspace keeps your sign-in, your brand profile, any ads you saved to your swipefile, and a log of the calls that
-used credits. The plugin reads nothing from your computer and no environment variable or local credential.
+used credits. The plugin reads no environment variable or local credential, and nothing from your computer on its own.
 Searches use Hermoso credits from your account; `hermoso_credits` shows the balance. Nothing is bought from inside Claude.
 
 **Who writes the answers.** Competitor lists, competitor teardowns, research summaries, video breakdowns and ad-policy verdicts are written by an AI model run by Hermoso AI, from the ads and posts the tools read. Search results and ad-library rows are returned as the platforms publish them.

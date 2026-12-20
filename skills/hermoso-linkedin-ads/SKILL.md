@@ -6,7 +6,7 @@ description: >-
   says "run a LinkedIn campaign", "boost this LinkedIn post", "how many people does this audience reach", "pull my
   LinkedIn leads", "LinkedIn ads report". NOT for: organic LinkedIn posts (use hermoso-linkedin).
 argument-hint: "[the goal, audience and budget, or the campaign to read]"
-allowed-tools: Bash(hermoso *) Bash(npx -y hermoso@0.1.743 *)
+allowed-tools: Bash(hermoso *) Bash(npx -y hermoso@0.1.744 *)
 ---
 
 # Hermoso: LinkedIn Ads (ads)
@@ -16,8 +16,8 @@ LinkedIn, and keeps spend off until the user says go. The most common mistake is
 no creative, or when one of the three levels is still a draft.
 
 ## Setup (once)
-- Install the CLI once: `npm install -g hermoso@0.1.743`, then run every command as `hermoso …`, as written below. If you cannot install packages, run each one as `npx -y hermoso@0.1.743 …` instead (always with the version), but know that npx asks the npm registry on every single call, so an agent making many calls can be rate-limited by npm (an HTTP 429 from npm, before Hermoso is ever reached). No MCP server is needed.
-- Sign in once: `npx -y hermoso@0.1.743 auth login` (opens a browser; nothing to paste). On a machine with no browser (a server, chatted over Telegram, Discord or WhatsApp): run `npx -y hermoso@0.1.743 auth login --device --no-wait`, send the user the link and short code it prints, and once they approve run `npx -y hermoso@0.1.743 auth login --device --resume`. No key needed. Only if nobody can open a link: the user creates a key at app.hermoso.ai under **MCP & CLI** and either sets it as the `HERMOSO_TOKEN` environment variable (nothing is stored) or pipes it to `npx -y hermoso@0.1.743 auth login --token -` (it reads the key from stdin, or asks for it without showing it). Never put the key itself on the command line, where it stays in shell history. No account yet? The user signs up at app.hermoso.ai (free to start). Never create an account, choose a plan or pay on the user's behalf unless they explicitly ask you to and approve the plan and its price.
+- Install the CLI once: `npm install -g hermoso@0.1.744`, then run every command as `hermoso …`, as written below. If you cannot install packages, run each one as `npx -y hermoso@0.1.744 …` instead (always with the version), but know that npx asks the npm registry on every single call, so an agent making many calls can be rate-limited by npm (an HTTP 429 from npm, before Hermoso is ever reached). No MCP server is needed.
+- Sign in once: `npx -y hermoso@0.1.744 auth login` (opens a browser; nothing to paste). On a machine with no browser (a server, chatted over Telegram, Discord or WhatsApp): run `npx -y hermoso@0.1.744 auth login --device --no-wait`, send the user the link and short code it prints, and once they approve run `npx -y hermoso@0.1.744 auth login --device --resume`. No key needed. Only if nobody can open a link: the user creates a key at app.hermoso.ai under **MCP & CLI** and either sets it as the `HERMOSO_TOKEN` environment variable (nothing is stored) or pipes it to `npx -y hermoso@0.1.744 auth login --token -` (it reads the key from stdin, or asks for it without showing it). Never put the key itself on the command line, where it stays in shell history. No account yet? The user signs up at app.hermoso.ai (free to start). Never create an account, choose a plan or pay on the user's behalf unless they explicitly ask you to and approve the plan and its price.
 - Every tool is reachable, including the ones this file does not name: `hermoso tools --search <what you want>` finds the tool, `hermoso tools <name>` prints its arguments, `hermoso call <name> --json '{...}'` runs it. A tool you cannot see is still callable, so a name you do not recognise never means a missing feature.
 - Every tool named below runs as `hermoso call <name> --json '{...}'`, for example `hermoso call list_connectors --json '{}'`. `hermoso tools <name>` prints a tool's arguments before you call it.
 
@@ -51,6 +51,17 @@ schedule: stop and report what is waiting for a yes.
    campaigns, with LinkedIn's own serving statuses that explain why something is not delivering.
 3. If nothing is reachable, say that this connection cannot reach an ad account yet. Do not imply the user has no ad
    account.
+4. Each account carries the member's role on it. An agency member also sees client accounts reached through their
+   organisation with no direct role; those are listed, and LinkedIn decides what the member may do there. A role that
+   cannot do a write (a viewer creating a campaign, a creative manager changing a budget) is refused before anything
+   is sent, naming the role needed.
+
+## Who has access
+`manage_linkedin_ads_account_users` with an `adAccountId`: `list` (default, free) shows every member's role on the
+account. `add` (with `user`, the member id or `urn:li:person:…`, and `role`), `set_role` and `remove` change access and
+need `confirm:true`; they need the connected member to be an account manager or billing admin. Roles, lowest to
+highest: VIEWER, CREATIVE_MANAGER, CAMPAIGN_MANAGER, ACCOUNT_MANAGER, ACCOUNT_BILLING_ADMIN. An account has exactly one
+billing admin, so it is never removed or demoted, nor granted to a second member.
 
 ## Build a campaign, in this order
 1. Check the audience first. `search_linkedin_ads_targeting` (`facet`, `query`) turns names (locations, titles,

@@ -11,7 +11,8 @@ argument-hint: "[what to publish or check, e.g. 'the landing page we just wrote,
 
 # Launch a site
 
-Hermoso hosts the files the user and Claude wrote, exactly as given; it writes none of them. A site lives at
+Hermoso hosts the files the user and Claude wrote and writes none of their content; it adds its analytics tag and a
+forms helper to each HTML page, and on the Free plan a small "Made with Hermoso" link. A site lives at
 `https://<name>.hermoso.page` and can later be served on the user's own domain. Every published file is public.
 
 ## How the server confirms a change
@@ -20,6 +21,10 @@ and returns a preview of exactly what will change, with a single-use confirmatio
 and after their yes call the same tool again with the same arguments plus `confirmationCode`. In a client that
 supports confirmation forms the server asks the user in a form instead. Any change to the arguments needs a new
 preview, and a code works once and expires after 10 minutes.
+
+Three calls run in one step, with no preview: `upload_file` (stores the file at a public URL and changes no site),
+`start_payments_onboarding` (runs the business check, a small credit charge, and creates a Stripe seller account) and
+`set_site_spend_cap` (at the cap every hosted site is paused). Tell the user what each will do before calling it.
 
 ## Before you start
 - This plugin connects the Hermoso Launch Your Business server (`https://app.hermoso.ai/mcp/launch`). The first time

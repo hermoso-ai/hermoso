@@ -3,13 +3,14 @@
 Take a business from an idea in Claude to something people can visit, write to and pay. You and Claude write the
 website; Hermoso puts those files live at your own hermoso.page address or on your own domain, sets up the DNS records
 and email forwarding on a domain registered through Hermoso, lets the site take card payments through Stripe, and
-reports visits, sign-ups, payments, server logs and hosting usage. Hermoso hosts the files exactly as given and writes
-none of them. Requires a Hermoso account (free to start).
+reports visits, sign-ups, payments, server logs and hosting usage. Hermoso writes none of your site's content: it
+publishes your files with the Hermoso analytics tag and a forms helper added to each HTML page, and on the Free plan a
+small "Made with Hermoso" link. Requires a Hermoso account (free to start).
 
 ## What is in this plugin
 
 - **The Hermoso Launch Your Business MCP server**, connected remotely at `https://app.hermoso.ai/mcp/launch`. Nothing is
-  installed on your machine, no command runs locally and no key is stored: the first time one of its tools runs you
+  installed on your machine, no command runs locally and no key is stored on your machine: the first time one of its tools runs you
   sign in with your Hermoso account in the browser (in Claude Code, `/mcp` and then `hermoso-launch`).
 - **2 skills** that teach Claude how to use it well:
 
@@ -32,13 +33,21 @@ Publishing, changing, rolling back or taking a site offline, connecting or disco
 records or email forwarding, and changing how a site takes payments each run in two steps. The first call changes
 nothing and shows exactly what will change, with a single-use code. The change runs only after you approve it.
 
+Three calls run in one step, as soon as Claude makes them: uploading a file (it is stored in your Hermoso Library at
+a public URL and changes no site), starting payments setup (it runs the business check, a small credit charge, and
+creates a Stripe seller account whose onboarding you finish on Stripe's pages; no money moves), and setting the
+monthly hosting cap (at the cap every hosted site is paused until it is raised, removed or the month turns).
+
 ## What it sends and stores
 
 Each tool call sends its arguments to Hermoso at `app.hermoso.ai` over HTTPS, signed in with your Hermoso account. The
-site files you publish are stored and served by Hermoso hosting, and every published file is public, so never put a
-key or password in a page file. Your Hermoso workspace keeps your sign-in, your brand profile, your sites and their
-versions, your domains, the sign-ups your forms collect and a log of the calls that used credits. The plugin reads
-nothing from your computer and no environment variable or local credential. Publishing uses no credits; hosting is
+site files you publish and the files you upload are stored and served by Hermoso hosting, and every published or
+uploaded file is public, so never put a key or password in a page file. The Hermoso analytics tag added to each page
+records your visitors' visits, where they came from (UTMs and ad click ids), sign-ups and purchases. Your Hermoso
+workspace keeps your sign-in, your brand profile, your sites and their versions, your domains, what the tag recorded,
+the sign-ups your forms collect, the accounts people create on your site, the payments taken on it, its server logs,
+and a log of the calls that used credits. The plugin reads no environment variable or local credential, and nothing
+from your computer on its own: a local file reaches Hermoso only when you or Claude upload it. Publishing uses no credits; hosting is
 paid from your Hermoso credit balance as it is used. Nothing is bought from inside Claude: domains are bought in the
 Hermoso app, and payment onboarding happens on Stripe's own pages. No tool here refunds a payment or sends a payout.
 

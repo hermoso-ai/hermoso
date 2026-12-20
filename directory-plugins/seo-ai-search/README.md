@@ -10,7 +10,7 @@ again. Requires a Hermoso account (free to start).
 ## What is in this plugin
 
 - **The Hermoso SEO, AEO & AI Search MCP server**, connected remotely at `https://app.hermoso.ai/mcp/seo-ai-search`. Nothing
-  is installed on your machine, no command runs locally and no key is stored: the first time one of its tools runs you
+  is installed on your machine, no command runs locally and no key is stored on your machine: the first time one of its tools runs you
   sign in with your Hermoso account in the browser (in Claude Code, `/mcp` and then `hermoso-seo`).
 - **3 skills** that teach Claude how to use it well:
 
@@ -40,7 +40,7 @@ Each tool call sends its arguments to Hermoso at `app.hermoso.ai` over HTTPS, si
 reads the public pages you name, the answers AI assistants give to your buyer questions, and the Google Search Console,
 Bing Webmaster Tools and blog accounts you connect in the Hermoso app. Your Hermoso workspace keeps your sign-in, your
 brand profile, your AI search checks, briefs and post drafts, and a log of the calls that used credits. The plugin
-reads nothing from your computer and no environment variable or local credential. Checking AI answers, briefs and post
+reads no environment variable or local credential, and nothing from your computer on its own. Checking AI answers, briefs and post
 drafts use Hermoso credits; reading Search Console and Bing, publishing and submitting use none. Nothing is bought from
 inside Claude.
 

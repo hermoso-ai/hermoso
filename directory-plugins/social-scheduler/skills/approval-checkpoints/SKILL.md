@@ -18,7 +18,7 @@ and the yes covers exactly what the user saw.
   The first time one of its tools runs, sign in with your Hermoso account in the browser page that opens (in Claude
   Code, `/mcp` and then `hermoso-social-scheduler`). No account yet: create one free at https://app.hermoso.ai.
 - This server does not make images or video. Media comes from the user: a public link, or a file turned into a link
-  with `upload_file` (`url` for a public link, `dataUri` for a small file). Nothing is published by an upload.
+  with `upload_file` (`url` for a public link, `dataUri` for a small file). An upload posts nothing; the file is stored at a public URL.
 
 ## Checkpoint 1: the words
 Write the caption for each channel and show all of it, in full, not a summary. Each channel has its own shape:

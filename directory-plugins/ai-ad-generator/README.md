@@ -7,7 +7,7 @@ the ads competitors run in the Meta ad library for ideas. Requires a Hermoso acc
 ## What is in this plugin
 
 - **The Hermoso AI Ad Generator MCP server**, connected remotely at `https://app.hermoso.ai/mcp/create`. Nothing is
-  installed on your machine, no command runs locally and no key is stored: the first time one of its tools runs you
+  installed on your machine, no command runs locally and no key is stored on your machine: the first time one of its tools runs you
   sign in with your Hermoso account in the browser.
 - **A rule** (`rules/hermoso-ai-ad-generator.mdc`) that tells the agent which tool fits which ask.
 

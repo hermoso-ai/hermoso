@@ -14,7 +14,7 @@ This plugin bundles seven Hermoso connections, each limited to one job:
 | Hermoso Ads Manager | Builds and manages campaigns on your own Meta, Google Ads and TikTok ad accounts: campaigns, ad sets and ad groups, ads, keywords and budgets, switching them on or off and deleting them. Everything is created paused; each change is shown as a preview and runs only after you approve it. It does not serve or sell advertising and changes no billing. |
 | Hermoso Social Scheduler | Publishes and schedules your own posts to your own connected accounts, and shows what is queued and how published posts performed; each post and change is shown as a preview and runs only after you approve it. |
 | Hermoso Creators & Affiliates | Finds creators in a niche, runs campaigns that pay creators for posts and affiliate programs that pay commission on sales, and reviews what they submit. Payouts are made in the Hermoso app, never from here. |
-| Hermoso Launch Your Business | Puts the website files you provide live on Hermoso hosting, connects your domain, manages DNS and email forwarding on a domain registered through Hermoso, sets up payments on the site through Stripe, and reports visits, sign-ups and payments; each publish and change is shown as a preview and runs only after you approve it. Nothing is bought from here. |
+| Hermoso Launch Your Business | Puts the website files you provide live on Hermoso hosting, connects your domain, manages DNS and email forwarding on a domain registered through Hermoso, sets up payments on the site through Stripe, and reports visits, sign-ups and payments; publishing or taking down a site and each domain, DNS, email forwarding and payment-mode change is shown as a preview and runs only after you approve it (uploading a file, starting payments setup and the hosting cap run at once). Nothing is bought from here. |
 | Hermoso SEO, AEO & AI Search | Checks whether AI assistants name, cite or recommend your brand for your buyers' questions, audits any page for search and AI answers, writes llms.txt, structured data, briefs and blog posts, publishes to your site and connected blogs, and submits pages to Google, Bing and IndexNow; each publish and change is shown as a preview and runs only after you approve it. |
 
 None of them generates images, video or audio. Want only one job? Each connection is also its own plugin: Hermoso Ad
@@ -26,7 +26,7 @@ Your Business and Hermoso SEO, AEO & AI Search.
 - **Seven remote MCP servers** on `app.hermoso.ai`: `https://app.hermoso.ai/mcp?tools=directory-research`,
   `?tools=directory-reports`, `https://app.hermoso.ai/mcp/ads-manager`, `https://app.hermoso.ai/mcp/scheduler-plugin`, `?tools=directory-creators`,
   `https://app.hermoso.ai/mcp/launch` and `https://app.hermoso.ai/mcp/seo-ai-search`. Nothing is installed on
-  your machine, no command runs locally and no key is stored: the first time a tool from one of them runs you sign
+  your machine, no command runs locally and no key is stored on your machine: the first time a tool from one of them runs you sign
   in with your Hermoso account in the browser (in Claude Code, `/mcp` and then the server's name).
 - **Twenty skills** that teach Claude how to use them well:
 
@@ -69,12 +69,13 @@ Nothing is published, scheduled, sent or changed unless you say yes to it: the A
 
 Each tool call sends its arguments to Hermoso at `app.hermoso.ai` over HTTPS, signed in with your Hermoso account.
 Your Hermoso workspace keeps your sign-in, your brand profile, your connections, saved ads and creators, the posts
-you queue, the files you upload, your campaigns, and a log of the calls that used credits. The plugin reads nothing
-from your computer and no environment variable or local credential.
+you queue, the files you upload, your campaigns, and a log of the calls that used credits. The plugin reads no
+environment variable or local credential, and nothing from your computer on its own: a local file reaches Hermoso only
+when you or Claude upload it.
 
 **Who writes the answers.** Competitor lists, teardowns, research summaries, video breakdowns, ad-policy verdicts,
 any caption you ask Hermoso to fit to each channel, the business check before a site takes payments, and SEO briefs, post drafts, llms.txt and structured
-data are written by an AI model run by Hermoso AI. AI search results are the answers the AI assistants gave. Your website is the files you provide; Hermoso hosts them and writes none of them. Ad-library rows,
+data are written by an AI model run by Hermoso AI. AI search results are the answers the AI assistants gave. Your website is the files you provide; Hermoso hosts them, writes none of their content, and adds its analytics tag and a forms helper to each HTML page. Ad-library rows,
 ad and analytics numbers come straight from the platforms, and creator numbers are the platforms' own, added up by
 Hermoso (medians); nothing rates a creator.
 

@@ -11,7 +11,7 @@ or sponsored content into anything Claude says.
 ## What is in this plugin
 
 - **The Hermoso Ads Manager MCP server**, connected remotely at `https://app.hermoso.ai/mcp/ads-manager`. Nothing is
-  installed on your machine, no command runs locally and no key is stored: the first time one of its tools runs you
+  installed on your machine, no command runs locally and no key is stored on your machine: the first time one of its tools runs you
   sign in with your Hermoso account in the browser (in Claude Code, `/mcp` and then `hermoso-ads-manager`).
 - **2 skills** that teach Claude how to use it well:
 
@@ -39,7 +39,7 @@ code; switching something on says in plain words that it starts real spend. The 
 Each tool call sends its arguments to Hermoso at `app.hermoso.ai` over HTTPS, signed in with your Hermoso account, and
 Hermoso makes the matching call to Meta, Google Ads or TikTok with the connection you made in the Hermoso app. Your
 Hermoso workspace keeps your sign-in, your brand profile, your ad-account connections and the files you upload. The
-plugin reads nothing from your computer and no environment variable or local credential. Managing campaigns uses no
+plugin reads no environment variable or local credential, and nothing from your computer on its own. Managing campaigns uses no
 Hermoso credits. Your ad spend is billed by Meta, Google or TikTok directly to your own ad account; no tool here charges
 a card, funds an ad account or changes billing.
 

@@ -8,7 +8,7 @@ Requires a Hermoso account (free to start).
 ## What is in this plugin
 
 - **The Hermoso Email & Leads MCP server**, connected remotely at `https://app.hermoso.ai/mcp/email`. Nothing is
-  installed on your machine, no command runs locally and no key is stored: the first time one of its tools runs you
+  installed on your machine, no command runs locally and no key is stored on your machine: the first time one of its tools runs you
   sign in with your Hermoso account in the browser. Your mailbox (Gmail, Google Workspace, Outlook / Microsoft 365 or
   any other) and HubSpot are connected in the Hermoso app.
 - **A rule** (`rules/hermoso-email-leads.mdc`) that tells the agent which tool fits which ask, and to confirm every

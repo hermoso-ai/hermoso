@@ -7,7 +7,7 @@ description: >-
   these keywords cost on Bing", "how are my Microsoft ads doing", "why was my Bing ad disapproved". NOT for: Google
   search ads (hermoso-google-ads).
 argument-hint: "[what to advertise, the keywords, the country and a daily budget, or which campaign to read]"
-allowed-tools: Bash(hermoso *) Bash(npx -y hermoso@0.1.743 *)
+allowed-tools: Bash(hermoso *) Bash(npx -y hermoso@0.1.744 *)
 ---
 
 # Hermoso: Microsoft Advertising (Bing)
@@ -17,8 +17,8 @@ reads it back from Microsoft, and reports performance. The thing that most often
 with no locations serves worldwide, so set them on purpose.
 
 ## Setup (once)
-- Install the CLI once: `npm install -g hermoso@0.1.743`, then run every command as `hermoso …`, as written below. If you cannot install packages, run each one as `npx -y hermoso@0.1.743 …` instead (always with the version), but know that npx asks the npm registry on every single call, so an agent making many calls can be rate-limited by npm (an HTTP 429 from npm, before Hermoso is ever reached). No MCP server is needed.
-- Sign in once: `npx -y hermoso@0.1.743 auth login` (opens a browser; nothing to paste). On a machine with no browser (a server, chatted over Telegram, Discord or WhatsApp): run `npx -y hermoso@0.1.743 auth login --device --no-wait`, send the user the link and short code it prints, and once they approve run `npx -y hermoso@0.1.743 auth login --device --resume`. No key needed. Only if nobody can open a link: the user creates a key at app.hermoso.ai under **MCP & CLI** and either sets it as the `HERMOSO_TOKEN` environment variable (nothing is stored) or pipes it to `npx -y hermoso@0.1.743 auth login --token -` (it reads the key from stdin, or asks for it without showing it). Never put the key itself on the command line, where it stays in shell history. No account yet? The user signs up at app.hermoso.ai (free to start). Never create an account, choose a plan or pay on the user's behalf unless they explicitly ask you to and approve the plan and its price.
+- Install the CLI once: `npm install -g hermoso@0.1.744`, then run every command as `hermoso …`, as written below. If you cannot install packages, run each one as `npx -y hermoso@0.1.744 …` instead (always with the version), but know that npx asks the npm registry on every single call, so an agent making many calls can be rate-limited by npm (an HTTP 429 from npm, before Hermoso is ever reached). No MCP server is needed.
+- Sign in once: `npx -y hermoso@0.1.744 auth login` (opens a browser; nothing to paste). On a machine with no browser (a server, chatted over Telegram, Discord or WhatsApp): run `npx -y hermoso@0.1.744 auth login --device --no-wait`, send the user the link and short code it prints, and once they approve run `npx -y hermoso@0.1.744 auth login --device --resume`. No key needed. Only if nobody can open a link: the user creates a key at app.hermoso.ai under **MCP & CLI** and either sets it as the `HERMOSO_TOKEN` environment variable (nothing is stored) or pipes it to `npx -y hermoso@0.1.744 auth login --token -` (it reads the key from stdin, or asks for it without showing it). Never put the key itself on the command line, where it stays in shell history. No account yet? The user signs up at app.hermoso.ai (free to start). Never create an account, choose a plan or pay on the user's behalf unless they explicitly ask you to and approve the plan and its price.
 - Every tool is reachable, including the ones this file does not name: `hermoso tools --search <what you want>` finds the tool, `hermoso tools <name>` prints its arguments, `hermoso call <name> --json '{...}'` runs it. A tool you cannot see is still callable, so a name you do not recognise never means a missing feature.
 - Every tool named below runs as `hermoso call <name> --json '{...}'`, for example `hermoso call list_connectors --json '{}'`. `hermoso tools <name>` prints a tool's arguments before you call it.
 
@@ -53,6 +53,9 @@ schedule: stop and report what is waiting for a yes.
 3. If the brand has several accounts, `list_connector_accounts` (with `provider` set to `microsoft_ads`) shows them
    and `set_connector_accounts` (with `provider` and `accountIds`) picks which ones the brand uses. Only ticked
    accounts can be changed.
+   An agency or manager login also sees the CLIENT accounts it manages through a client link; each row says how it
+   is reached (owned, or a client account managed through a named manager customer). Tick a client account like any
+   other, and every Microsoft tool then works on it.
 4. Microsoft statuses are Active and Paused (never ENABLED). Microsoft also sets BudgetPaused, BudgetAndManualPaused
    and Suspended itself, so report the status you read, not the one you assume.
 
@@ -107,10 +110,20 @@ schedule: stop and report what is waiting for a yes.
   `list_microsoft_ads_campaigns`.
 - A rejection can arrive with HTTP 200 as a partial failure. Hermoso reports it as a rejection, with the item and field.
   Fix those items.
-- Code 106 means the connected user cannot access that account. The user reconnects with a login that can.
+- Code 106 means the connected user cannot access that account. Hermoso already retries a managed client account
+  once through its owner customer; if it still fails, the user reconnects with a login that can, or checks the
+  client link with `manage_microsoft_ads_client_links`.
 - Billing or account-not-ready refusals point at the Microsoft account (payment method, account still Draft), not at
   Hermoso. Send the user to Microsoft Advertising to finish it.
 - Offline conversions are accepted before they are visible. Microsoft can take up to 6 hours to show them.
+
+## Agency client links
+`manage_microsoft_ads_client_links` reads and changes the links that let a manager (agency) account run a client's
+account. `action` `list` (default, free) shows every link for the shared accounts and their manager customers, with
+its status; only `Active` means the agency can manage the account. As the agency: `invite` (with `managingCustomerId`,
+the client's `clientAccountNumber` or `clientAccountId`, `clientCustomerNumber` and `isBillToClient`), `cancel` a
+pending invite, `unlink` an active one. As the client: `accept` or `decline` a pending invite. `accept` and `unlink`
+change who controls the account, so they need `confirm:true`. The reply is the link as Microsoft reads it back.
 
 ## Read results
 - `microsoft_ads_report` takes a `reportType` (AdGroupPerformance, KeywordPerformance, SearchQueryPerformance for the

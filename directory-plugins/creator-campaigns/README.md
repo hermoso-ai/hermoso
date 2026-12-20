@@ -22,7 +22,7 @@ payout unless you turn that off.
 ## What is in this plugin
 
 - **The Hermoso Creators & Affiliates MCP server**, connected remotely at `https://app.hermoso.ai/mcp?tools=directory-creators`. Nothing is
-  installed on your machine, no command runs locally and no key is stored: the first time one of its tools runs you
+  installed on your machine, no command runs locally and no key is stored on your machine: the first time one of its tools runs you
   sign in with your Hermoso account in the browser (in Claude Code, `/mcp` and then `hermoso-creator-campaigns`).
 - **3 skills** that teach Claude how to use it well:
 
@@ -43,7 +43,7 @@ payout unless you turn that off.
 
 Each tool call sends its arguments to Hermoso at `app.hermoso.ai` over HTTPS, signed in with your Hermoso
 account. Creator searches read public posts and profiles; campaign tools change only your own campaigns and, for an affiliate program's discount, its codes in your connected Shopify or Stripe. Invite links are handed to you to send, and Hermoso emails an invite only when you ask. Your Hermoso workspace keeps your sign-in, your brand profile, your creator shortlist and your campaigns, their creators and submitted posts, and a log of the calls that
-used credits. The plugin reads nothing from your computer and no environment variable or local credential.
+used credits. The plugin reads no environment variable or local credential, and nothing from your computer on its own.
 Creator searches and reading a submitted post's views use Hermoso credits; `hermoso_credits` shows the balance. Nothing is bought from inside Claude.
 
 **Who writes the answers.** Creator counts and campaign reports come from the public posts and the views each platform reports, added up by Hermoso; no AI model writes them, and nothing rates a creator. Claude writes the summary you read.
