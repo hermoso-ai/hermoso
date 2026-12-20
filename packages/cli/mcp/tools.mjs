@@ -7033,7 +7033,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
   }, wrap(async () => { const d = await apiPost('/api/affiliate/payout-setup', {}); return ok(d.note, d); }));
   server.registerTool('withdraw_affiliate_earnings', {
     title: 'Withdraw affiliate earnings',
-    description: "Pay the available affiliate earnings to the affiliate's payout account (minimum $50; it then reaches their bank). Without confirm it only says how much would be sent. confirm:true sends it. Free.",
+    description: "Pay the available affiliate earnings to the affiliate's payout account (minimum $100; it then reaches their bank). Without confirm it only says how much would be sent. confirm:true sends it. Free.",
     inputSchema: { confirm: z.boolean().optional().describe('true = send it') },
     outputSchema: affOut,
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
@@ -10330,13 +10330,13 @@ function buildTools(rawServer, opts = {}, sink = null) {
   server.group('channel_admin');
   server.registerTool('youtube_channel', {
     title: 'Get the connected YouTube channel',
-    description: 'Read the brand’s connected YouTube channel — title + subscriber / view / video counts (for reporting), and whether CUSTOM THUMBNAILS are on (customThumbnails: enabled | needs_verification | unavailable | unknown). When they are not on, the reply carries YouTube’s own step-by-step to turn them on (a phone verification in YouTube Studio), so check this before promising a custom thumbnail. Needs a connected YouTube channel.',
+    description: 'Read the brand’s connected YouTube channel — title + subscriber / view / video counts (for reporting), and whether CUSTOM THUMBNAILS are on (customThumbnails: enabled | needs_verification | unavailable | unknown). When they are not on, the reply carries YouTube’s own step-by-step to turn them on (a phone verification in YouTube Studio), so check this before promising a custom thumbnail. Also whether the channel can upload videos LONGER THAN 15 MINUTES (longUploads: allowed | eligible | disallowed | unknown, with longUploadsNote saying how to turn it on): check it before making or posting a long video. Needs a connected YouTube channel.',
     inputSchema: {},
-    outputSchema: { id: z.string().optional(), title: z.string().optional(), subscribers: z.string().optional(), views: z.string().optional(), videos: z.string().optional(), customThumbnails: z.string().optional(), customThumbnailsNote: z.string().optional() },
+    outputSchema: { id: z.string().optional(), title: z.string().optional(), subscribers: z.string().optional(), views: z.string().optional(), videos: z.string().optional(), customThumbnails: z.string().optional(), customThumbnailsNote: z.string().optional(), longUploads: z.string().optional(), longUploadsNote: z.string().optional() },
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
   }, wrap(async () => {
     const d = await apiGet('/api/youtube/channel', {});
-    return ok(`${d.title} — ${d.subscribers} subscribers, ${d.videos} videos, ${d.views} total views.${d.customThumbnails && d.customThumbnails !== 'enabled' && d.customThumbnailsNote ? `\n${d.customThumbnailsNote}` : ''}`, d);
+    return ok(`${d.title} — ${d.subscribers} subscribers, ${d.videos} videos, ${d.views} total views.${d.customThumbnails && d.customThumbnails !== 'enabled' && d.customThumbnailsNote ? `\n${d.customThumbnailsNote}` : ''}${d.longUploadsNote ? `\n${d.longUploadsNote}` : ''}`, d);
   }));
   server.registerTool('list_youtube_videos', {
     title: 'List the brand’s own YouTube uploads',
@@ -15863,14 +15863,14 @@ function buildTools(rawServer, opts = {}, sink = null) {
   }, wrap(async (a) => { const d = await apiPost('/api/automations/templates', a); return ok(d.note || 'Done.', d); }));
   server.registerTool('create_boost_automation', {
     title: "Boost your strongest organic posts automatically",
-    description: "Create an automation that, every day or week, puts ad money behind the brand's best ORGANIC posts on Facebook or Instagram: it reads the brand's own measured posts, picks up to maxPostsPerRun from the last maxAgeDays that clear the bars you set (engagement rate, engagements, views) and boosts each at boost.dailyBudget for boost.days, from adAccountId (a Meta ad account shared with this brand). launch review (default): each boost is built PAUSED and its activation waits in Needs review for a person; launch live: each goes live on its own, inside the ceiling confirmed when switching it on. Where it runs: boost.countries, and boost.cities (with an optional radius) and boost.regions given by NAME (\"Austin, TX\", \"Ontario\"): each is looked up on Meta when it is saved and stored with Meta's key, and a name that is several places is refused with the options. validate:true has Meta check the exact targeting first with a free validate_only ad-set create (nothing is made; a refusal saves nothing). It is created OFF; switch it on with set_automation_status (confirm-gated on its spend ceiling). test_automation shows which posts it would boost now. Free to set up; the boosts spend the ad account's money.",
+    description: "Create an automation that, every day or week, puts ad money behind the brand's best ORGANIC posts on Facebook or Instagram: it reads the brand's own measured posts, picks up to maxPostsPerRun from the last maxAgeDays that clear the bars you set (engagement rate, engagements, views) and boosts each at boost.dailyBudget for boost.days, from adAccountId (a Meta ad account shared with this brand). launch review (default): each boost is built PAUSED and its activation waits in Needs review for a person; launch live: each goes live on its own, inside the ceiling confirmed when switching it on. Where it runs: boost.countries, and boost.cities (with an optional radius) and boost.regions given by NAME (\"Austin, TX\", \"Ontario\"): each is looked up on Meta when it is saved and stored with Meta's key, and a name that is several places is refused with the options. Who it reaches: boost.genders (all, men or women), boost.ageMin and boost.ageMax (13-65; 65 means 65 and over) and boost.interests (Meta interest ids from find_meta_audiences type \"adinterest\"); left unset it is everyone 18 and over. validate:true has Meta check the exact targeting first with a free validate_only ad-set create (nothing is made; a refusal saves nothing). It is created OFF; switch it on with set_automation_status (confirm-gated on its spend ceiling). test_automation shows which posts it would boost now. Free to set up; the boosts spend the ad account's money.",
     inputSchema: {
       name: z.string().optional().describe("what to call it"),
       channel: z.enum(["facebook", "instagram"]).describe("whose posts to boost"),
       adAccountId: z.string().describe("the Meta ad account that pays"),
       every: z.enum(["daily", "weekly"]).optional().describe("how often it checks, default daily"),
       filter: z.record(z.any()).describe("{minEngagementRate (percent of views), minEngagements, minViews, maxAgeDays (default 7), maxPostsPerRun (default 1)}; at least one bar"),
-      boost: z.record(z.any()).describe("{dailyBudget (ad account currency), days (default 3), countries (optional ISO codes), cities (optional: names like \"Austin, TX\" or {key, radius, distanceUnit}; radius 10-50 miles or 17-80 km), regions (optional: names like \"Texas\" or {key}), minPostAgeMinutes (default 120)}. A country may not also hold one of its cities or regions"),
+      boost: z.record(z.any()).describe("{dailyBudget (ad account currency), days (default 3), countries (optional ISO codes), cities (optional: names like \"Austin, TX\" or {key, radius, distanceUnit}; radius 10-50 miles or 17-80 km), regions (optional: names like \"Texas\" or {key}), minPostAgeMinutes (default 120), genders (optional: all, men or women), ageMin and ageMax (optional: 13-65), interests (optional: Meta interest ids, or {id, name}, from find_meta_audiences type \"adinterest\")}. A country may not also hold one of its cities or regions"),
       validate: z.boolean().optional().describe("true: Meta checks the exact targeting with a free validate_only ad-set create before it is saved (nothing is created)"),
       launch: z.enum(["review", "live"]).optional().describe("review (default) or live"),
     },
@@ -22571,6 +22571,25 @@ function buildTools(rawServer, opts = {}, sink = null) {
     outputSchema: { ok: z.boolean().optional(), kind: z.string().optional(), count: z.number().optional(), total: z.number().nullable().optional(), rows: z.array(z.any()).optional(), note: z.string().optional() },
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
   }, wrap(async (a) => { const d = await apiPost('/api/apple-ads/insights/search-terms', a); return ok(`${d.count} search-term row(s):\n${d.note}`, d); }));
+
+  server.registerTool('apple_ads_low_volume_search_terms', {
+    title: 'Apple Ads low volume search terms',
+    description: 'YOUR OWN App Store search terms for one app, week by week and per country, INCLUDING the low-volume terms the per-ad-group search term report hides: Apple’s weekly low volume search term report aggregates across the whole app and storefront to show many more terms while keeping users private. Each row: week, app, country, search term, spend, impressions and pctLowVolumeImpressions, plus taps, ttr, tapInstalls, tapInstallRate, cpt and tapInstallCPI (all six asked for by default). Use it to find converting long-tail terms to add as exact-match keywords, and wasted terms to add as negatives. promotedObjectId (the app’s adamId, from search_apple_ads_apps) is required. Weeks run Sunday to Saturday in UTC: start must be a Sunday, the window is at most 28 days, and start can be at most 65 weeks back. Sorted by impressions, highest first, unless sorting is given (two fields at most). Read-only, free.',
+    inputSchema: {
+      promotedObjectId: z.string().describe('REQUIRED. The app’s adamId (search_apple_ads_apps).'),
+      countryOrRegion: z.array(z.string()).optional().describe('ISO 3166-1 alpha-2, e.g. ["US","GB"].'),
+      searchTerm: z.string().optional().describe('terms containing this text'),
+      searchTermMatch: z.enum(['CONTAINS', 'STARTS_WITH', 'EQUALS', 'IN']).optional(),
+      fields: z.array(z.enum(['taps', 'ttr', 'tapInstalls', 'tapInstallRate', 'cpt', 'tapInstallCPI'])).optional().describe('optional metrics to return; default all six'),
+      filters: z.array(z.object({ field: z.string(), operator: z.string(), value: z.union([z.string(), z.number(), z.array(z.union([z.string(), z.number()]))]) })).optional().describe('Apple filters, e.g. {field:"impressions",operator:"GREATER_THAN_OR_EQUAL_TO",value:50}'),
+      sorting: z.array(z.object({ field: z.string(), order: z.enum(['ASC', 'DESC']).optional() })).max(2).optional().describe('default impressions DESC'),
+      start: z.string().describe('REQUIRED YYYY-MM-DD, a Sunday.'),
+      end: z.string().describe('REQUIRED YYYY-MM-DD, at most 28 days after start.'),
+      limit: z.number().optional().describe('rows per page, up to 5000 (default 20)'), offset: z.number().optional().describe('rows to skip, for paging'),
+    },
+    outputSchema: { ok: z.boolean().optional(), kind: z.string().optional(), count: z.number().optional(), total: z.number().nullable().optional(), rows: z.array(z.any()).optional(), note: z.string().optional() },
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+  }, wrap(async (a) => { const d = await apiPost('/api/apple-ads/insights/low-volume-search-terms', a); return ok(`${d.count} low volume search-term row(s):\n${d.note}`, d); }));
 
   server.registerTool('apple_ads_rejection_reasons', {
     title: 'Why an Apple Ads creative or brand was rejected',

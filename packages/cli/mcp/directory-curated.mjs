@@ -1547,21 +1547,21 @@ export const CURATED_CONSENT = Object.freeze({
   }),
   'directory-scheduler': Object.freeze({
     line: 'It can publish and schedule posts to the social accounts you connected, list what is scheduled, and read and reply to comments and messages on those accounts. Each post, change and reply is shown to you as a preview and runs only after you approve it.',
-    first: 'Hermoso, which social accounts do I have connected, and what is scheduled to post this week?',
+    first: 'Hermoso, which of my recent posts did best on each channel, and what is scheduled to go out this week?',
     firstNoChannel: SCHEDULER_FIRST_NO_CHANNEL,
   }),
   'directory-scheduler-plugin': Object.freeze({
     line: 'It can publish and schedule posts to the social accounts you connected and list what is scheduled. Each post and change is shown to you as a preview and runs only after you approve it.',
-    first: 'Hermoso, which social accounts do I have connected, and what is scheduled to post this week?',
+    first: 'Hermoso, which of my recent posts did best on each channel, and what is scheduled to go out this week?',
     firstNoChannel: SCHEDULER_FIRST_NO_CHANNEL,
   }),
   'directory-reports': Object.freeze({
     line: 'It can read campaign performance from the ad accounts and website analytics you connected. It only reads: nothing is created, changed, paused or spent.',
-    first: 'Hermoso, how did my ad campaigns perform over the last 7 days?',
+    first: 'Hermoso, compare spend, conversions and cost per result across my ad accounts for the last 7 days, and show me which campaigns are wasting money',
   }),
   'directory-creators': Object.freeze({
     line: 'It can find creators, run your creator campaigns, invite creators and review the posts they submit. Approved posts earn the pay set for each campaign; payouts are made through Stripe in the Hermoso app, automatically where you turned that on there, and nothing here charges a card.',
-    first: 'Hermoso, find creators in my niche and show me my creator campaigns',
+    first: 'Hermoso, find TikTok and Instagram creators who post about my niche, with their public follower and view counts',
   }),
   'directory-launch': Object.freeze({
     line: 'It can publish the website files you provide on Hermoso hosting, connect your domain, manage DNS records and email forwarding on domains you registered through Hermoso, set up payments on your site through Stripe, and show the visits, sign-ups and payments on your site. Each publish and change is shown to you as a preview and runs only after you approve it. Nothing is bought from here.',
@@ -1569,7 +1569,7 @@ export const CURATED_CONSENT = Object.freeze({
   }),
   'directory-ads-manager': Object.freeze({
     line: 'It can build and manage campaigns on the Meta, Google Ads and TikTok ad accounts you connected. Everything is created paused, and switching a campaign on, changing a budget, editing or deleting is shown to you as a preview and runs only after you approve it. It never charges a card or changes billing.',
-    first: 'Hermoso, which ad accounts do I have connected, and what campaigns are running on them?',
+    first: 'Hermoso, list the campaigns on my Meta, Google and TikTok ad accounts with their status and daily budget',
   }),
   'directory-seo': Object.freeze({
     line: 'It can check whether AI answers name your brand, audit your pages for search engines and AI answers, write llms.txt, structured data, briefs and blog posts, publish to your site and connected blogs, and submit pages to Google, Bing and IndexNow. Each publish and change is shown to you as a preview and runs only after you approve it.',
@@ -1581,7 +1581,7 @@ export const CURATED_CONSENT = Object.freeze({
   }),
   'directory-suite': Object.freeze({
     line: 'It can research ads, schedule posts, answer comments and messages, report results, switch your Meta, Google and TikTok campaigns on or off and change their budgets, find creators, and read your Shopify sales and hosted pages. Everything it would post, change or switch is shown to you as a preview and runs only after you approve it. Every other Hermoso tool is on the full Hermoso connector. It never charges a card or changes billing.',
-    first: 'Hermoso, which accounts do I have connected, and what is scheduled or running this week?',
+    first: 'Hermoso, what is scheduled to post this week, which comments and messages have I not answered, and how did my ads do over the last 7 days?',
   }),
 });
 export function curatedTokenFromScope(scope) {
