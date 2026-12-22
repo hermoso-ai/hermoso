@@ -1347,9 +1347,9 @@ const APP_SCRIPT = String.raw`<script>
     if (!rep) return '<div class="kpis">' + skel(3, 'skkpi') + '</div>';
     var t = rep.totals || []; var main = t[0];
     if (!main) return '<div class="kpis"><div class="kpi wide"><span>Spend</span><b>None yet</b><em>No spend on any connected ad platform in this period.</em></div></div>';
-    var extra = t.slice(1).map(function(x){ return fmtMoney(x.spend, x.currency); }).join(' + ');
+    var extra = t.slice(1).filter(function(x){ return x.spend; }).map(function(x){ return fmtMoney(x.spend, x.currency) + (x.of ? ' on ' + x.of : ''); }).join(' + ');
     return '<div class="kpis">'
-      + '<div class="kpi"><span>Spend</span><b>' + esc(fmtMoney(main.spend, main.currency)) + '</b>' + (extra ? '<em>+ ' + esc(extra) + '</em>' : '') + '</div>'
+      + '<div class="kpi"><span>Spend</span><b>' + esc(fmtMoney(main.spend, main.currency)) + '</b>' + (main.of || extra ? '<em>' + esc((main.of ? 'on ' + main.of + ' ' : '') + (extra ? '+ ' + extra : '')) + '</em>' : '') + '</div>'
       + '<div class="kpi"><span>Results</span><b>' + (main.results == null ? '<i class="na">Not reported</i>' : esc(fmtCount(main.results))) + '</b></div>'
       + '<div class="kpi"><span>Cost per result</span><b>' + (main.cpr == null ? '<i class="na">–</i>' : esc(fmtMoney(main.cpr, main.currency))) + '</b></div>'
       + '</div>';
@@ -1359,10 +1359,11 @@ const APP_SCRIPT = String.raw`<script>
     if (!(rep.platforms || []).length) return '';
     return '<div class="plist">' + rep.platforms.map(function(p){
       var t = (p.totals || [])[0];
+      var spent = (p.totals || []).filter(function(x){ return x.spend; }).map(function(x){ return fmtMoney(x.spend, x.currency); }).join(' + ');
       var vals = p.state === 'unreadable' ? '<span class="pw">Couldn’t be read: ' + esc(p.reason) + '</span>'
         : p.state === 'empty' ? '<span class="s">No campaigns yet</span>'
         : !t || !t.spend ? '<span class="s">No spend in this period</span>'
-        : '<span class="pv">' + esc(fmtMoney(t.spend, t.currency)) + '</span><span class="pv">' + (p.unmeasured || t.results == null ? '<i class="na">Results not reported</i>' : esc(fmtCount(t.results)) + ' result' + (t.results === 1 ? '' : 's')) + '</span>' + (t.cpr == null ? '' : '<span class="pv">' + esc(fmtMoney(t.cpr, t.currency)) + ' per result</span>');
+        : '<span class="pv">' + esc(spent) + '</span><span class="pv">' + (p.unmeasured || t.results == null ? '<i class="na">Results not reported</i>' : esc(fmtCount(t.results)) + ' result' + (t.results === 1 ? '' : 's')) + '</span>' + (t.cpr == null ? '' : '<span class="pv">' + esc(fmtMoney(t.cpr, t.currency)) + ' per result</span>');
       var miss = (p.notRead || []).length ? '<span class="pw sub">Not read: ' + esc(p.notRead.map(function(x){ return x.account; }).join(', ')) + '</span>' : '';
       return '<div class="prow' + (p.state === 'unreadable' ? ' warn' : '') + '"><b>' + esc(p.label) + '</b>' + vals + miss + '</div>';
     }).join('') + '</div>';
@@ -1466,7 +1467,7 @@ const APP_SCRIPT = String.raw`<script>
       parts.push('The Ads dashboard in the app shows ' + (w.since || '') + ' to ' + (w.until || '') + ' (' + state.ads.days + ' complete days).');
       (rep.platforms || []).forEach(function(p){
         var x = (p.totals || [])[0];
-        parts.push(p.label + ': ' + (p.state === 'unreadable' ? 'could not be read (' + p.reason + '), numbers missing, not zero' : !x || !x.spend ? 'no spend' : x.spend + ' ' + x.currency + ' spent, ' + (x.results == null ? 'results not reported' : x.results + ' results') + (x.cpr == null ? '' : ', ' + x.cpr + ' ' + x.currency + ' per result')) + '.');
+        parts.push(p.label + ': ' + (p.state === 'unreadable' ? 'could not be read (' + p.reason + '), numbers missing, not zero' : !x || !x.spend ? 'no spend' : (p.totals || []).map(function(y){ return y.spend + ' ' + y.currency; }).join(' + ') + ' spent, ' + (x.results == null ? 'results not reported' : x.results + ' results') + (x.cpr == null ? '' : ', ' + x.cpr + ' ' + x.currency + ' per result')) + '.');
       });
     }
     if (t && (t.top || []).length) parts.push('Top ads by cost per result: ' + t.top.map(function(a){ return a.name + ' (' + a.label + ', ' + a.cpr + ' ' + a.currency + ')'; }).join('; ') + '.');
@@ -1995,13 +1996,13 @@ const adsLabel = (p, fallback) => ADS_PLATFORMS[p]?.label || fallback || provide
 function sumByCurrency(rows) {
   const by = new Map();
   for (const r of rows) {
-    const c = String(r.currency || ''); const t = by.get(c) || { currency: c, spend: 0, results: null, convSpend: 0, clicks: 0, impressions: 0 };
+    const c = String(r.currency || ''), k = c || `?${r.platform}:${r.accountId || ''}`; const t = by.get(k) || { currency: c, ...(c ? {} : { of: adsLabel(r.platform, r.platformLabel) }), spend: 0, results: null, convSpend: 0, clicks: 0, impressions: 0 };
     t.spend += +r.spend || 0; t.clicks += +r.clicks || 0; t.impressions += +r.impressions || 0;
     if (r.conversions != null) { t.results = (t.results || 0) + (+r.conversions || 0); t.convSpend += +r.spend || 0; }
-    by.set(c, t);
+    by.set(k, t);
   }
   return [...by.values()].sort((a, b) => b.spend - a.spend).map((t) => ({
-    currency: t.currency, spend: n2(t.spend), results: t.results == null ? null : n2(t.results),
+    currency: t.currency, ...(t.of ? { of: t.of } : {}), spend: n2(t.spend), results: t.results == null ? null : n2(t.results),
     cpr: t.results ? n2(t.convSpend / t.results) : null, clicks: t.clicks, impressions: t.impressions,
     partial: t.results != null && t.convSpend < t.spend - 0.005,
   }));

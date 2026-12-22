@@ -10,7 +10,7 @@ export const CALENDAR_TOOL_ALSO = Object.freeze(['google_calendar']);
 export const CONVERSION_HUB_TOOL_RE = /^(send_conversion_event|conversion_events|conversion_destinations|conversion_insights)$/;
 export const CONVERSION_HUB_ALSO = Object.freeze(['tiktok_ads', 'linkedin', 'snapchat_ads', 'reddit_ads', 'pinterest_ads', 'x_ads', 'microsoft_ads', 'openai_ads', 'applovin_ads', 'google_ads', 'amazon_ads', 'taboola_ads', 'outbrain_ads', 'trade_desk', 'attentive', 'impact', 'awin', 'klaviyo', 'google_analytics', 'hubspot', 'salesforce', 'mailchimp', 'criteo', 'spotify_ads', 'highlevel']);
 export const CAMPAIGN_PROFIT_TOOL_RE = /^(campaign_profit|set_profit_settings|upload_campaign_results)$/;
-export const CAMPAIGN_PROFIT_ALSO = Object.freeze(['google_ads', 'openai_ads', 'tiktok_ads', 'linkedin', 'microsoft_ads', 'pinterest_ads', 'reddit_ads', 'snapchat_ads', 'x_ads', 'apple_ads']);
+export const CAMPAIGN_PROFIT_ALSO = Object.freeze(['google_ads', 'openai_ads', 'tiktok_ads', 'linkedin', 'microsoft_ads', 'pinterest_ads', 'reddit_ads', 'snapchat_ads', 'x_ads', 'apple_ads', 'amazon_ads', 'applovin_ads', 'taboola_ads', 'outbrain_ads', 'trade_desk']);
 export const AD_CHANGE_TOOL_RE = /^(stage_ad_change|list_ad_changes|get_ad_change|confirm_ad_change|discard_ad_change|restage_ad_change)$/;
 export const AD_CHANGE_ALSO = Object.freeze(['google_ads', 'tiktok_ads', 'linkedin', 'microsoft_ads', 'pinterest_ads', 'reddit_ads', 'snapchat_ads', 'x_ads', 'apple_ads', 'openai_ads', 'amazon_ads', 'applovin_ads']);
 export const AUTOMATION_TOOL_RE = /^(list_automations|get_automation|set_automation_status|update_automation|delete_automation|automation_runs|test_automation|backtest_automation|automation_controls|manage_automation_templates|create_boost_automation)$/;
@@ -75,6 +75,8 @@ export const TOOL_PROVIDER_RULES = [
   [/woocommerce/, 'woocommerce'],
   [/paddle/, 'paddle'],
   [/chargebee/, 'chargebee'],
+  [/revenuecat/, 'revenuecat'],
+  [/^kit_report$|_kit_(subscribers?|audience|broadcasts?|tag)$/, 'kit'],
   [/(^|_)wati(_|$)/, 'wati'],
   [/youtube/, 'youtube'],
   [/google_business|business_location|^list_business_(categories|attributes)$|^business_google_updated$|^manage_business_(photos|action_links|verification|food_menus)$|^update_business_attributes$|^search_google_listings$/, 'google_business'],
@@ -173,18 +175,24 @@ export const WECHAT_DARK_TOOLS = Object.freeze(['read_wechat_inbox', 'send_wecha
 export const ASANA_DARK_TOOLS = Object.freeze(['list_asana_projects', 'list_asana_tasks', 'create_asana_tasks', 'update_asana_task', 'comment_on_asana_task']);
 export const PADDLE_DARK_TOOLS = Object.freeze(['paddle_report', 'list_paddle_transactions', 'list_paddle_subscriptions']);
 export const CHARGEBEE_DARK_TOOLS = Object.freeze(['chargebee_report', 'list_chargebee_transactions', 'list_chargebee_subscriptions']);
+export const REVENUECAT_DARK_TOOLS = Object.freeze(['revenuecat_report', 'revenuecat_chart', 'list_revenuecat_customers', 'list_revenuecat_catalog']);
+export const KIT_DARK_TOOLS = Object.freeze(['kit_report', 'list_kit_subscribers', 'list_kit_audience', 'list_kit_broadcasts', 'upsert_kit_subscriber', 'tag_kit_subscriber', 'create_kit_tag', 'unsubscribe_kit_subscriber', 'save_kit_broadcast', 'delete_kit_broadcast']);
 export const WATI_DARK_TOOLS = Object.freeze(['wati_account', 'list_wati_contacts', 'save_wati_contact', 'list_wati_templates', 'send_wati_template', 'send_wati_message', 'list_wati_conversations', 'read_wati_conversation', 'manage_wati_conversation']);
 export const PHONE_PLATFORM_DARK_TOOLS = Object.freeze(['phone_service_status', 'activate_phone_service', 'deactivate_phone_service']);
 export const DM_FLOWS_DARK_TOOLS = Object.freeze(['list_dm_flows', 'save_dm_flow', 'test_dm_flow', 'delete_dm_flow', 'manage_contact_segments']);
 export const FOOTAGE_TWIN_DARK_TOOLS = Object.freeze(['make_twin', 'twin_say']);
 export const GEN_HELD_DARK_TOOLS = Object.freeze({ fps_boost: Object.freeze(['boost_fps']), dialogue_scene: Object.freeze(['make_dialogue_scene']) });
 export const CALENDAR_DARK_TOOLS = Object.freeze(['list_calendars', 'list_calendar_events', 'get_calendar_event', 'create_calendar_event', 'update_calendar_event', 'delete_calendar_event', 'respond_to_calendar_event', 'calendar_free_busy', 'find_meeting_slots']);
-export const FLAGGED_OFF_TOOLS = new Set(['reangle_video', ...WHOP_DARK_TOOLS, ...CANVA_DARK_TOOLS, ...AMAZON_ADS_DARK_TOOLS, ...EMAIL_DARK_TOOLS, ...WECHAT_DARK_TOOLS, ...ASANA_DARK_TOOLS, ...PADDLE_DARK_TOOLS, ...CHARGEBEE_DARK_TOOLS, ...WATI_DARK_TOOLS, ...CALENDAR_DARK_TOOLS, ...PHONE_PLATFORM_DARK_TOOLS, ...DM_FLOWS_DARK_TOOLS, ...FOOTAGE_TWIN_DARK_TOOLS, ...GEN_HELD_DARK_TOOLS.fps_boost, ...GEN_HELD_DARK_TOOLS.dialogue_scene]);
+export const FLAGGED_OFF_TOOLS = new Set(['reangle_video', ...WHOP_DARK_TOOLS, ...CANVA_DARK_TOOLS, ...AMAZON_ADS_DARK_TOOLS, ...EMAIL_DARK_TOOLS, ...WECHAT_DARK_TOOLS, ...ASANA_DARK_TOOLS, ...PADDLE_DARK_TOOLS, ...CHARGEBEE_DARK_TOOLS, ...REVENUECAT_DARK_TOOLS, ...KIT_DARK_TOOLS, ...WATI_DARK_TOOLS, ...CALENDAR_DARK_TOOLS, ...PHONE_PLATFORM_DARK_TOOLS, ...DM_FLOWS_DARK_TOOLS, ...FOOTAGE_TWIN_DARK_TOOLS, ...GEN_HELD_DARK_TOOLS.fps_boost, ...GEN_HELD_DARK_TOOLS.dialogue_scene]);
 export const DARK_TOOL_GATE = Object.freeze(Object.fromEntries([...WHOP_DARK_TOOLS.map((n) => [n, 'whop']), ...CANVA_DARK_TOOLS.map((n) => [n, 'canva']), ...AMAZON_ADS_DARK_TOOLS.map((n) => [n, 'amazon_ads']),
-  ...EMAIL_DARK_TOOLS.map((n) => [n, 'mail']), ...WECHAT_DARK_TOOLS.map((n) => [n, 'wechat']), ...ASANA_DARK_TOOLS.map((n) => [n, 'asana']), ...PADDLE_DARK_TOOLS.map((n) => [n, 'paddle']), ...CHARGEBEE_DARK_TOOLS.map((n) => [n, 'chargebee']), ...WATI_DARK_TOOLS.map((n) => [n, 'wati']), ...CALENDAR_DARK_TOOLS.map((n) => [n, 'calendar']), ...PHONE_PLATFORM_DARK_TOOLS.map((n) => [n, 'phone_platform']), ...DM_FLOWS_DARK_TOOLS.map((n) => [n, 'dm_flows'])]));
+  ...EMAIL_DARK_TOOLS.map((n) => [n, 'mail']), ...WECHAT_DARK_TOOLS.map((n) => [n, 'wechat']), ...ASANA_DARK_TOOLS.map((n) => [n, 'asana']), ...PADDLE_DARK_TOOLS.map((n) => [n, 'paddle']), ...CHARGEBEE_DARK_TOOLS.map((n) => [n, 'chargebee']), ...REVENUECAT_DARK_TOOLS.map((n) => [n, 'revenuecat']), ...KIT_DARK_TOOLS.map((n) => [n, 'kit']), ...WATI_DARK_TOOLS.map((n) => [n, 'wati']), ...CALENDAR_DARK_TOOLS.map((n) => [n, 'calendar']), ...PHONE_PLATFORM_DARK_TOOLS.map((n) => [n, 'phone_platform']), ...DM_FLOWS_DARK_TOOLS.map((n) => [n, 'dm_flows'])]));
 export function darkToolsUnder(flags) {
   const f = flags && typeof flags === 'object' ? flags : {};
   return new Set([...FLAGGED_OFF_TOOLS].filter((n) => !(DARK_TOOL_GATE[n] && (f[DARK_TOOL_GATE[n]] === true || f[n] === true))));
+}
+export function connForSurface(conn, s) {
+  if (!conn || !s || !(s.widgetHost || s.app || s.directory || s.curated || s.partner)) return conn;
+  return { ...conn, flagsOn: conn.flagsOnAll instanceof Set ? conn.flagsOnAll : new Set() };
 }
 export function toolFlaggedOff(name, conn) { const n = String(name || ''); return FLAGGED_OFF_TOOLS.has(n) && !(conn && conn.flagsOn instanceof Set && conn.flagsOn.has(n)); }
 export function toolWithheldByServer(name, conn) { return toolFlaggedOff(name, conn) || !!(conn && ((conn.withheld instanceof Set && conn.withheld.has(String(name || ''))) || toolHeldForNoShopifyStore(name, conn))); }

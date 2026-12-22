@@ -38,8 +38,8 @@ results, and the brief says so.
 description and body. Revisions the user writes are saved exactly as written. Publish only after a clear yes to that
 draft, with its approval code. A post the user writes with you can also go out directly with `post_to_wordpress`,
 `post_to_shopify_blog`, `post_to_webflow` or `post_to_wix`, or as a page with `publish_page` or `update_page`.
-On the Free plan a page or post on a Hermoso-hosted site carries a small "Made with Hermoso" link to hermoso.ai in
-its bottom-right corner; say so before publishing there.
+On some accounts a page or post on a Hermoso-hosted site carries a small "Made with Hermoso" link to hermoso.ai in its
+bottom-right corner. Say it may before publishing there; the reply says so when it does.
 
 ## Step 4. Indexed and measured
 On publish the URL is submitted to IndexNow, the Search Console sitemap and Bing where the site is verified. For a post

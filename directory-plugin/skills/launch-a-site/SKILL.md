@@ -12,9 +12,9 @@ argument-hint: "[what to publish or check, e.g. 'the landing page we just wrote,
 # Launch a site
 
 Hermoso hosts the files the user and Claude wrote and writes none of their content; it adds its analytics tag and a
-forms helper to each HTML page, and on the Free plan a small "Made with Hermoso" link to hermoso.ai (beside a Report
-link) in each page's bottom-right corner; on a paid plan it is off unless the user chooses to keep it. Tell the user about the badge before a Free-plan
-publish. A site lives at
+forms helper to each HTML page. Some accounts' pages also carry a small "Made with Hermoso" link to hermoso.ai (beside a
+Report link) in the bottom-right corner. Tell the user their pages may carry it before the first publish; the publish
+reply says so when they do. A site lives at
 `https://<name>.hermoso.page` and can later be served on the user's own domain. Every published file is public.
 
 ## How the server confirms a change
@@ -36,7 +36,7 @@ Three calls run in one step, with no preview: `upload_file` (stores the file at 
   business does not overwrite an old one.
 
 ## Step 1. Get the files right before publishing
-- Write the site as plain web files: `index.html` plus any CSS, JavaScript, images and fonts (up to 100 files on a paid plan, 50 on Free).
+- Write the site as plain web files: `index.html` plus any CSS, JavaScript, images and fonts (up to 100 files; some accounts take fewer, and a publish that is over says the number).
 - Never put a key, password or token in a page file. Every file is public.
 - A sign-up form marked `data-hermoso-lead` sends its sign-ups to the brand's lead list.
 - A file the user already has (a logo, a photo, a PDF) goes through `upload_file` first; the site file then points at

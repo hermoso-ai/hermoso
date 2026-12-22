@@ -6,7 +6,7 @@ import { withToolListCache, warmListedSchemas } from './list-cache.mjs';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { SUPPORTED_PROTOCOL_VERSIONS, LATEST_PROTOCOL_VERSION, ListToolsRequestSchema, CallToolRequestSchema } from '@modelcontextprotocol/sdk/types.js';
 import { Server as LowLevelServer } from '@modelcontextprotocol/sdk/server/index.js';
-import { registerTools, warmFocusedScopes, MCP_INSTRUCTIONS, instructionsFor, parseToolScope, DEFAULT_TOOL_GROUPS, anonDiscoveryGroups, widgetHostScope, withFirstRunLine, firstRunOffers, recallClaudeCard, setClaudeCardMemory } from './tools.mjs';
+import { registerTools, warmFocusedScopes, readChatgptDirectory, MCP_INSTRUCTIONS, instructionsFor, parseToolScope, DEFAULT_TOOL_GROUPS, anonDiscoveryGroups, widgetHostScope, withFirstRunLine, firstRunOffers, recallClaudeCard, setClaudeCardMemory } from './tools.mjs';
 import { chatgptExtRequested, claudeAppOn, claudeAppScopeBlocks } from './openai-extensions.mjs';
 import { CURATED_SCOPES, isCuratedToken, mcpPathScope } from './directory-curated.mjs';
 import { mcpCtx, connectedProviders, zoneOfCall, CLI_PKG } from './client.mjs';
@@ -47,6 +47,10 @@ export function mountRemoteMcp(app, { verifyBearer, publicBaseUrl, onSessionStar
   if (!/^(0|off|false|no)$/i.test(String(process.env.MCP_SCOPE_WARM ?? ''))) {
     const t = setTimeout(() => { warmFocusedScopes({ hosted: true, warmDef: warmListedSchemas }).then((r) => console.log(`[mcp-warm] focused scopes ready: ${r.defs} definitions, ${r.slices} slices, worst ${r.worstMs} ms, list built in ${r.buildMs} ms${r.error ? ` (stopped: ${r.error})` : ''}`)); }, 1500);
     t.unref?.();
+  }
+  if (process.env.K_SERVICE && !/^(0|off|false|no)$/i.test(String(process.env.CHATGPT_DIRECTORY_READ ?? ''))) {
+    const readDirectory = () => { readChatgptDirectory().then((r) => console.log(r.ok ? `[chatgpt-directory] published: ${r.published.join(', ')} · in review: ${r.unpublished.join(', ') || 'none'}${r.unread.length ? ` · could not read: ${r.unread.join(', ')}` : ''}` : '[chatgpt-directory] could not read the directory; keeping the last answer')).catch(() => {}); };
+    setTimeout(readDirectory, 5000).unref?.(); setInterval(readDirectory, 3 * 3600_000).unref?.();
   }
   let cardPromise = null;
   const buildServerCard = async () => {
@@ -237,7 +241,7 @@ const inflightNameOf = (body) => { const msgs = Array.isArray(body) ? body : [bo
     scope = widgetHostScope(scope, widgetHost);
     const server = withToolListCache(new McpServer({ name: 'hermoso', version: PKG_VERSION }, { instructions: instructionsFor(scope, { widgetHost }) }));
     let anonFlags = null; try { anonFlags = typeof serverFlagsOn === 'function' ? new Set(serverFlagsOn() || []) : null; } catch { anonFlags = null; }
-    const anonConn = anonFlags && anonFlags.size ? { connected: null, readOk: false, flagsOn: anonFlags, withheld: new Set() } : undefined;
+    const anonConn = anonFlags && anonFlags.size ? { connected: null, readOk: false, flagsOn: anonFlags, flagsOnAll: anonFlags, withheld: new Set() } : undefined;
     registerTools(server, { only: scope?.groups || anonDiscoveryGroups(widgetHost), directory: scope?.directory || false, app: scope?.app || null, widgetHost, chatgptFull, hosted: true, ext: extAsked(req, scope), ...(anonConn ? { connectors: anonConn } : {}) });
     if (methodsOf(req.body).includes('initialize')) {
       try { const m = (Array.isArray(req.body) ? req.body : [req.body]).find((x) => x && x.method === 'initialize'); const ci = m?.params?.clientInfo || {}; console.error(`[mcp-anon] initialize client=${JSON.stringify(String(ci.name || '').slice(0, 64))} v=${JSON.stringify(String(ci.version || '').slice(0, 24))} proto=${String(m?.params?.protocolVersion || '').slice(0, 16)} ua=${JSON.stringify(String(req.headers['user-agent'] || '').slice(0, 80))} src=${srcOf(req) || '-'}`); } catch {}
@@ -299,6 +303,14 @@ const inflightNameOf = (body) => { const msgs = Array.isArray(body) ? body : [bo
     const r2 = await wt.handleRequest(new Request('http://session-rebuild.invalid/mcp', { method: 'POST', headers: { ...headers, 'mcp-session-id': restore.sid, 'mcp-protocol-version': proto }, body: JSON.stringify(done) }), { parsedBody: done });
     if (r2.status !== 202) throw new Error(`session rebuild: initialized answered ${r2.status}`);
   }
+  const END_WAIT_MS = 2000;
+  const endOnceHeadersAreOut = (res) => {
+    const end = () => { if (!res.writableEnded) { try { res.end(); } catch {} } };
+    if (res.headersSent || res.destroyed) return end();
+    const t = setTimeout(end, END_WAIT_MS); t.unref?.();
+    const writeHead = res.writeHead;
+    res.writeHead = function (...args) { const out = writeHead.apply(this, args); clearTimeout(t); setImmediate(end); return out; };
+  };
   const handleMcp = async (req, res) => {
     const auth = req.headers.authorization || '';
     const token = (/^Bearer[ \t]+(\S+)[ \t]*$/i.exec(auth) || [])[1] || '';
@@ -407,7 +419,7 @@ const inflightNameOf = (body) => { const msgs = Array.isArray(body) ? body : [bo
     finally { if (wall) clearTimeout(wall); free(); }
     for (const k of rpcCancelledIdKeys(req.body)) {
       const r = inflight.get(k);
-      if (r && !r.res.writableEnded) { console.error(`[mcp] request ${k} cancelled by the client (${entry.client || '?'}) — ending its stream`); try { r.res.end(); } catch {} }
+      if (r && !r.res.writableEnded) { console.error(`[mcp] request ${k} cancelled by the client (${entry.client || '?'}) — ending its stream`); endOnceHeadersAreOut(r.res); }
     }
   };
   app.all(MCP_PATH, handleMcp);

@@ -67,8 +67,9 @@ function campaigns(text, d) {
   return { text: `${text}\n${note}`, data: { ...pick(d, ['window', 'level', 'unreadable']), ...(() => { const n = (Array.isArray(d.notes) ? d.notes : []).filter((x) => typeof x === 'string' && !text.includes(x.slice(0, 60))); return n.length ? { notes: n } : {}; })(), rows: keep.map((r) => pick(r, ['ref', 'platform', 'id', 'name', 'accountId', 'accountName', 'status', 'currency', 'spend', 'impressions', 'clicks', 'conversions', 'conversionValue', 'ctr', 'cpc', 'cpa', 'roas', 'frequency'])), rowsWithoutDelivery: still } };
 }
 function brand(text, d) {
-  if (!isObj(d.brand)) return null; const heavy = ['playbook', 'suggestions', 'studioRecs', 'discoveryCache', 'videoStructures'].filter((k) => !blank(d.brand[k])); if (!heavy.length) return null;
-  return { text: `${text}\nLeft out here: the research behind the profile (${heavy.join(', ')}). The ad tools already use it. It cannot be read in this chat; the brand's page in the Hermoso app shows it.`, data: { ...d, brand: without(d.brand, [...heavy, '_fieldAt']) } };
+  if (!isObj(d.brand)) return null; const heavy = ['playbook', 'suggestions', 'studioRecs', 'discoveryCache', 'videoStructures'].filter((k) => !blank(d.brand[k]));
+  if (!heavy.length) return '_fieldAt' in d.brand || '_fieldBy' in d.brand ? { text, data: { ...d, brand: without(d.brand, ['_fieldAt', '_fieldBy']) } } : null;
+  return { text: `${text}\nLeft out here: the research behind the profile (${heavy.join(', ')}). The ad tools already use it. It cannot be read in this chat; the brand's page in the Hermoso app shows it.`, data: { ...d, brand: without(d.brand, [...heavy, '_fieldAt', '_fieldBy']) } };
 }
 function jobs(text, d) {
   if (!Array.isArray(d.jobs)) return null;

@@ -72,7 +72,7 @@ function headers(extra = {}) {
   return h;
 }
 
-export const CLI_PKG = 'hermoso@0.1.744';
+export const CLI_PKG = 'hermoso@0.1.745';
 export const SIGN_IN_HINT = `Not signed in. Run \`npx -y ${CLI_PKG} auth login\` (it opens a browser; on a machine with none, add --device for a link and a code), or set HERMOSO_TOKEN to an agent key (hmk_…) created at app.hermoso.ai on the MCP & CLI tab, under Terminal & API keys.`;
 export const signedOut = () => !mcpCtx.getStore() && !TOKEN && !/^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:|\/|$)/.test(API_BASE);
 export function signInMessage(status, body, msg, isSignedOut = signedOut()) {
@@ -89,9 +89,24 @@ function quoteStopFrom(status, body) {
   throw quoteStopError();
 }
 export const FIXED_RESET_CODES = Object.freeze(['credit_limit', 'payment_attempts_limited', 'youtube_account_limit']);
-async function unwrap(res, { read = false } = {}) {
+export const FREE_READ_PATHS = /^\/api\/(?:store\/bootstrap|library|library\/trash|jobs\/[^/]+|schedule|schedule\/[^?]+|connectors|connectors\/providers|workspace|brands|brand\/current|settings|skills|credits)$/;
+const CHARGED_READ_PATHS = /^\/api\/(?:x|social|research|video|sc|fb|google|inspire|inbox\/(?:search|stats))(?:\/|$)|\/ad-library(?:\/|$)/;
+const askAgainFree = (p) => { const u = String(p || '').split('?')[0]; return FREE_READ_PATHS.test(u) || (toolCtx.getStore()?.freeTool === true && !CHARGED_READ_PATHS.test(u)); };
+const MAY_HAVE_CHARGED = 'It may have used credits, and asking again may use them again.';
+const markWrote = () => { const st = toolCtx.getStore(); if (st) st.wrote = true; };
+const readChanged = () => (toolCtx.getStore()?.wrote ? 'An earlier step of this request was already accepted, so check what changed before running it again.' : 'It was a read, so nothing was changed.');
+function answerLost(e, { read = false, free = false, status = 200 } = {}) {
+  const cut = !(e instanceof SyntaxError) || /unexpected end|unterminated/i.test(String(e?.message || ''));
+  const what = cut ? 'the connection dropped before the whole answer arrived' : 'the answer was not one Hermoso sends, so something between this machine and Hermoso may have replaced it';
+  return Object.assign(new Error(read
+    ? `Hermoso answered, but ${what}, so nothing can be shown. ${readChanged()}${free ? (toolCtx.getStore()?.wrote ? '' : ' Try again.') : ` ${MAY_HAVE_CHARGED}`}`
+    : `Hermoso answered HTTP ${status}, but ${what}. The request itself was received and has most likely taken effect: check before sending it again, because sending it twice can duplicate it.`),
+  { _answerLost: true, ...(cut ? { _cut: true, _transport: true, _viaApi: true } : {}) });
+}
+async function unwrap(res, { read = false, free = false } = {}) {
   let body = null;
-  try { body = await res.json(); } catch (e) { if (read && isDeadline(e)) throw readDeadlineError(); }
+  if (!read && res.ok) markWrote();
+  try { body = await res.json(); } catch (e) { if (read && isDeadline(e)) throw readDeadlineError(); if (res.ok && res.status !== 204 && res.status !== 205) throw answerLost(e, { read, free, status: res.status }); }
   if (!res.ok) {
     quoteStopFrom(res.status, body);
     const msg = signInMessage(res.status, body, (body && (body.error || body.message)) || `HTTP ${res.status}`);
@@ -149,8 +164,10 @@ export function reportDeadEnd(kind, tool, detail, inputs) {
 export async function apiGet(p, query, { subcall = false } = {}) {
   const clean = query && Object.fromEntries(Object.entries(query).filter(([, v]) => v !== undefined && v !== null && v !== ''));
   const qs = clean && Object.keys(clean).length ? '?' + new URLSearchParams(clean).toString() : '';
-  const res = await fetchRead(`${API_BASE}${withBrandScope(`${p}${qs}`)}`, { headers: headers(subcall ? { 'x-hermoso-subcall': '1' } : {}) });
-  return unwrap(res, { read: true });
+  const free = askAgainFree(p);
+  const ask = async () => unwrap(await fetchRead(`${API_BASE}${withBrandScope(`${p}${qs}`)}`, { headers: headers(subcall ? { 'x-hermoso-subcall': '1' } : {}) }, free), { read: true, free });
+  try { return await ask(); } catch (e) { if (!e?._cut || !free) throw e; }
+  return ask();
 }
 
 const TRANSPORT_RE = /fetch failed|ECONNRESET|ECONNREFUSED|ETIMEDOUT|EAI_AGAIN|socket hang up|network|terminated/i;
@@ -179,9 +196,13 @@ export function foreignRefusal(status, get, apiBase = API_BASE, env = process.en
   const proxy = env?.HTTPS_PROXY || env?.https_proxy || env?.HTTP_PROXY || env?.http_proxy ? ' This machine sends web traffic through a proxy (HTTPS_PROXY is set), which is the likeliest source.' : '';
   return `HTTP ${st} did not come from Hermoso${via}: the reply carries none of the headers every Hermoso response has, so something between this machine and ${apiBase} refused the request, such as a proxy, a firewall or the gateway this runs on.${proxy} Nothing reached Hermoso and nothing was charged. Hermoso itself did not throttle or block this account or address.`;
 }
-async function throughFrontDoor(send, { read }) {
+async function throughFrontDoor(send, { read, free = read }) {
   let res = await send();
   { const foreign = foreignRefusal(res.status, (k) => res.headers?.get?.(k)); if (foreign) { try { await res.arrayBuffer(); } catch {   } throw Object.assign(new Error(foreign), { status: res.status, _foreign: true }); } }
+  if (read && !free && res.status !== 429 && isFrontDoorRefusal(res.status, res.headers?.get?.('content-type'), { read })) {
+    try { await res.arrayBuffer(); } catch {   }
+    throw Object.assign(new Error(`Hermoso\u2019s hosting gateway answered HTTP ${res.status} instead of the app, so no answer came back. ${MAY_HAVE_CHARGED}`), { status: res.status, _frontDoor: true });
+  }
   for (const ms of frontDoorWaits()) {
     if (!isFrontDoorRefusal(res.status, res.headers?.get?.('content-type'), { read })) return res;
     try { await res.arrayBuffer(); } catch {   }
@@ -194,13 +215,16 @@ async function throughFrontDoor(send, { read }) {
 
 export const READ_DEADLINE_MS = Number(process.env.HERMOSO_READ_DEADLINE_MS) > 0 ? Number(process.env.HERMOSO_READ_DEADLINE_MS) : 180000;
 const isDeadline = (e) => !!e && (e.name === 'TimeoutError' || e.name === 'AbortError' || /UND_ERR_(HEADERS|BODY)_TIMEOUT/.test(String(e.cause?.code || '')));
-const readDeadlineError = () => Object.assign(new Error(`Hermoso did not finish that read within ${Math.round(READ_DEADLINE_MS / 1000)} seconds, so it was stopped and nothing came back. It was a read, so nothing was changed. Try again, or ask for less (a smaller limit or one account).`), { status: 504, _readDeadline: true });
-async function fetchRead(url, init) { return throughFrontDoor(() => fetchReadOnce(url, { ...init, signal: AbortSignal.timeout(READ_DEADLINE_MS) }), { read: true }); }
-async function fetchReadOnce(url, init) {
+const readDeadlineError = () => Object.assign(new Error(`Hermoso did not finish that read within ${Math.round(READ_DEADLINE_MS / 1000)} seconds, so it was stopped and nothing came back. ${readChanged()}${toolCtx.getStore()?.wrote ? '' : ' Try again, or ask for less (a smaller limit or one account).'}`), { status: 504, _readDeadline: true });
+const NEVER_CONNECTED = /^(?:ECONNREFUSED|ENOTFOUND|EAI_AGAIN|EHOSTUNREACH|ENETUNREACH|UND_ERR_CONNECT_TIMEOUT)$/;
+const neverConnected = (e) => { const c = e?.cause; const codes = Array.isArray(c?.errors) && c.errors.length ? c.errors.map((x) => x?.code) : [c?.code]; return codes.every((k) => NEVER_CONNECTED.test(String(k || ''))); };
+async function fetchRead(url, init, free = false) { return throughFrontDoor(() => fetchReadOnce(url, { ...init, signal: AbortSignal.timeout(READ_DEADLINE_MS) }, free), { read: true, free }); }
+async function fetchReadOnce(url, init, free = false) {
   try { return await fetch(url, init); }
   catch (e) {
     if (isDeadline(e)) throw readDeadlineError();
     if (!isTransport(e)) throw e;
+    if (!free && !neverConnected(e)) throw Object.assign(new Error(`The connection to Hermoso dropped before any answer came back, so nothing can be shown. ${MAY_HAVE_CHARGED}`), { _transport: true, _viaApi: true });
     await new Promise((r) => setTimeout(r, 400));
     try { return await fetch(url, init); }
     catch (e2) {
@@ -291,8 +315,9 @@ export async function connectedProviders() {
     const withheld = new Set((Array.isArray(r?.withheld) ? r.withheld : []).filter((n) => typeof n === 'string' && n));
     const shopifyStore = r?.shopifyStore === true ? true : r?.shopifyStore === false ? false : null;
     const flagsOn = new Set((Array.isArray(r?.flagsOn) ? r.flagsOn : []).filter((n) => typeof n === 'string' && n));
+    const flagsOnAll = new Set((Array.isArray(r?.flagsOnAll) ? r.flagsOnAll : []).filter((n) => typeof n === 'string' && n));
     const brand = r?.brand && typeof r.brand === 'object' && typeof r.brand.profileId === 'string' ? { profileId: r.brand.profileId, name: typeof r.brand.name === 'string' ? r.brand.name : null, shared: !!r.brand.shared, source: String(r.brand.source || '') } : null;
-    return { connected: new Set(list.filter((p) => typeof p === 'string' && p)), readOk: true, offered, gated, connectLink, withheld, flagsOn, shopifyStore, brand };
+    return { connected: new Set(list.filter((p) => typeof p === 'string' && p)), readOk: true, offered, gated, connectLink, withheld, flagsOn, flagsOnAll, shopifyStore, brand };
   } catch { return { connected: new Set(), readOk: false }; }
 }
 const UPLOAD_SINGLE_MAX = 24 * 1024 * 1024, UPLOAD_PART = 8 * 1024 * 1024;
@@ -314,7 +339,7 @@ export async function apiUploadInParts(buf, { contentType = 'application/octet-s
     const h = { 'Content-Type': contentType }; if (fileName) h['x-file-name'] = encodeURIComponent(fileName);
     let res, body, tries = 0;
     for (;;) {
-      try { res = await fetchWrite(`${API_BASE}${path0}?offset=${offset}&total=${total}`, { method: 'PUT', headers: h, body: buf.subarray(offset, end) }); body = await res.json().catch(() => ({})); if (res.status < 500) break; }
+      try { res = await fetchWrite(`${API_BASE}${path0}?offset=${offset}&total=${total}`, { method: 'PUT', headers: h, body: buf.subarray(offset, end) }); body = await res.json().catch((e) => { if (res.ok) throw answerLost(e); return {}; }); if (res.status < 500) break; }
       catch (e) { if (!e?._transport || ++tries >= 4) throw e; await new Promise((r) => setTimeout(r, 800 * tries)); continue; }
       if (++tries >= 4) break;
       await new Promise((r) => setTimeout(r, 800 * tries));
@@ -338,11 +363,12 @@ export async function apiUploadUrl(p, url, { fileName = '' } = {}) {
 export async function apiSSE(p, body = {}) {
   const res = await fetchWrite(`${API_BASE}${withBrandScope(p)}`, { method: 'POST', headers: headers({ Accept: 'text/event-stream' }), body: JSON.stringify(body) });
   if (!res.ok) { let e, b = null; try { b = await res.json(); e = b?.error; } catch {} quoteStopFrom(res.status, b); throw Object.assign(new Error(e || `HTTP ${res.status}`), { status: res.status }); }
-  if (!/text\/event-stream/i.test(res.headers.get('content-type') || '')) { const j = await res.json(); return j && Object.prototype.hasOwnProperty.call(j, 'data') ? j.data : j; }
+  if (!/text\/event-stream/i.test(res.headers.get('content-type') || '')) { let j; try { j = await res.json(); } catch (e) { throw answerLost(e, { status: res.status }); } return j && Object.prototype.hasOwnProperty.call(j, 'data') ? j.data : j; }
   const reader = res.body.getReader(); const dec = new TextDecoder();
   let buf = '', done = null, error = null; const progress = [];
   for (;;) {
-    const { value, done: fin } = await reader.read(); if (fin) break;
+    let step; try { step = await reader.read(); } catch (e) { throw answerLost(e, { status: res.status }); }
+    const { value, done: fin } = step; if (fin) break;
     buf += dec.decode(value, { stream: true });
     const frames = buf.split('\n\n'); buf = frames.pop() || '';
     for (const f of frames) {
@@ -428,6 +454,7 @@ export async function pollJob(id, { intervalMs = 3000, timeoutMs = 10 * 60 * 100
     let job;
     try { job = await getJobFn(id); missSince = null; }
     catch (e) {
+      if (e?._cut && Date.now() < deadline) { await new Promise(r => setTimeout(r, Math.min(intervalMs, Math.max(50, deadline - Date.now())))); continue; }
       if (Number(e?.status) === 404 && missSince == null) missSince = Date.now();
       const v = pollMissVerdict(e?.status, { startedAt, missSince, now: Date.now(), deadline, graceMs });
       if (v === 'final') throw Object.assign(new Error(jobMissMessage(id)), { status: 404, _viaApi: true, _jobMissing: true });
