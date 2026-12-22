@@ -1,4 +1,6 @@
 
+import QUERY_LEXICON from './query-lexicon.mjs';
+
 export const foldAccents = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '')
   .replace(/ł/g, 'l').replace(/Ł/g, 'L').replace(/ø/g, 'o').replace(/Ø/g, 'O').replace(/ß/g, 'ss').replace(/æ/g, 'ae').replace(/œ/g, 'oe').replace(/đ/g, 'd');
 
@@ -70,3 +72,29 @@ export const translateQueryWord = (raw) => {
   return null;
 };
 export const isNonLatinWord = (raw) => /[^\x00-\x7f]/.test(foldAccents(String(raw || '')));
+
+export const UNSPACED = /[\u3040-\u30ff\u3400-\u9fff\u0e00-\u0e7f]/;
+export const foldQuery = (s) => foldAccents(String(s || '').toLowerCase()).replace(/ı/g, 'i').normalize('NFC');
+let _pieces = null;
+const pieces = () => { if (!_pieces) { _pieces = new Map(); for (const [en, list] of Object.entries(QUERY_LEXICON)) for (const p of list.split('|')) _pieces.set(p, en); } return _pieces; };
+export function englishQuery(raw, known = () => false, glued = () => false) {
+  const q = String(raw || ''), P = pieces(), out = [];
+  const toks = q.trim().split(/[\s,]+/).filter(Boolean).flatMap((t) => (/[\p{L}\p{M}][-‐‑–'’.][\p{L}]/u.test(t) && !t.includes('_') && !translateQueryWord(t) && !known(foldQuery(t).replace(/[^a-z0-9]/g, '')) ? t.split(/[-‐‑–'’.]+/).filter(Boolean) : [t]));
+  for (let i = 0; i < toks.length; i++) {
+    const t = toks[i], w = foldQuery(t).replace(/[^\p{L}\p{M}\p{N}]/gu, ''), plain = /^[a-z0-9_]*$/.test(w);
+    if (!w || t.includes('_') ) { out.push(t); continue; }
+    if (translateQueryWord(t)) { out.push(translateQueryWord(t)); continue; }
+    if (UNSPACED.test(w)) {
+      const found = []; for (let k = 0; k < w.length;) { let L = Math.min(10, w.length - k); while (L >= 2 && !P.has(w.slice(k, k + L))) L--; if (L >= 2) { found.push(P.get(w.slice(k, k + L))); k += L; } else k++; }
+      out.push(...(found.length ? found : [t])); continue;
+    }
+    const bare = (x) => (x ? foldQuery(x).replace(/[^\p{L}\p{M}\p{N}]/gu, '') : ''), next = bare(toks[i + 1]), after = bare(toks[i + 2]);
+    const pairNext = after && P.has(`${next} ${after}`) && P.has(w);
+    if (next && !pairNext && !(plain && known(w) && known(next)) && P.has(`${w} ${next}`)) { out.push(P.get(`${w} ${next}`)); i++; continue; }
+    if (plain && (w.length < 3 || known(w))) { out.push(t); continue; }
+    let en = P.get(w); if (!en && plain && glued(w)) { out.push(t); continue; }
+    for (let L = Math.min(7, w.length); !en && L >= 4; L--) en = P.get(w.slice(0, L) + '*');
+    out.push(en || t);
+  }
+  return out.join(' ') === toks.join(' ') ? q : out.join(' ');
+}

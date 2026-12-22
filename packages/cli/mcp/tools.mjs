@@ -57,7 +57,8 @@ import { parseBrandFonts, parseBrandPalette, describeBrandFonts, colorRolesForPa
 import { joinQueuedImageNote } from './queued-image-note.mjs';
 import { CHATGPT_ROSTER_FAMILIES, CHATGPT_ROSTER_LEFT_OUT, CHATGPT_ROSTER_DEMOTED } from './chatgpt-roster.mjs';
 import { LAUNCH_PLAYBOOK, launchNextFor, launchMilestoneOf } from './launch-playbook.mjs';
-import { foldAccents, QUERY_TRANSLATIONS, translateQueryWord, isNonLatinWord } from './query-translations.mjs';
+import { creativeScore, privacyNote } from './creative-terms.mjs';
+import { foldAccents, QUERY_TRANSLATIONS, translateQueryWord, isNonLatinWord, englishQuery } from './query-translations.mjs';
 import { askScore } from './ask-phrases.mjs';
 import { MSADS_REPORT_TIMES } from './msads-report-times.mjs';
 import { docWindow, DOC_WINDOW_OFFSET_DESC, DOC_WINDOW_FROM_END_DESC } from './doc-window.mjs';
@@ -569,7 +570,7 @@ async function imageBlock(url) {
 const IMAGE_BLOCK_MAX = 700_000, IMAGE_BLOCK_HARD_MAX = 1_400_000;
 
 const NOT_CONNECTED_LEGACY_RE = /isn['’`]?t connected\b|\bConnect [A-Z][\w .+&-]{1,28} first\b/;
-const WRONG_ID_RE = /\d{4,}\)?\s+isn['’`]?t connected to this\b|\bConnected [A-Z]?[a-z]+(?: [a-z]+)?s?:\s/;
+const WRONG_ID_RE = /(?<!\d)\d{4,}\)?\s+isn['’`]?t connected to this\b|\bConnected [A-Z]?[a-z]+(?: [a-z]+)?s?:\s/;
 const CONNECT_LEGACY_PROVIDERS = [
   [/onedrive/i, 'microsoft_onedrive'], [/google ads/i, 'google_ads'],
   [/google sheet|google doc|google drive|\bdrive\b/i, 'google_drive']  ,
@@ -4101,8 +4102,22 @@ export const canonToolGroups = () => (TOOL_CANON ? Object.fromEntries(TOOL_CANON
 let TOOL_QUERY_SCORER = null;
 const _rankCorpusCtx = new WeakMap();
 const asSearchHandle = (e) => ({ description: String(e?.description || ''), inputSchema: e?.inputSchema && typeof e.inputSchema.safeParse === 'function' ? e.inputSchema : { shape: e?.inputSchema && typeof e.inputSchema === 'object' ? e.inputSchema : {} } });
-export function rankToolsByQuery(query, entries, { corpus = null } = {}) {
+export const TOOL_QUERY_CHARS = 400, TOOL_QUERY_WORDS = 40;
+export function boundToolQuery(query) {
+  const s = String(query ?? '');
+  if (s.length <= TOOL_QUERY_CHARS) return { query: s, cut: false };
+  const seen = new Set(), out = []; let cut = s.length > 20000, size = 0;
+  for (const w of s.slice(0, 20000).split(/[\s,]+/)) {
+    const k = w.toLowerCase(); if (!k || seen.has(k)) continue; seen.add(k);
+    if (w.length > 80 || out.length >= TOOL_QUERY_WORDS || size + w.length + 1 > TOOL_QUERY_CHARS) { cut = true; if (out.length >= TOOL_QUERY_WORDS) break; continue; }
+    out.push(w); size += w.length + 1;
+  }
+  return { query: out.join(' '), cut };
+}
+export function rankToolsByQuery(asked, entries, { corpus = null } = {}) {
   if (!TOOL_QUERY_SCORER) return null;
+  const { query } = boundToolQuery(asked);
+  if (!query && String(asked ?? '').trim()) return { ranked: [], strong: 0 };
   const list = Array.isArray(entries) ? entries : [];
   const corp = corpus && typeof corpus === 'object' ? corpus : list;
   let ctx = _rankCorpusCtx.get(corp);
@@ -5101,11 +5116,18 @@ function buildTools(rawServer, opts = {}, sink = null) {
     ctx._qVocab = { vocab, sq, names, descs };
     return ctx._qVocab;
   };
-  const tokenHasOwnHit = (tok, V) => {
+  const tokenHasOwnHit = (tok, V, typos = true) => {
     if (!tok || V.vocab.has(tok) || V.vocab.has(stemWord(tok)) || V.sq.has(tok)) return true;
     if (tok.length >= 4 && (V.names.includes(tok) || V.descs.includes(tok))) return true;
-    if (tok.length >= 5) for (const v of V.vocab) if (withinOneEdit(tok, v)) return true;
+    if (typos && tok.length >= 5) for (const v of V.vocab) if (withinOneEdit(tok, v)) return true;
     return false;
+  };
+  const ENGLISH_LINE = 'Tools are searched in English. If your search was in another language, search again in English.';
+  const wantsEnglish = (query, rows, ctx) => {
+    const q = String(query || ''), words = queryWordsFor(q, ctx).length, best = rows.slice(0, 3).reduce((m, r) => Math.max(m, r._exact ? words : r._cov || 0), 0);
+    if (/[^\x00-\x7f]/.test(q.replace(/[^\p{L}]/gu, ''))) return !rows.length || best < words || !words;
+    if ((rows.length && best > words / 2) || /\b(?:the|my|our|for|with|what|how|can|you|your|this|these|are|who|from|of|and|help|please|want|new|all)\b/i.test(q)) return false;
+    const V = queryVocabFor(ctx); return q.toLowerCase().split(/[^a-z0-9_]+/).some((w) => w.length >= 4 && /^[a-z]+$/.test(w) && !tokenHasOwnHit(w, V));
   };
   const segmentGlued = (tok, V) => {
     if (tok.length < 4 || tok.length > 48 || !/^[a-z0-9]+$/.test(tok)) return null;
@@ -5124,10 +5146,11 @@ function buildTools(rawServer, opts = {}, sink = null) {
   const BROAD_TOOL_WORDS = new Set(['all', 'any', 'every', 'everything', 'tool', 'tools', 'list', 'available', 'what', 'can', 'you', 'do', 'help', 'hermoso', 'capabilities', 'capability', 'features', 'feature', 'options', 'catalog', 'show', 'me', 'the', 'your', 'menu', 'commands', 'overview', 'functions', 'abilities', 'everything', 'anything', '*']);
   const TOP_START_TOOLS = ['welcome', 'hermoso_capabilities', 'get_brand', 'render_ad', 'generate_image', 'generate_video', 'research_ads', 'schedule_post', 'hermoso_credits'];
   const isBroadToolQuery = (q) => { const w = String(q || '').toLowerCase().split(/[^a-z*]+/).filter(Boolean); return w.length > 0 && w.every((x) => BROAD_TOOL_WORDS.has(x)); };
+  const inEnglish = (query, V) => { const k = String(query ?? ''), memo = V._en || (V._en = new Map()); let v = memo.get(k); if (v === undefined) { v = englishQuery(k, (w) => tokenHasOwnHit(w, V, false), (w) => !!segmentGlued(w, V)); if (memo.size >= 256) memo.clear(); memo.set(k, v); } return v; };
   const splitQueryWords = (rawQuery, ctx) => {
     const V = queryVocabFor(ctx);
     const out = [];
-    let joined = foldAccents(rawQuery); for (const [re, to] of JOINED_PHRASES) joined = joined.replace(re, to);
+    let joined = foldAccents(inEnglish(rawQuery, V)); for (const [re, to] of JOINED_PHRASES) joined = joined.replace(re, to);
     for (const raw of joined.trim().split(/[\s,]+/).filter(Boolean)) {
       if (isNonLatinWord(raw)) { const en = translateQueryWord(raw); if (en) { out.push(en); continue; } }
       const whole = raw.toLowerCase();
@@ -5183,11 +5206,12 @@ function buildTools(rawServer, opts = {}, sink = null) {
       const descLc = desc.toLowerCase();
       const nameTokens = name.split('_');
       let nameHits = 0, covered = 0, directHits = 0;
+      const _hasContent = words.some((o) => !o.literal && !GENERIC_VERB_RE.test(o.w)), _hasReadVerb = words.some((o) => !o.literal && GENERIC_VERB_RE.test(o.w));
       for (const { w, alts, literal } of words) {
         if (literal) { if (name.includes(w)) { score += 5; nameHits++; directHits++; covered++; } continue; }
         const exactTok = nameTokens.find((t) => t === w);
-        const _makesOther = nameTokens.length > 1 && exactTok !== nameTokens[0] && MAKE_VERB_RE.test(nameTokens[0]) && !words.some((o) => o.w === nameTokens[0]) && words.some((o) => !o.literal && GENERIC_VERB_RE.test(o.w));
-        if (exactTok) { score += 4 * tokenWeight(exactTok) * (GENERIC_VERB_RE.test(w) && words.some((o) => !o.literal && !GENERIC_VERB_RE.test(o.w)) ? 0.5 : 1) * (_makesOther ? 0.5 : 1); nameHits++; directHits++; covered++; continue; }
+        const _makesOther = nameTokens.length > 1 && exactTok !== nameTokens[0] && MAKE_VERB_RE.test(nameTokens[0]) && !words.some((o) => o.w === nameTokens[0]) && _hasReadVerb;
+        if (exactTok) { score += 4 * tokenWeight(exactTok) * (GENERIC_VERB_RE.test(w) && _hasContent ? 0.5 : 1) * (_makesOther ? 0.5 : 1); nameHits++; directHits++; covered++; continue; }
         let synBest = 0, synMore = 0;
         for (const t of nameTokens) {
           let tb = 0;
@@ -5198,20 +5222,30 @@ function buildTools(rawServer, opts = {}, sink = null) {
         if (w.length >= 4 && name.includes(w)) { score += 2; nameHits++; directHits++; covered++; continue; }
         const typoTok = !(ctx._tokenDf && ctx._tokenDf.has(w)) && nameTokens.find((t) => withinOneEdit(w, t));
         if (typoTok) { score += 2 * tokenWeight(typoTok); nameHits++; directHits++; covered++; continue; }
-        if (alts.some((a) => a.length >= 3 && descLc.includes(a))) { score += GENERIC_VERB_RE.test(w) && words.some((o) => !o.literal && !GENERIC_VERB_RE.test(o.w)) ? 0.5 : 1; covered++; continue; }
+        if (alts.some((a) => a.length >= 3 && descLc.includes(a))) { score += GENERIC_VERB_RE.test(w) && _hasContent ? 0.5 : 1; covered++; continue; }
         if (alts.some((a) => grp.includes(a))) { score += 1; covered++; }
       }
-      const _ask = askScore(name, query);
+      const _q = inEnglish(query, queryVocabFor(ctx)), _ask = Math.max(askScore(name, _q), q.includes('_') ? 0 : Math.max(creativeScore(name, _q), creativeScore(name, query)));
       if (!score && !_ask) return null;
       score += _ask;
       if (words.length > 1) score += covered;
+      if (words.length > 1 && directHits === words.length && words.length === nameTokens.filter((t) => !QUERY_STOPWORDS.has(t)).length) score += 20;
       if (words.length > 1 && nameHits === words.length) score += 2;
       _cov = covered; _nh = nameHits; _nd = directHits; _nw = words.length;
     }
     return { score, _cov, _nh, _nd, _nw };
   };
   TOOL_QUERY_SCORER = { score: scoreToolQuery, matchCount: findToolsMatchCount };
-  const makeFindToolsHandler = (ctx, { quiet = false } = {}) => async ({ query = '', group = '', limit = 12, onlyHealthy = false } = {}) => {
+  const makeFindToolsHandler = (ctx, opts = {}) => { const search = findToolsSearch(ctx, opts); return async (args = {}) => {
+    const b = boundToolQuery(args?.query), cannot = privacyNote(args?.query);
+    if (cannot) { const r = await search({ ...args, query: b.query || 'edit video' }); if (Array.isArray(r?.content)) r.content.unshift({ type: 'text', text: cannot }); if (r?.structuredContent) r.structuredContent.cannot = cannot; return r; }
+    if (b.query === String(args?.query ?? '')) return search(args);
+    if (!b.query) return { content: [{ type: 'text', text: 'That search has no word in it that could name a tool. Say what you want to do in a few English words, for example find_tools({query:"meta lead form"}).' }], isError: true };
+    const r = await search({ ...args, query: b.query });
+    if (b.cut && Array.isArray(r?.content)) r.content.push({ type: 'text', text: `That search was long, so only its first ${b.query.split(' ').length} different words were used. A few words about the task work best.` });
+    return r;
+  }; };
+  const findToolsSearch = (ctx, { quiet = false } = {}) => async ({ query = '', group = '', limit = 12, onlyHealthy = false } = {}) => {
     const _digest = quiet ? null : await priceDigestFor(ctx);
     const q = String(query || '').toLowerCase().trim();
     const g = String(group || '').toLowerCase().trim();
@@ -5289,6 +5323,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
         .map(([name, { grp, h }]) => `• ${name} [${grp}, not in the ${g} group] — ${String(h.description || '').replace(/\s+/g, ' ').slice(0, 200)}`);
       if (off.length) return ok(`Nothing in the ${g} group matches, but these tools do — they live in another group (enable that group with enable_tools, then call the tool by name):\n${off.join('\n')}${otherAppNote}`, { query: q, group: g, offGroup: off.length, ...(_homes.length ? { otherApps: _homes } : {}) });
     }
+    const english = q && wantsEnglish(query, top, ctx) ? `\n${ENGLISH_LINE}` : '';
     const best = top[0];
     const hints = [];
     if (best) {
@@ -5299,7 +5334,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       const _shop = top.find((r) => r.hold === 'shopify_store');
       if (_shop && best.hold !== 'shopify_store') hints.push({ do: (holdHints(_shop.name, 'shopify_store', ctx)[0] || {}).do || 'call connect_shopify_store', why: `${_shop.name} and the other rows marked shopify_store need a Shopify store connected to this brand first` });
     }
-    return withHints({ content: [{ type: 'text', text: text + otherAppNote }], structuredContent: { total, related, tools: top.map(({ score, _penalty, _cov, _nh, _nd, _exact, ...r }) => r), ...(_noMatchMap ? { groups: _noMatchMap.groups, topTools: _noMatchMap.topTools } : {}), ...(_homes.length ? { otherApps: _homes } : {}) } }, hints);
+    return withHints({ content: [{ type: 'text', text: (related ? text + english : text.replace('\n', `${english}\n`)) + otherAppNote }], structuredContent: { total, related, tools: top.map(({ score, _penalty, _cov, _nh, _nd, _exact, ...r }) => r), ...(_noMatchMap ? { groups: _noMatchMap.groups, topTools: _noMatchMap.topTools } : {}), ...(_homes.length ? { otherApps: _homes } : {}) } }, hints);
   };
   const DESTRUCTIVE_VERB = /^(delete|remove|disconnect|cancel|archive|leave|forget|withdraw|wipe|revoke)$/;
   const nearestToolNames = (n, names, max = 6) => {
@@ -5407,7 +5442,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
   }), ctx));
   server.registerTool('find_tools', {
     title: 'Find a Hermoso tool by name or task',
-    description: 'Search EVERY Hermoso tool — your starting list is deliberately short, and everything else in the product is here — by name, task or group. Each row gives the tool\'s PARAMETERS in one line, its CREDIT COST (free means free on every plan; a tool that runs a model quotes the live per-model figure) and its recent HEALTH on this server (failure rate and typical duration, or "no recent calls", which means unseen and not broken). Use it the moment the user asks for something you do not see a tool for (a campaign, an ad set, a lead form, a click-to-WhatsApp ad, a report, keywords, audiences): a tool missing from your list is NEVER proof the feature is missing. Then RUN the tool you found with call_tool({name, args}): search, then run, two calls for any tool in the product. A tool that is failing or needs a connector this workspace has not made is ranked last and marked, never hidden — pass onlyHealthy:true if you want those left out. Free, read-only.',
+    description: 'Search EVERY Hermoso tool — your starting list is deliberately short, and everything else in the product is here — by name, task or group. Write the search in English. Each row gives the tool\'s PARAMETERS in one line, its CREDIT COST (free means free on every plan; a tool that runs a model quotes the live per-model figure) and its recent HEALTH on this server (failure rate and typical duration, or "no recent calls", which means unseen and not broken). Use it the moment the user asks for something you do not see a tool for (a campaign, an ad set, a lead form, a click-to-WhatsApp ad, a report, keywords, audiences): a tool missing from your list is NEVER proof the feature is missing. Then RUN the tool you found with call_tool({name, args}): search, then run, two calls for any tool in the product. A tool that is failing or needs a connector this workspace has not made is ranked last and marked, never hidden — pass onlyHealthy:true if you want those left out. Free, read-only.',
     inputSchema: {
       query: z.string().optional().describe('words from the task or the tool name, e.g. "lead form", "whatsapp", "google ads keyword", "meta insights"'),
       group: z.string().optional().describe(`limit to one group: ${TOOL_GROUP_NAMES.join(', ')}`),
@@ -6638,7 +6673,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
 
   server.registerTool('list_inbox', {
     title: 'One inbox for comments, replies, mentions, reviews and DMs',
-    description: "Use this when the user asks what they need to reply to, about new comments or DMs, or how people are responding. Free on every channel except X: X mentions cost credits per item returned, and X DMs cost credits per message X has not already been paid for today (a repeat read with nothing new is free). It lists everything people said to this brand, across every connected channel: Facebook and "
+    description: "Use this when the user asks what they need to reply to, about new comments or DMs, or how people are responding. Free on every channel except X: X mentions and DMs cost credits, each one charged once per UTC day (reading it again that day is free). It lists everything people said to this brand, across every connected channel: Facebook and "
       + "Instagram comments, Threads replies and mentions, YouTube comments, TikTok comments, LinkedIn Page comments, Google Business reviews, "
       + "Bluesky replies and mentions, and X mentions — plus DIRECT MESSAGES on Meta (Messenger and Instagram "
       + "Direct), Instagram, Bluesky, X, Telegram, WhatsApp, SMS (Twilio, Telnyx), iMessage (Sendblue, LoopMessage), LINE, Slack and Discord. Discord messages that mention the Hermoso bot or reply to it, and replies to the brand's Outlook email, plus email to the brand's own domain (the domain inbox). Support tickets too: the open conversations in the brand's Intercom inbox. Phone calls too: the calls the brand's AI voice agents (Vapi, Retell AI, ElevenLabs, Telnyx AI) answered or placed, with their transcripts, read only. Each "
@@ -6896,7 +6931,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     const _rm = d.remake;
     const _rmLine = _rm ? `\nRemake engines (recast_motion, restyle_video, edit_video engine): auto picks, for a clip with no real-looking person, ${Object.entries(_rm.defaults || {}).map(([k, v]) => `${k} → ${v}`).join(', ')}; with a person in the clip, ${Object.entries(_rm.faceDefaults || {}).map(([k, v]) => `${k} → ${v}`).join(', ')}${_rm.personClipLibraryDefaults ? ` (a person clip our face library can carry, i.e. one of our renders or faceRoute on a paid plan or a credit pack: ${Object.entries(_rm.personClipLibraryDefaults).map(([k, v]) => `${k} → ${v}`).join(', ')})` : ''}. seedance ${(_rm.seconds || []).join('-')}s, up to ${_rm.imagesMax} pictures, ${Object.entries(_rm.seedanceCredits || {}).map(([res, m]) => `${res} ${Object.entries(m).map(([s, c]) => `${s}s ${c}cr`).join(' / ')}`).join('; ')}${_rm.wanCredits ? `. wan clips up to ${_rm.wanMaxSourceSeconds}s, ${Object.entries(_rm.wanCredits).map(([res, m]) => `${res} ${Object.entries(m).map(([s, c]) => `${s}s ${c}cr`).join(' / ')}`).join('; ')}${_rm.wanLabel ? ` (${_rm.wanLabel})` : ''}` : ''}${_rm.wanPrimeCredits ? `. wan-prime (Wan 3.0 Prime by name) ${Object.entries(_rm.wanPrimeCredits).map(([res, m]) => `${res} ${Object.entries(m).map(([s, c]) => `${s}s ${c}cr`).join(' / ')}`).join('; ')}` : ''}` : '';
     const _je = d.jobEngines;
-    const _jeLine = _je && _je.defaults ? `\nDefault engine per job (chosen per use case): ${Object.entries(_je.defaults).map(([k, v]) => `${k} → ${v}`).join(', ')}; a talking ad is one take of up to ${_je.talkingMaxSeconds}s.${_je.image ? ` Image engine per generate_image job (used when no model is named): ${Object.entries(_je.image).filter(([, v]) => v).map(([k, v]) => `${k} → ${v}`).join(', ')}.` : ''} A model the user picks by name is kept; never switch it.` : '';
+    const _jeLine = _je && _je.defaults ? `\nDefault engine per job (chosen per use case): ${Object.entries(_je.defaults).map(([k, v]) => `${k} → ${v}`).join(', ')}${_je.ugcClip ? `; a creator-style (UGC) ad at 720p, somebody talking to camera or hands with a voiceover → ${_je.ugcClip}, in clips of up to 15s joined with hard cuts` : `; a talking ad is one take of up to ${_je.talkingMaxSeconds}s`}.${_je.image ? ` Image engine per generate_image job (used when no model is named): ${Object.entries(_je.image).filter(([, v]) => v).map(([k, v]) => `${k} → ${v}`).join(', ')}.` : ''} A model the user picks by name is kept; never switch it.` : '';
     const text = `${_wsHead}Image: ${d.image ? img : 'unavailable'}\nVideo: ${d.video ? vid : 'unavailable'}\n${_lenLine}\nExtend a clip (generate_video extend:true + refVideo): by default it cuts to a NEW SHOT of what happens next (new angle, same scene, any i2v model, default ${d.jobEngines?.defaults?.extend || 'certified'})${_extLine ? `; extendMode:'continue' keeps the SAME take instead, on: ${_extLine}` : ''}${_shotLine ? `\nMulti-shot clips (generate_video shots): ${_shotLine}` : ''}${_rsLine ? `\nRestyle looks (restyle_video style): ${_rsLine}` : ''}${_rmLine}${_jeLine}\n${_pickLine}\n${_resLine}${d.pricing ? (hostRendersWidgets() ? `\nPRICES ABOVE ARE THIS ACCOUNT'S OWN.` : `\nPRICES ABOVE ARE THIS ACCOUNT'S OWN: ${d.pricing.memberRate ? 'no markup on image, video and voice models (exactly the model maker\'s price, 1 credit = $0.02; no fee is added to a run or at checkout)' : 'standard prices (every paid plan pays exactly the model maker\'s price on image, video and voice models; model rows carry memberCredits)'}.`) : ''}${_motionLine}${_avLine}\nMusic (generate_music, music beds): ${music}\nVoice engines (generate_voice): ${voice}${audioMore}\nWriting models (generate_text): ${llm}\nPRICES: every credit figure above is an estimate. ${PRICE_ESTIMATE_LINE}\n${START_FREE_LINE}\ncanEdit:${d.canEdit} canAvatar:${d.canAvatar}\nRecipes (${(d.recipes || []).length}): ${(d.recipes || []).slice(0, 20).map(r => r.id).join(', ')}…\n\n${CAPABILITY_MAP}`;    return ok(text + connLine + focusedConnectionsText(sctx, hostRendersWidgets()), d);
   }), ctx));
 
@@ -8546,7 +8581,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       threadsGhostPost: z.boolean().optional().describe('THREADS ONLY — a GHOST post: text only, Threads archives it automatically after 24 hours (a flash offer, a 24h-only note). No other Threads option can ride it.'),
       threadsGif: z.string().optional().describe('THREADS ONLY — a GIPHY GIF id (the id in a giphy.com/gifs/… link) attached to a TEXT Threads post. GIPHY is the only provider Threads takes.'),
       quotePostId: z.string().optional().describe('THREADS ONLY — the id of a post to QUOTE. A quote post is a distinct post type, not a formatting option.'),
-      topicTag: z.string().optional().describe('THREADS ONLY — one topic tag for discovery, 1–50 characters. A leading # is stripped for you; Threads refuses "." and "&".'),
+      topicTag: z.string().optional().describe('THREADS ONLY — one topic tag for discovery, 1–50 characters. A leading # is stripped for you; Threads refuses "." and "&". On a VIDEO, use a topic or hashtags in the text, never both: Threads refuses the pair.'),
       countryCodes: z.array(z.string()).optional().describe('THREADS ONLY — restrict the post to these ISO 3166-1 alpha-2 countries. Warning: This is an ALLOWLIST, so the post becomes INVISIBLE in every country not named — it narrows reach, it does not target.'),
       crossreshareToIg: z.boolean().optional().describe('THREADS ONLY — ALSO share this Threads post to the linked Instagram account AS A STORY (not a feed post), in the same publish. NOT available on a Threads CAROUSEL, which is refused by name rather than silently dropped. THERE IS NO CONFIRMATION: Threads returns no field saying whether the Story was created, so report it as REQUESTED and tell the user to check their Instagram Stories — never that it is live.'),
       crossreshareDarkMode: z.boolean().optional().describe('THREADS ONLY — render that Instagram Story in dark mode. Only meaningful alongside crossreshareToIg; on its own it is refused rather than silently ignored, because a parameter that never reaches the wire must not look accepted.'),
@@ -8591,7 +8626,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     threadsGif: z.string().optional().describe('THREADS ONLY — a GIPHY GIF id (the id in a giphy.com/gifs/… link) attached to a TEXT Threads post. GIPHY is the only provider Threads takes.'),
     quotePostId: z.string().optional().describe('THREADS ONLY — the id of the Threads post this one quotes.'),
     linkAttachment: z.string().optional().describe('THREADS ONLY — a full http(s) URL rendered as a link card. This is the ONLY way a Threads post carries a destination, and Threads attaches it to TEXT-ONLY posts (a post with media cannot also carry a card).' + THREADS_QUOTE_LINK_NOTE),
-    topicTag: z.string().optional().describe('THREADS ONLY — one topic tag for the post, without the leading #.'),
+    topicTag: z.string().optional().describe('THREADS ONLY — one topic tag for the post, without the leading #. On a VIDEO, use a topic or hashtags in the text, never both: Threads refuses the pair.'),
     countryCodes: z.array(z.string()).optional().describe('THREADS ONLY — two-letter country codes to limit who can see the post. Omit to show it everywhere.'),
     crossreshareToIg: z.boolean().optional().describe('THREADS ONLY — when this fires, ALSO share it to the linked Instagram account as a STORY. Refused on a Threads carousel. No confirmation exists that the Story was created, so the result says it was requested.'),
     crossreshareDarkMode: z.boolean().optional().describe('THREADS ONLY — render that Instagram Story in dark mode. Needs crossreshareToIg.'),
@@ -8964,7 +8999,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       threadsGif: z.string().optional().describe('THREADS ONLY — a GIPHY GIF id (the id in a giphy.com/gifs/… link) attached to a TEXT Threads post. GIPHY is the only provider Threads takes.'),
       quotePostId: z.string().optional().describe('THREADS ONLY — the id of the Threads post this one quotes.'),
       linkAttachment: z.string().optional().describe('THREADS ONLY — a full http(s) URL rendered as a link card on a TEXT-ONLY post. The only way a Threads post carries a destination.' + THREADS_QUOTE_LINK_NOTE),
-      topicTag: z.string().optional().describe('THREADS ONLY — one topic tag, without the leading #.'),
+      topicTag: z.string().optional().describe('THREADS ONLY — one topic tag, without the leading #. On a VIDEO, use a topic or hashtags in the text, never both: Threads refuses the pair.'),
       countryCodes: z.array(z.string()).optional().describe('THREADS ONLY — two-letter country codes limiting who can see the post.'),
       crossreshareToIg: z.boolean().optional().describe('THREADS ONLY — also share to Instagram as a Story when it fires; false turns it off. Refused on a carousel.'),
       crossreshareDarkMode: z.boolean().optional().describe('THREADS ONLY — dark-mode that Instagram Story. Needs crossreshareToIg.'),
@@ -9629,7 +9664,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
   }));
   server.registerTool('x_mentions', {
     title: 'Read who is mentioning you on X',
-    description: 'Read the posts mentioning the connected X account — who is talking to the brand, in their own words, newest first. Use it to find what deserves a reply (reply with post_to_x + replyToId) and to mine real objections and customer language for ad copy. COSTS CREDITS for each mention and each author X returns, charged once per UTC day per account (a mention already pulled today is free to read again), plus one account lookup — keep maxResults small (default 10) and tell the user the cost before pulling a big page. Needs X connected.',
+    description: 'Read the posts mentioning the connected X account — who is talking to the brand, in their own words, newest first. Use it to find what deserves a reply (reply with post_to_x + replyToId) and to mine real objections and customer language for ad copy. COSTS CREDITS for each mention and each author X returns, charged once per UTC day per account (a mention already pulled today is free to read again), so keep maxResults small (default 10) and tell the user the cost before pulling a big page. An older X connection can add one account lookup. Needs X connected.',
     inputSchema: {
       maxResults: z.number().optional().describe('how many mentions to pull, 5-100 (default 10) — each one is billed once per UTC day'),
       sinceId: z.string().optional().describe('only return mentions newer than this post id'),
@@ -9648,12 +9683,12 @@ function buildTools(rawServer, opts = {}, sink = null) {
     title: 'Read your X direct messages',
     description: "Read the direct messages sent to the connected X account and group them into conversations, newest first — who is waiting on a reply, in their own words. Use it for 'any new DMs on X', 'what did they say', 'anything I need to answer'. Reply with send_x_dm. "
       + "Messages sent in X Chat are end-to-end encrypted and are NOT in this read, so never say someone did not write from it alone: list_x_chats shows which conversations are unread. "
-      + "COSTS CREDITS PER MESSAGE RETURNED plus one account lookup, so keep maxResults small (default 10) and tell the user the cost before pulling a big page. "
+      + "COSTS CREDITS for each message and each sender, charged once per UTC day (one already read today is free to read again), so keep maxResults small (default 10) and tell the user the cost before pulling a big page. An older X connection can add one account lookup. "
       + "X KEEPS 30 DAYS of direct-message history and offers no date filter, so a short list can mean an old conversation rather than a quiet inbox — say so rather than reporting silence. "
       + "There is no conversation-list endpoint at X: this builds the thread list by reading events and grouping them, so a conversation whose last message is older than the page you pulled will not appear. "
       + "Needs X connected, AND an X account connected before direct messages shipped must be reconnected once (Connectors > X) — X only grants permissions at authorize time.",
     inputSchema: {
-      maxResults: z.number().optional().describe('how many messages to pull, 1-100 (default 10) — EVERY ONE IS BILLED, and omitting it would make X return 100'),
+      maxResults: z.number().optional().describe('how many messages to pull, 1-100 (default 10) — each one is billed once per UTC day'),
       conversationId: z.string().optional().describe('read just this conversation (from a previous call). One-to-one ids look like "12-345"; group ids are one long number.'),
       participantId: z.string().optional().describe('read just the conversation with this NUMERIC X account id (not an @handle)'),
       paginationToken: z.string().optional().describe('nextToken from a previous call, to page further back. There is no since/until filter at X — this is the only way to walk history.'),
@@ -9949,6 +9984,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       until: z.string().optional().describe('YYYY-MM-DD (default today)'),
       granularity: z.enum(['TOTAL', 'DAY', 'HOUR', 'WEEK', 'MONTH']).optional().describe('time bucket: TOTAL, DAY, HOUR, WEEK or MONTH'),
       level: z.string().optional().describe('ADVERTISER | CAMPAIGN | AD_GROUP | PIN_PROMOTION | KEYWORD | PRODUCT_GROUP | PRODUCT_ITEM (+ _TARGETING variants) \u2014 default CAMPAIGN. An unknown level is refused with the list.'),
+      clickWindowDays: z.number().optional().describe('attribution window: 0, 1, 7, 14, 30 (default), 60'), viewWindowDays: z.number().optional().describe('same, default 1'),
       columns: z.array(z.string()).optional().describe('Pinterest async metric columns \u2014 omit for the standard spend/impressions/clicks/CTR/conversions set'),
       campaignIds: z.array(z.string()).optional().describe('limit the report to these campaign ids'),
       adGroupIds: z.array(z.string()).optional().describe('limit the report to these ad group ids'),
@@ -9974,12 +10010,13 @@ function buildTools(rawServer, opts = {}, sink = null) {
       adIds: z.array(z.string()).optional().describe('ad ids to report on; needed for scope ad'),
       since: z.string().optional().describe('start date, YYYY-MM-DD; at most 90 days back'), until: z.string().optional().describe('end date, YYYY-MM-DD'),
       granularity: z.enum(['TOTAL', 'DAY', 'HOUR', 'WEEK', 'MONTH']).optional().describe('time bucket: TOTAL, DAY, HOUR, WEEK or MONTH'),
+      clickWindowDays: z.number().optional().describe('attribution window: 0, 1, 7, 14, 30 (default), 60'), viewWindowDays: z.number().optional().describe('same, default 1'),
       columns: z.array(z.string()).optional().describe('Pinterest metric column names to return'),
     },
     outputSchema: { ok: z.boolean().optional(), scope: z.string().optional(), count: z.number().optional(), rows: z.array(z.any()).optional(), note: z.string().optional() },
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
   }, wrap(async (a) => {
-    const d = await apiGet('/api/pinterest/targeting-analytics', { adAccountId: a.adAccountId, scope: a.scope, targetingTypes: (a.targetingTypes || []).join(','), campaignIds: (a.campaignIds || []).join(','), adGroupIds: (a.adGroupIds || []).join(','), adIds: (a.adIds || []).join(','), since: a.since, until: a.until, granularity: a.granularity, columns: (a.columns || []).join(',') });
+    const d = await apiGet('/api/pinterest/targeting-analytics', { adAccountId: a.adAccountId, scope: a.scope, targetingTypes: (a.targetingTypes || []).join(','), campaignIds: (a.campaignIds || []).join(','), adGroupIds: (a.adGroupIds || []).join(','), adIds: (a.adIds || []).join(','), since: a.since, until: a.until, granularity: a.granularity, columns: (a.columns || []).join(','), clickWindowDays: a.clickWindowDays, viewWindowDays: a.viewWindowDays });
     return ok(`${d.note}\n${JSON.stringify(d.rows || []).slice(0, 4000)}`, d);
   }));
   server.registerTool('pinterest_audience_insights', {
@@ -11714,7 +11751,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       channels: z.array(z.string()).optional().describe('limit to these: whatsapp, meta, telegram, sms, imessage, line, slack, discord, email, domain_mail, call, x'),
       limit: z.number().optional().describe('conversations to return (1-50, default 20)'),
       maxThreads: z.number().optional().describe('how many of the newest conversations to read for words (0-100, default 40); a name or number matches every conversation listed'),
-      includeX: z.boolean().optional().describe('also search X direct messages (billed per message read)'),
+      includeX: z.boolean().optional().describe('also search X direct messages (each one billed once per UTC day)'),
     },
     outputSchema: { query: z.string().optional(), count: z.number().optional(), conversations: z.array(z.any()).optional(), searched: z.any().optional(), notes: z.array(z.string()).optional(), note: z.string().optional() },
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
@@ -12556,30 +12593,31 @@ function buildTools(rawServer, opts = {}, sink = null) {
       until: z.string().optional().describe('end date YYYY-MM-DD'),
       timeIncrement: z.union([z.string(), z.number()]).optional().describe('one row per period instead of one for the whole window: 1 or "daily" = per day, 7 or "weekly" = per week, any whole number of days 1–90, or "monthly", all in ONE call. Default: one row for the whole window'),
       fields: z.string().optional().describe('comma-separated extra Meta insights fields to add to every row, e.g. "attribution_setting,quality_ranking,outbound_clicks,website_purchase_roas,objective"'),
-      attributionSetting: z.enum(['adset', 'account', 'default']).optional().describe('how conversions are attributed: "adset" = each ad set\'s own setting (what Ads Manager\'s columns show), "account" = the ad account\'s setting, "default" or omitted = Meta\'s default (7-day click and 1-day view)'),
-      attributionWindows: z.string().optional().describe('comma-separated windows to report beside each action total: 1d_click, 7d_click, 28d_click, 1d_view, 7d_view, 28d_view, 1d_ev, dda, default'),
-      actionReportTime: z.enum(['impression', 'conversion', 'mixed', 'lifetime']).optional().describe('which day a conversion is counted on: the day of the ad impression, or the day the conversion happened'),
+      attributionSetting: z.enum(['adset', 'account', 'default']).optional().describe('leave out: Meta counts every report on each ad set\'s own setting, as Ads Manager does'),
+      attributionWindows: z.string().optional().describe('comma-separated, answered per window in kpis.byWindow: 1d_click, 7d_click, 28d_click, 1d_view, 1d_ev, dda, default'),
+      actionReportTime: z.enum(['impression', 'conversion', 'mixed', 'lifetime']).optional().describe('Meta ignores it'),
       limit: z.number().optional().describe('rows per page, 1–500 (default 200)'),
       after: z.string().optional().describe('the nextCursor of the previous page'),
     },
-    outputSchema: { objectId: z.string().optional(), currency: z.string().nullable().optional(), level: z.string().nullable().optional(), timeIncrement: z.string().nullable().optional(), rows: z.array(z.any()).optional(), breakdowns: z.array(z.string()).optional(), breakdownsRequested: z.array(z.string()).optional(), droppedBreakdowns: z.array(z.string()).optional(), breakdownStatus: z.string().optional(), actionBreakdowns: z.array(z.string()).optional(), nextCursor: z.string().nullable().optional(), coreOnly: z.boolean().optional(), lines: z.array(z.string()).optional(), kpiLines: z.array(z.string()).optional(), note: z.string().optional() },
+    outputSchema: { objectId: z.string().optional(), currency: z.string().nullable().optional(), timezone: z.string().nullable().optional(), basis: z.string().optional(), level: z.string().nullable().optional(), timeIncrement: z.string().nullable().optional(), rows: z.array(z.any()).optional(), breakdowns: z.array(z.string()).optional(), breakdownsRequested: z.array(z.string()).optional(), droppedBreakdowns: z.array(z.string()).optional(), breakdownStatus: z.string().optional(), actionBreakdowns: z.array(z.string()).optional(), nextCursor: z.string().nullable().optional(), coreOnly: z.boolean().optional(), lines: z.array(z.string()).optional(), kpiLines: z.array(z.string()).optional(), note: z.string().optional() },
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
   }, wrap(async (a) => {
     const d = await apiGet('/api/meta/insights', a);
     const r = (d.rows || [])[0];
+    const basis = d.basis ? `\n${d.basis}` : '';
     const drop = (d.droppedBreakdowns || []).length ? `⚠ ${d.droppedBreakdowns.join(' + ')} withheld by Meta for this ad account — NOT in these numbers, and not zero.\n` : '';
     if (!r) return ok(`${drop}${d.note || 'No delivery in that window.'}`, d);
     if ((d.breakdowns || []).length) {
       const lines = (d.lines || []).slice(0, 40);
-      return ok(`${drop}${(d.rows || []).length} row(s) broken down by ${d.breakdowns.join(' × ')} (${r.date_start}→${r.date_stop}):\n${lines.join('\n')}${(d.rows || []).length > 40 ? `\n…and ${d.rows.length - 40} more.` : ''}${d.note ? `\n(${d.note})` : ''}`, d);
+      return ok(`${drop}${(d.rows || []).length} row(s) broken down by ${d.breakdowns.join(' × ')} (${r.date_start}→${r.date_stop}):\n${lines.join('\n')}${(d.rows || []).length > 40 ? `\n…and ${d.rows.length - 40} more.` : ''}${basis}${d.note ? `\n(${d.note})` : ''}`, d);
     }
     if ((d.rows || []).length > 1 || d.timeIncrement || (d.level && d.level !== 'account')) {
       const CAP = 60, lines = (d.lines || []).slice(0, CAP), n = (d.rows || []).length;
       const what = [d.level && d.level !== 'account' ? `one row per ${d.level}` : '', d.timeIncrement ? (d.timeIncrement === 'monthly' ? 'per month' : String(d.timeIncrement) === '1' ? 'per day' : `per ${d.timeIncrement} days`) : ''].filter(Boolean).join(', ');
-      return ok(`${drop}${n} row(s)${what ? `, ${what}` : ''}${d.currency ? `, in ${d.currency}` : ''}:\n${lines.join('\n')}${n > CAP ? `\n…and ${n - CAP} more in rows.` : ''}${d.nextCursor ? `\nMore rows exist: call again with after:"${d.nextCursor}".` : ''}${d.note ? `\n(${d.note})` : ''}\nEach row's kpis holds these numbers; one that is null was not reported by Meta for that row.`, d);
+      return ok(`${drop}${n} row(s)${what ? `, ${what}` : ''}${d.currency ? `, in ${d.currency}` : ''}:\n${lines.join('\n')}${n > CAP ? `\n…and ${n - CAP} more in rows.` : ''}${d.nextCursor ? `\nMore rows exist: call again with after:"${d.nextCursor}".` : ''}${basis}${d.note ? `\n(${d.note})` : ''}\nEach row's kpis holds these numbers; one that is null was not reported by Meta for that row.`, d);
     }
     const kpiLine = (d.kpiLines || [])[0] || '';
-    return ok(`${drop}Spend ${moneyText(r.spend || 0, d.currency)} · ${r.impressions || 0} impressions · ${r.clicks || 0} clicks · CTR ${r.ctr || 0}% · CPC ${moneyText(r.cpc || 0, d.currency)} (${r.date_start}→${r.date_stop}).${kpiLine ? `\n${kpiLine}.` : ''}${d.note ? `\n(${d.note})` : ''} For one row per campaign pass level:"campaign"; per day, timeIncrement:1; for WHO/WHERE it worked, breakdowns:"age,gender" or "publisher_platform,platform_position".`, d);
+    return ok(`${drop}Spend ${moneyText(r.spend || 0, d.currency)} · ${r.impressions || 0} impressions · ${r.clicks || 0} clicks · CTR ${r.ctr || 0}% · CPC ${moneyText(r.cpc || 0, d.currency)} (${r.date_start}→${r.date_stop}).${kpiLine ? `\n${kpiLine}.` : ''}${basis}${d.note ? `\n(${d.note})` : ''} For one row per campaign pass level:"campaign"; per day, timeIncrement:1; for WHO/WHERE it worked, breakdowns:"age,gender" or "publisher_platform,platform_position".`, d);
   }));
   server.group('ads');
   server.registerTool('preview_meta_ad', {
@@ -14330,7 +14368,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       loginCustomerId: z.string().optional().describe('manager (MCC) id — only if reaching a client account through a manager'),
       limit: z.number().optional().describe('max campaigns (1–500, default 100)'),
     },
-    outputSchema: { accounts: z.array(z.any()).optional(), customerId: z.string().optional(), count: z.number().optional(), campaigns: z.array(z.any()).optional() },
+    outputSchema: { timezone: z.string().nullable().optional(), note: z.string().optional(), accounts: z.array(z.any()).optional(), customerId: z.string().optional(), count: z.number().optional(), campaigns: z.array(z.any()).optional() },
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
   }, wrap(async (a) => {
     let lead = '';
@@ -14344,8 +14382,8 @@ function buildTools(rawServer, opts = {}, sink = null) {
         : 'No Google Ads account is shared with this profile yet — choose which ones it may use in Connectors ▸ Google Ads ▸ Manage accounts (or with set_connector_accounts).', d);
     }
     const d = await apiGet('/api/google-ads/campaigns', { customerId: a.customerId, status: a.status, datePreset: a.datePreset, since: a.since, until: a.until, metrics: a.metrics === false ? 'false' : undefined, loginCustomerId: a.loginCustomerId, limit: a.limit });
-    const lines = (d.campaigns || []).map(c => `• ${c.name} (${c.id}) — ${c.status}${c.dailyBudgetUsd != null ? `, ${moneyText(c.dailyBudget ?? c.dailyBudgetUsd, c.currency || d.currency)}/day` : ''}${c.metrics ? `, ${c.metrics.impressions} impr · ${c.metrics.clicks} clk · ${moneyText(c.metrics.cost ?? c.metrics.costUsd, c.currency || d.currency)} spend · ${c.metrics.conversions} conv` : ''}`);
-    return ok(`${lead}${d.count} campaign(s) on ${d.customerId}:\n${lines.join('\n') || '(none)'}`, d);
+    const lines = (d.campaigns || []).map(c => `• ${c.name} (${c.id}) — ${c.status}${c.dailyBudgetUsd != null ? `, ${moneyText(c.dailyBudget ?? c.dailyBudgetUsd, c.currency || d.currency)}/day` : ''}${c.metrics ? `, ${c.metrics.impressions} impr · ${c.metrics.clicks} clk · ${moneyText(c.metrics.cost ?? c.metrics.costUsd, c.currency || d.currency)} spend · ${c.metrics.conversions} conv${c.metrics.conversionsValue != null ? ` worth ${moneyText(c.metrics.conversionsValue, c.currency || d.currency)}` : ''}` : ''}`);
+    return ok(`${lead}${d.count} campaign(s) on ${d.customerId}:\n${lines.join('\n') || '(none)'}${d.note ? `\n${d.note}` : ''}${d.timezone ? `\nDates are in the account's time zone, ${d.timezone}.` : ''}`, d);
   }));
   server.registerTool('google_ads_report', {
     title: 'Google Ads GAQL report',
@@ -24043,6 +24081,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       since: z.string().optional().describe('YYYY-MM-DD, default 30 days ago'),
       until: z.string().optional().describe('YYYY-MM-DD, default today'),
       granularity: z.enum(['TOTAL', 'DAY', 'HOUR', 'WEEK', 'MONTH']).optional().describe('default TOTAL'),
+      clickWindowDays: z.number().optional().describe('attribution window: 0, 1, 7, 14, 30 (default), 60'), viewWindowDays: z.number().optional().describe('same, default 1'),
       columns: z.array(z.string()).optional().describe('Pinterest metric column names — omit for the standard set for that level'),
     },
     outputSchema: { adAccountId: z.string().optional(), currency: z.string().optional(), level: z.string().optional(), count: z.number().optional(), rows: z.array(z.any()).optional(), note: z.string().optional() },
@@ -25937,7 +25976,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       pageSize: z.number().optional().describe('rows per page, 1–1000 (default 100). Adding "stat_time_day" overflows a page fast: 30 days x 4 campaigns is already 120 rows.'),
       filtering: z.array(z.record(z.any())).optional().describe('TikTok’s own filter array, e.g. [{"field_name":"campaign_ids","filter_type":"IN","filter_value":"[\'123\']"}]. Narrows the report AT TIKTOK rather than after truncation.'),
     },
-    outputSchema: { advertiserId: z.string().optional(), startDate: z.string().optional(), endDate: z.string().optional(), windowNote: z.string().optional(), level: z.string().optional(), reportType: z.string().optional(), rows: z.array(z.any()).optional(), metrics: z.array(z.string()).optional(), dimensions: z.array(z.string()).optional(), page: z.number().optional(), pageSize: z.number().optional(), totalRows: z.number().nullable().optional(), totalPages: z.number().nullable().optional(), hasMore: z.boolean().optional(), truncationNote: z.string().optional() },
+    outputSchema: { attributionNote: z.string().optional(), advertiserId: z.string().optional(), startDate: z.string().optional(), endDate: z.string().optional(), windowNote: z.string().optional(), level: z.string().optional(), reportType: z.string().optional(), rows: z.array(z.any()).optional(), metrics: z.array(z.string()).optional(), dimensions: z.array(z.string()).optional(), page: z.number().optional(), pageSize: z.number().optional(), totalRows: z.number().nullable().optional(), totalPages: z.number().nullable().optional(), hasMore: z.boolean().optional(), truncationNote: z.string().optional() },
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
   }, wrap(async (a) => {
     const d = await apiGet('/api/tiktok-ads/report', { ...a, metrics: a.metrics ? a.metrics.join(',') : undefined, dimensions: a.dimensions ? a.dimensions.join(',') : undefined, filtering: a.filtering ? JSON.stringify(a.filtering) : undefined });
@@ -25946,7 +25985,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     const head = d.truncationNote ? `⚠ ${d.truncationNote}\n\n` : '';
     const shown = rows.slice(0, 40);
     const clipped = shown.length < rows.length ? ` (showing ${shown.length} of the ${rows.length} returned)` : '';
-    return ok(`${head}${rows.length} row(s) from TikTok${d.totalRows != null && d.totalRows !== rows.length ? ` of ${d.totalRows} total` : ''} (${d.reportType || 'BASIC'} report, ${d.level} level, ${d.startDate} to ${d.endDate}, metrics ${(d.metrics || []).join(', ')})${clipped}:\n${JSON.stringify(shown)}`, d);
+    return ok(`${head}${rows.length} row(s) from TikTok${d.totalRows != null && d.totalRows !== rows.length ? ` of ${d.totalRows} total` : ''} (${d.reportType || 'BASIC'} report, ${d.level} level, ${d.startDate} to ${d.endDate}, metrics ${(d.metrics || []).join(', ')})${clipped}:\n${JSON.stringify(shown)}${d.attributionNote ? `\n${d.attributionNote}` : ''}`, d);
   }));
 
   server.registerTool('create_tiktok_smart_campaign', {
@@ -28472,11 +28511,11 @@ function buildTools(rawServer, opts = {}, sink = null) {
   }, wrap(async (a) => {
     const d = await apiGet('/api/snapchat-ads/report', a);
     if (d.reportRunId || d.downloadUrl) return ok(d.note, d);
-    if (d.read !== false && d.reportDimension) return ok(`${(d.rows || []).length} row(s) from Snapchat broken down by ${d.reportDimension} (${d.level} level, ${d.granularity}). SPEND IS IN MICRO-CURRENCY — divide by 1,000,000:\n${JSON.stringify((d.rows || []).slice(0, 60))}`, d);
+    if (d.read !== false && d.reportDimension) return ok(`${(d.rows || []).length} row(s) from Snapchat broken down by ${d.reportDimension} (${d.level} level, ${d.granularity}).${d.note ? ` ${d.note}` : ''} SPEND IS IN MICRO-CURRENCY — divide by 1,000,000:\n${JSON.stringify((d.rows || []).slice(0, 60))}`, d);
     if (d.read === false) return ok(`Could not READ Snapchat stats for ${d.level} ${d.id} — ${d.note} That is "could not tell", not "no performance".`, d);
     const rows = d.rows || [];
     if (!rows.length) return ok(`NO ROWS for ${d.level} ${d.id} in that window. That means nothing DELIVERED — it is not a measurement of zero performance, and on a freshly built account it usually means nothing has been activated yet.`, d);
-    return ok(`${rows.length} row(s) from Snapchat (${d.level} level, ${d.granularity} granularity). SPEND IS IN MICRO-CURRENCY — divide by 1,000,000:\n${JSON.stringify(rows.slice(0, 40))}`, d);
+    return ok(`${rows.length} row(s) from Snapchat (${d.level} level, ${d.granularity} granularity).${d.note ? ` ${d.note}` : ''} SPEND IS IN MICRO-CURRENCY — divide by 1,000,000:\n${JSON.stringify(rows.slice(0, 40))}`, d);
   }));
   server.registerTool('search_snapchat_ads_targeting', {
     title: 'Resolve Snapchat targeting ids',
@@ -30525,6 +30564,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     }
     const c = d.creative || d;
     if (brandObj && !c.brand) c.brand = { name: brandObj.name || '', domain: brandObj.domain || '', logo: brandObj.logo || '', sells: brandObj.sells || '', palette: (brandObj.palette || []).slice(0, 4), productImages: (brandObj.productImages || []).slice(0, 4) };
+    const _textLine = c.screen_text_missing ? '\n⚠ On-screen text was asked for and this plan has none: say the exact words in `product` and plan again. Do not tell the user text will appear.' : (Array.isArray(c.asked_on_screen) && c.asked_on_screen.length ? `\nText over the video: ${c.asked_on_screen.map((t) => `“${t}”`).join(' · ')}` : '');
     const _hookLine = c.hook_note ? `\n⚠ Hook: the \`${hook}\` hook was NOT used — ${c.hook_note}`
       : (c.hook_label ? `\nHook: ${c.hook_label}${c.setting_label ? ` · Setting: ${c.setting_label}` : ''}` : '');
     let _lenLine = '';
@@ -30537,7 +30577,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
         + (_len && _planned && Math.abs(_planned - _len) > 1 ? ` — ⚠ this does NOT match the ${_len}s you asked for; tell the user before rendering, or re-plan` : '')
         + (!_askedLen && _planned && _struct !== 'carousel' ? `\nNo length was named${lengthAsked === true ? ' (the user chose not to pick one)' : ''}, so this is the default (15s for one person, 30s for a two-person format). Tell the user it is ${_planned}s and that 15s, 30s or any other length (4-180s) is theirs to pick; to change it, call plan_ad again with durationSeconds.` : '');
     }
-    const text = `Concept (${c.format}${c.recipe_label ? ' · ' + c.recipe_label : ''}): "${c.concept}"${adForText(c.ad_product, null, _none)}${c.ad_product_note ? `\n⚠ ${c.ad_product_note}` : ''}${c.format_note ? '\n' + c.format_note : ''}${c.presence_note ? '\n' + c.presence_note : ''}${c.concept_count > 1 ? `\n${conceptsLines(c)}` : ''}${refWatchedLine(c.reference_watched)}${_lenLine}${_hookLine}${c.for_fun ? '\nJust for fun: a plain picture of what they asked for, with no headline, button or ad copy. Render it as it is and do not call it an ad.' : `\nHeadline: ${c.copy?.[0]?.headline || ''}`}${insertsLine(c.inserts, 'are laid in by render_ad')}${c.inserts_note ? `\n${c.inserts_note}` : ''}${Array.isArray(inserts) && inserts.length && !(Array.isArray(c.inserts) && c.inserts.length) && !c.inserts_note ? (c.format === 'video' ? '\n⚠ None of the pictures could be kept on this plan; render_ad will not lay any in.' : '\nThe pictures were not used: this plan is an image, and cut-ins go into a video.') : ''}\nRender model: ${c.format === 'video' ? c.vmodel : c.imodel || '—'}. Next: ${planTemplateId(c) ? planTemplateNext(c).replace(/^.*?Next: /, '') + ' Not render_ad: this plan is a designed layout, not filmed scenes. ' : c.format === 'video' ? 'call render_ad with THIS ENTIRE creative object (Studio quality pipeline; a storyboard that fits ONE clip of the render model renders as a single continuous pass, a longer plan renders as stitched acts automatically — never hand-stitch)' : `generate_image with the image_concept.prompt${c.image_concept?.brand_free || c.for_fun ? '' : ' (useBrand:true if you also pass a model)'}`}.`;
+    const text = `Concept (${c.format}${c.recipe_label ? ' · ' + c.recipe_label : ''}): "${c.concept}"${adForText(c.ad_product, null, _none)}${c.ad_product_note ? `\n⚠ ${c.ad_product_note}` : ''}${c.format_note ? '\n' + c.format_note : ''}${c.presence_note ? '\n' + c.presence_note : ''}${c.concept_count > 1 ? `\n${conceptsLines(c)}` : ''}${refWatchedLine(c.reference_watched)}${_lenLine}${_hookLine}${_textLine}${c.for_fun ? '\nJust for fun: a plain picture of what they asked for, with no headline, button or ad copy. Render it as it is and do not call it an ad.' : `\nHeadline: ${c.copy?.[0]?.headline || ''}`}${insertsLine(c.inserts, 'are laid in by render_ad')}${c.inserts_note ? `\n${c.inserts_note}` : ''}${Array.isArray(inserts) && inserts.length && !(Array.isArray(c.inserts) && c.inserts.length) && !c.inserts_note ? (c.format === 'video' ? '\n⚠ None of the pictures could be kept on this plan; render_ad will not lay any in.' : '\nThe pictures were not used: this plan is an image, and cut-ins go into a video.') : ''}\nRender model: ${c.format === 'video' ? c.vmodel : c.imodel || '—'}. Next: ${planTemplateId(c) ? planTemplateNext(c).replace(/^.*?Next: /, '') + ' Not render_ad: this plan is a designed layout, not filmed scenes. ' : c.format === 'video' ? 'call render_ad with THIS ENTIRE creative object (Studio quality pipeline; a storyboard that fits ONE clip of the render model renders as a single continuous pass, a longer plan renders as stitched acts automatically — never hand-stitch)' : `generate_image with the image_concept.prompt${c.image_concept?.brand_free || c.for_fun ? '' : ' (useBrand:true if you also pass a model)'}`}.`;
     return ok(text, c);
   }));
 
@@ -32528,7 +32568,7 @@ function memoryFindTarget(list, ref, now) {
   return bestScore >= 0.6 ? best : null;
 }
 const MEMORY_MECHANICS_RE = /\b(endpoint|API\b|APIs\b|webhook|rate[ -]?limit|access token|OAuth|graph\.[a-z]+|sandbox|dev(?:elopment)? mode|HTTP \d{3}|\b4\d\d\b(?: error)?|error (?:message|text|code)|'reduce the amount of data'|not (?:yet )?supported|deprecated|verified \d{4}-\d{2}-\d{2}|on this connection|Hermoso'?s? (?:own|publish record|tool|MCP|CLI)|(?:no|missing|lacks?) '?[\w ]{0,30}'? ?endpoint|tool (?:returns?|output|call)|(?:returns?|come back|comes back) (?:null|empty|zeros?|truncated|full bodies|counts only)|omit(?:s|ted)? zero rows|permission (?:edge|rows?|list|request)|subscribed_fields|paging cursor|pagination)\b/i;
-const MEMORY_PII_RE = /(\+\d[\d\s().-]{7,}\d)|(\(?\b\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}\b)|([\w.+-]+@[\w-]+\.[\w.-]+)/;
+const MEMORY_PII_RE = /(\+\d[\d\s().-]{7,}\d)|(\(?\b\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}\b)|((?<![\w.+-])[\w.+-]+@[\w-]+\.[\w.-]+)/;
 const MEMORY_LANG_RE = /\b(?:(?:in|en)\s+(?:English|Spanish|French|German|Portuguese|Italian|Dutch|Polish|Turkish|Indonesian|Swedish|Romanian|Japanese|Korean|Chinese|Mandarin|Cantonese|Arabic|Hebrew|Russian|Ukrainian|Hindi|Bengali|Thai|Greek|Vietnamese|Czech|Danish|Finnish|Hungarian|Norwegian|Malay|Filipino|Tagalog|Urdu|Persian|Farsi|Bulgarian|Slovak|Croatian|Serbian|Lithuanian|Swahili|español|espanol|castellano|français|francais|deutsch|português|portugues|italiano|nederlands)|(?:English|Spanish|French|German|Portuguese|Italian|Dutch|Polish|Turkish|Indonesian|Swedish|Romanian|Japanese|Korean|Chinese|Mandarin|Cantonese|Arabic|Hebrew|Russian|Ukrainian|Hindi|Bengali|Thai|Greek|Vietnamese|Czech|Danish|Finnish|Hungarian|Norwegian|Malay|Filipino|Tagalog|Urdu|Persian|Farsi|Bulgarian|Slovak|Croatian|Serbian|Lithuanian|Swahili)(?:[- ](?:language|speaking)|\s+(?:copy|ads?|replies|responses|answers|messages|captions|text|version|translations?))|(?:speaks?|writes?|communicates?|chats?|talks?|converses?|types?|messages?|replies|responds?|prefers?)\s+(?:in\s+)?(?:English|Spanish|French|German|Portuguese|Italian|Dutch|Polish|Turkish|Indonesian|Swedish|Romanian|Japanese|Korean|Chinese|Mandarin|Cantonese|Arabic|Hebrew|Russian|Ukrainian|Hindi|Bengali|Thai|Greek|Vietnamese|Czech|Danish|Finnish|Hungarian|Norwegian|Malay|Filipino|Tagalog|Urdu|Persian|Farsi|Bulgarian|Slovak|Croatian|Serbian|Lithuanian|Swahili))\b/i;
 const MEMORY_MARKET_RE = /\b(?:markets?|audiences?|customers?|buyers?|shoppers?|clients?|patients?|guests?|countr(?:y|ies)|regions?|locales?|bilingual|Mexico|Mexican|Spain|LATAM|Latin America|Latinx?|Hispanic|France|Germany|Brazil|Portugal|Italy|Quebec|Canada|Japan|Korea|Taiwan|Hong Kong|India|Indonesia|Philippines|Netherlands|Belgium|Switzerland|Austria|Poland|Sweden|Norway|Denmark|Finland|Israel|Ukraine|Argentina|Colombia|Peru|Vietnam|Thailand|Malaysia|Singapore|Puerto Rico|Miami|Europe|EU|DACH|MENA|GCC)\b/i;
 const MEMORY_STANDING_RE = /(?<![\p{L}\p{N}])(?:always|from now on|from here on|going forward|by default|default language|every time|every (?:single )?(?:ad|post|video|image|creative)s?|all (?:of )?(?:my|our|the|future) (?:ads|posts|videos|images|creatives|copy)|all future (?:ads|posts|copy)|permanently|siempre|de ahora en adelante|a partir de ahora|por defecto|todos (?:mis|nuestros|los) anuncios|sempre|de agora em diante|a partir de agora|por padrão|todos os (?:meus |nossos )?anúncios|toujours|désormais|dorénavant|à partir de maintenant|par défaut|toutes (?:mes|nos|les) (?:annonces|pubs|publicités)|immer|ab jetzt|von nun an|künftig|zukünftig|standardmäßig|alle (?:meine|unsere) (?:Anzeigen|Werbungen)|d'ora in poi|da ora in poi|d'ora in avanti|di default|altijd|voortaan|zawsze|od teraz|domyślnie|her zaman|bundan sonra|varsayılan olarak|selalu|mulai sekarang|alltid|altid|fremover|framöver|från och med nu|mereu|întotdeauna|vždy|vždycky|mindig|πάντα|всегда|отныне|по умолчанию|завжди|відтепер|תמיד|מעכשיו|دائما|دائمًا|دائماً|من الآن فصاعدا|हमेशा|luôn luôn|từ giờ trở đi|palagi|lagi)(?![\p{L}\p{N}])|いつも|常に|今後|これから|总是|總是|一直|以后|以後|今后|始终|始終|항상|언제나|앞으로|เสมอ|ตลอดไป/iu;
@@ -37057,7 +37097,7 @@ function memoryNoteVerdict(text) {
       to: z.string().optional().describe('YYYY-MM-DD'),
       channel: z.string().optional().describe('one channel: whatsapp, messenger, instagram, telegram, sms, line, slack, discord, email, x'),
       account: z.string().optional().describe('one receiving account: number, Page, handle or mailbox'),
-      includeX: z.boolean().optional().describe('also count X DMs (billed per message read by X)'),
+      includeX: z.boolean().optional().describe('also count X DMs (each one billed once per UTC day)'),
       timezone: z.string().optional().describe('IANA zone for days and hours (default: the user\'s)'),
     },
     outputSchema: { view: z.string().optional(), summary: z.any().optional(), timeseries: z.array(z.any()).optional(), byPlatform: z.array(z.any()).optional(), heatmap: z.any().optional(), responseTime: z.any().optional(), topAccounts: z.array(z.any()).optional(), conversations: z.any().optional(), waiting: z.any().optional(), text: z.string().optional() },
