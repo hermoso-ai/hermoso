@@ -72,7 +72,7 @@ function headers(extra = {}) {
   return h;
 }
 
-export const CLI_PKG = 'hermoso@0.1.747';
+export const CLI_PKG = 'hermoso@0.1.748';
 export const SIGN_IN_HINT = `Not signed in. Run \`npx -y ${CLI_PKG} auth login\` (it opens a browser; on a machine with none, add --device for a link and a code), or set HERMOSO_TOKEN to an agent key (hmk_…) created at app.hermoso.ai on the MCP & CLI tab, under Terminal & API keys.`;
 export const signedOut = () => !mcpCtx.getStore() && !TOKEN && !/^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:|\/|$)/.test(API_BASE);
 export function signInMessage(status, body, msg, isSignedOut = signedOut()) {
@@ -103,7 +103,7 @@ function answerLost(e, { read = false, free = false, status = 200 } = {}) {
     : `Hermoso answered HTTP ${status}, but ${what}. The request itself was received and has most likely taken effect: check before sending it again, because sending it twice can duplicate it.`),
   { _answerLost: true, ...(cut ? { _cut: true, _transport: true, _viaApi: true } : {}) });
 }
-async function unwrap(res, { read = false, free = false } = {}) {
+async function unwrap(res, { read = false, free = false, path = '' } = {}) {
   let body = null;
   if (!read && res.ok) markWrote();
   try { body = await res.json(); } catch (e) { if (read && isDeadline(e)) throw readDeadlineError(); if (res.ok && res.status !== 204 && res.status !== 205) throw answerLost(e, { read, free, status: res.status }); }
@@ -119,7 +119,20 @@ async function unwrap(res, { read = false, free = false } = {}) {
     const c = head > 0 ? head : Number.isFinite(sib) ? sib : inner;
     const st = toolCtx.getStore(); if (st && Number.isFinite(c) && c > 0) st.apiCharged = (st.apiCharged || 0) + c;
   } catch {}
-  return body && Object.prototype.hasOwnProperty.call(body, 'data') ? body.data : body;
+  const out = body && Object.prototype.hasOwnProperty.call(body, 'data') ? body.data : body;
+  if (out == null && res.ok) { try { const st = toolCtx.getStore(); if (st) { let at = String(path || ''); if (!at) { try { at = new URL(String(res.url || '')).pathname; } catch { at = ''; } } (st.nullAnswers ||= []).push({ path: at.split('?')[0].slice(0, 120), read: !!read, free: !!free }); } } catch {} }
+  return out;
+}
+
+export function nullAnswerError(tool, e, st) {
+  if (!e || e.name !== 'TypeError' || !/Cannot read propert(?:y|ies) of (?:null|undefined)/.test(String(e.message || ''))) return null;
+  const empty = Array.isArray(st?.nullAnswers) ? st.nullAnswers.filter((x) => x && typeof x === 'object') : [];
+  if (!empty.length) return null;
+  const paths = [...new Set(empty.map((x) => x.path).filter(Boolean))], named = paths.length ? ` (${paths.slice(0, 3).join(', ')})` : '';
+  const what = tool || 'this tool', wrote = !!st?.wrote || empty.some((x) => !x.read);
+  return Object.assign(new Error(wrote
+    ? `Hermoso accepted this request but answered with nothing in it${named}, so ${what} cannot say what came of it. Check before sending it again, because sending it twice can duplicate it.`
+    : `Hermoso answered ${empty.length === 1 ? 'that read' : `${empty.length} reads`} with nothing in it${named}, so ${what} has nothing to show. Nothing was changed.${empty.some((x) => x.read && !x.free) ? ` ${MAY_HAVE_CHARGED}` : ''} Try again; if it keeps answering nothing, report_bug with this sentence.`), { _nullAnswer: true, cause: e });
 }
 
 let _reportedThisProcess = 0;
@@ -135,11 +148,17 @@ export function reportToolError(tool, err) {
         op: String(tool || 'unknown').slice(0, 60),
         errorClass: String(e.name || 'Error').slice(0, 40),
         status: Number(e.status) || 0,
-        message: String(e.message || e).slice(0, 300),
+        message: reportMessage(e),
         ...(e.connector ? { connector: String(e.connector).slice(0, 32) } : {}),
       }),
     }).catch(() => {});
   } catch {   }
+}
+function reportMessage(e) {
+  const c = e && e._nullAnswer && e.cause ? e.cause : null;
+  if (!c) return String(e.message || e).slice(0, 300);
+  const was = ` [was ${String(c.name || 'Error')}: ${String(c.message || c)}]`.slice(0, 140);
+  return (String(e.message || '').slice(0, 300 - was.length) + was).slice(0, 300);
 }
 
 export function reportDeadEnd(kind, tool, detail, inputs) {
@@ -165,7 +184,7 @@ export async function apiGet(p, query, { subcall = false } = {}) {
   const clean = query && Object.fromEntries(Object.entries(query).filter(([, v]) => v !== undefined && v !== null && v !== ''));
   const qs = clean && Object.keys(clean).length ? '?' + new URLSearchParams(clean).toString() : '';
   const free = askAgainFree(p);
-  const ask = async () => unwrap(await fetchRead(`${API_BASE}${withBrandScope(`${p}${qs}`)}`, { headers: headers(subcall ? { 'x-hermoso-subcall': '1' } : {}) }, free), { read: true, free });
+  const ask = async () => unwrap(await fetchRead(`${API_BASE}${withBrandScope(`${p}${qs}`)}`, { headers: headers(subcall ? { 'x-hermoso-subcall': '1' } : {}) }, free), { read: true, free, path: p });
   try { return await ask(); } catch (e) { if (!e?._cut || !free) throw e; }
   return ask();
 }

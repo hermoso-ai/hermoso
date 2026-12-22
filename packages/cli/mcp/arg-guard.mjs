@@ -91,7 +91,7 @@ const ASK_NEGATED = new Set(['execute', 'publish', 'published', 'publishnow', 's
 const ASK_MODE_KEYS = new Set(['mode', 'runmode', 'executionmode', 'executemode', 'status', 'action', 'intent']);
 const _isNo = (v) => v === undefined || v === null || v === false || v === 0 || (typeof v === 'string' && /^(false|0|no|off|none|null|undefined|)$/i.test(v.trim()));
 const _isYes = (v) => v === true || v === 1 || (typeof v === 'string' && /^(true|1|yes|on)$/i.test(v.trim()));
-const _near = (w) => w.length >= 6 && ['dryrun', 'getcost', 'validateonly', 'previewonly', 'quoteonly'].some((s) => lev(w, s) <= 1) || w === 'dryrn';
+const _near = (w) => w.length >= 6 && w.length <= 13   && ['dryrun', 'getcost', 'validateonly', 'previewonly', 'quoteonly'].some((s) => lev(w, s) <= 1) || w === 'dryrn';
 export const saysNotForReal = (key) => { const w = _flagWord(key); return !!w && (ASK_STRONG.test(w) || _near(w)); };
 const SURE = /^(is)?(dryrun|getcost|validateonly|validationonly|simulate|simulateonly|simulation)$/;
 export const surelyNotForReal = (key, value) => ruleOn() && SURE.test(_flagWord(key)) && _isYes(value);
