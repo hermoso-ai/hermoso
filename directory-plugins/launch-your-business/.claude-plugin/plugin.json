@@ -1,7 +1,7 @@
 {
   "name": "hermoso-launch",
   "displayName": "Hermoso Launch Your Business",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "description": "Publish a website: put the site you wrote with Claude live on Hermoso hosting, connect your domain, set up DNS and email forwarding, take payments on the site through Stripe, and see visits, sign-ups and payments. Hermoso publishes your files with its analytics tag and a forms helper added to each page (and, on the Free plan, a small \"Made with Hermoso\" link to hermoso.ai, beside a Report link, in the bottom-right corner of each HTML page; on a paid plan it is off unless you choose to keep it). Publishing, changing or taking down a site, domain and DNS changes, email forwarding and how a site takes payments are previewed and run only after you approve them. Requires a Hermoso account (free to start).",
   "author": {
     "name": "Hermoso AI",

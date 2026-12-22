@@ -31,13 +31,12 @@ plan it is off unless you choose to keep it). Requires a Hermoso account (free t
 ## Every change is previewed first
 
 Publishing, changing, rolling back or taking a site offline, connecting or disconnecting a domain, changing DNS
-records or email forwarding, and changing how a site takes payments each run in two steps. The first call changes
+records or email forwarding, starting payments, changing how a site takes them, and setting the monthly hosting cap (at
+the cap every hosted site is paused) each run in two steps. The first call changes
 nothing and shows exactly what will change, with a single-use code. The change runs only after you approve it.
 
-Three calls run in one step, as soon as Claude makes them: uploading a file (it is stored in your Hermoso Library at
-a public URL and changes no site), starting payments setup (it runs the business check, a small credit charge, and
-creates a Stripe seller account whose onboarding you finish on Stripe's pages; no money moves), and setting the
-monthly hosting cap (at the cap every hosted site is paused until it is raised, removed or the month turns).
+One call runs in one step, as soon as Claude makes it: uploading a file (it is stored in your Hermoso Library at a public
+URL and changes no site).
 
 ## What it sends and stores
 

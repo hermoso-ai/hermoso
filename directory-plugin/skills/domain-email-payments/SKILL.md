@@ -14,8 +14,8 @@ Nothing on this connection buys or renews a domain, charges a card, refunds a pa
 bought in the Hermoso app, and payment onboarding happens on Stripe's own pages.
 
 ## How the server confirms a change
-Connecting or disconnecting a domain, adding, changing or deleting a DNS record, changing email forwarding, and
-changing how a site takes payments each run in two steps. The first call changes nothing and returns a preview of
+Connecting or disconnecting a domain, adding, changing or deleting a DNS record, changing email forwarding,
+starting payments and changing how a site takes them each run in two steps. The first call changes nothing and returns a preview of
 exactly what will change, with a single-use confirmation code. Show the preview to the user, and after their yes call
 the same tool again with the same arguments plus `confirmationCode`. In a client that supports confirmation forms the
 server asks the user in a form instead.

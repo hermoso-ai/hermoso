@@ -1,7 +1,7 @@
 {
   "name": "hermoso-creator-campaigns",
   "displayName": "Hermoso Creators & Affiliates",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "Influencer marketing, UGC campaigns and affiliate programs. Creator campaigns pay creators for posts: per 1,000 verified views, per approved post or from a pool. Affiliate programs pay commission on sales: anyone applies on a public page, each approved affiliate gets a code and a tracked link, and commission can keep paying on a customer's later payments for up to 60 months. Find creators who post about your niche, listed alphabetically with their public counts and no rating, keep a shortlist with an outreach status, invite creators with personal links, review the creators and affiliates who join and the posts they submit, and report views, spend and earnings. Payouts are made in the Hermoso app through Stripe. Requires a Hermoso account (free to start).",
   "author": {
     "name": "Hermoso AI",

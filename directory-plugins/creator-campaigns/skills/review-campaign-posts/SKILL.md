@@ -2,9 +2,9 @@
 name: review-campaign-posts
 description: >-
   Review what creators submitted to a Hermoso creator campaign: the creators waiting to join, the posts waiting for a
-  decision with the views, likes and comments each platform reports, how many captions across them show no ad label,
+  decision with the views, likes and comments each platform reports,
   and an approve, reject or request-changes decision on each, made only by the user. Use when the user asks "any
-  posts to review", "who wants to join my campaign", "do the posts carry an ad label", or "how is my creator campaign
+  posts to review", "who wants to join my campaign", or "how is my creator campaign
   doing". NOT for: creating or changing the campaign (use run-creator-campaign).
 argument-hint: "[optional: the campaign, e.g. 'the summer flavour campaign']"
 ---
@@ -12,9 +12,9 @@ argument-hint: "[optional: the campaign, e.g. 'the summer flavour campaign']"
 # Review creators and posts
 
 Approving a post makes it earn under the campaign's payout model (held, then payable after the hold). Rejecting it
-cancels its unpaid earnings. The creator sees every decision and comment, and is emailed. So only the user's decision
-approves or rejects a post, made on the post itself and the counts its platform reports; Hermoso gives no rating of a
-creator or a post.
+cancels its unpaid earnings. The creator sees every decision and comment, and is emailed. So approving or
+rejecting is the user's decision, made on the post itself and the counts its platform reports. One exception: moving a
+creator to another campaign rejects their undecided posts that campaign does not take.
 
 ## How the server confirms a change
 Every tool here that changes a campaign, makes a join link, invites or emails a creator, approves, suspends or removes
@@ -41,9 +41,8 @@ stay theirs); each is the user's call, stated back before you send it.
 ## Posts waiting for a decision
 1. `list_campaign_posts` with `campaignId` and `status` set to pending_review.
 2. Show each post, newest first: creator, platform, link, the views, likes, comments and shares the platform
-   reported, and how the views changed between readings. The reply also counts how many of the posts listed show no ad
-   label, required hashtag or required mention in the caption. Posts made for a campaign are paid partnerships and
-   need the label, so when that count is above zero say so, and have the user open the links to read the captions.
+   reported, and how the views changed between readings. Posts made for a campaign are
+   paid partnerships and need an ad label, so have the user open the links to read the captions.
 3. Let the user decide each one, on the post and its numbers; do not rate the creator or the post. Then
    `review_campaign_post` with `submissionId` and `action`:
    - approve: it earns under the payout model;

@@ -76,8 +76,8 @@ when you or Claude upload it.
 **Who writes the answers.** Competitor lists, teardowns, research summaries, video breakdowns, ad-policy verdicts,
 any caption you ask Hermoso to fit to each channel, the business check before a site takes payments, and SEO briefs, post drafts, llms.txt and structured
 data are written by an AI model run by Hermoso AI. AI search results are the answers the AI assistants gave. Your website is the files you provide; Hermoso hosts them, writes none of their content, and adds its analytics tag and a forms helper to each HTML page (and, on the Free plan, the badge described below). Ad-library rows,
-ad and analytics numbers come straight from the platforms, and creator numbers are the platforms' own, added up by
-Hermoso (medians); nothing rates a creator.
+ad and analytics numbers come straight from the platforms, and creator numbers are the ones on their
+public profiles and posts.
 
 **What Hermoso adds to what you publish.** On the Free plan, every site Hermoso hosts for you carries Hermoso's
 promotion: a small "Made with Hermoso" link to hermoso.ai, beside a Report link, in the bottom-right corner of each HTML page (this includes pages and posts the
@@ -97,8 +97,9 @@ Creator search returns public creator profiles and the contact details creators 
   contact details they published for business inquiries. Under PIPEDA, this is business contact information used for
   its business purpose. Creator search returns only what creators made public.
 - **What is kept.** Your workspace keeps the creators you save, with the status and notes you add, and the records of
-  your campaigns: what a creator gives when they join (name, email, accounts and answers), the posts they submit, what
-  they earned and their payout status.
+  your campaigns: what a creator gives when they join (name, email, accounts, answers, and a shipping address if
+  they ask for a sample), the posts they submit, what they earned, their payout status, and the sales credited to each
+  affiliate.
 - **Opt out.** Email [hello@hermoso.ai](mailto:hello@hermoso.ai) with "remove me from creator search" and your handle
   or email. We remove you from creator search results and add you to a suppression list, so you do not come back in
   later searches.

@@ -36,8 +36,8 @@ Every tool here only reads. Nothing is posted, published or changed on any accou
      live.
    - `search_threads` with `query`: public Threads posts.
 3. **Creators in the niche**: `find_creators` with `niche` lists the creators who post about it, alphabetically by
-   handle, with public counts (posts found, the median views and likes of those posts, followers) and their public
-   profile details. Show the counts as returned; there is no rating and no order by results, and who to contact is
+   handle, with the figures on their public profiles and posts (posts found, followers, a sample post's views) and their public
+   profile details. Show the figures as returned; who to contact is
    the user's choice.
 4. **Break down a winner**: `analyze_video` with a public video `url` returns the transcript (voiceover and on-screen
    text), the beats with timestamps and the length.

@@ -1,7 +1,7 @@
 {
   "name": "hermoso-ad-research",
   "displayName": "Hermoso Ad Research",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "Ad library search and competitor ad research: find a brand's competitors, see which ads they run and for how long in the Meta (Facebook and Instagram), Google and LinkedIn ad libraries, search organic TikTok, Instagram, YouTube, Reddit and Threads, break down a video ad, and check ad copy against Meta's advertising standards. Read-only. Competitor lists, teardowns, research summaries, video breakdowns and policy verdicts are written by an AI model run by Hermoso AI. Requires a Hermoso account (free to start).",
   "author": {
     "name": "Hermoso AI",

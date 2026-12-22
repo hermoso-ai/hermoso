@@ -1,7 +1,7 @@
 {
   "name": "hermoso-email-leads",
   "displayName": "Hermoso Email & Leads",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Lead generation and email outreach: find companies to contact and email them from your own mailbox, build lead lists, find the address a company publishes, check addresses before you send, write sequences that stop when someone replies, sort the replies and draft answers, and keep HubSpot current. Every send and every sequence start waits for your yes. Requires a Hermoso account (free to start).",
   "author": {
     "name": "Hermoso AI",

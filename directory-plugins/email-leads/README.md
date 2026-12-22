@@ -22,8 +22,9 @@ Requires a Hermoso account (free to start).
 
 ## Sending
 
-Email goes out from your own mailbox, inside the sending window and daily limit you set. Every email carries your
-name, postal address and an unsubscribe link, and a reply, bounce or unsubscribe stops that person's sequence.
+Email goes out from your own mailbox, inside the sending window and daily limit you set. Every sequence email
+carries your name, postal address and an unsubscribe link, and a reply, bounce or unsubscribe stops that person's
+sequence. A single email carries what you write and your saved signature, if you have one.
 
 ## Costs
 
