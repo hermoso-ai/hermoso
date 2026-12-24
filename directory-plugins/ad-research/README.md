@@ -2,7 +2,7 @@
 
 See the ads and posts already working in any market, then learn from them. Find a brand's competitors,
 read the ads they are running in the Meta, Google and LinkedIn ad libraries, search organic TikTok, Instagram Reels,
-Reddit and Threads, break a video ad down into its script and beats, and check your own ad copy against
+YouTube, Reddit and Threads, break a video ad down into its script and beats, and check your own ad copy against
 Meta's advertising standards before it runs. Every tool only reads: nothing is posted, published or changed on any
 account. Requires a Hermoso account (free to start).
 
@@ -16,7 +16,7 @@ account. Requires a Hermoso account (free to start).
 | Skill | Use it for |
 | --- | --- |
 | `competitor-research` | Find competitors, read their running ads, and break down how one competitor advertises |
-| `trend-research` | The most-viewed organic posts for a topic on TikTok, Instagram, Reddit and Threads, and the creators who post about it |
+| `trend-research` | The most-viewed organic posts for a topic on TikTok, Instagram, YouTube, Reddit and Threads, and the creators who post about it |
 | `ad-hooks` | Name and write ad openings with 19 hook mechanics |
 | `ad-policy-check` | Check ad copy against Meta's Advertising Standards, with compliant rewrites |
 
