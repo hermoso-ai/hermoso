@@ -1,7 +1,7 @@
 ---
 name: find-creators
 description: >-
-  Find creators for a brand with Hermoso: search organic TikTok, Instagram Reels and YouTube for a niche, list the
+  Find creators for a brand with Hermoso: search organic TikTok and Instagram Reels for a niche, list the
   creators who post about it alphabetically with the figures on their public profiles and posts (posts found,
   followers, a sample post's views), save the ones the user names to a shortlist, and track outreach (new, contacted, replied,
   booked). Use when the user asks "find creators in <niche>", "who posts about <niche>", "build me an influencer

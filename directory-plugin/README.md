@@ -9,7 +9,7 @@ This plugin bundles seven Hermoso connections, each limited to one job:
 
 | Connection | What it does |
 | --- | --- |
-| Hermoso Ad Research | Reads the Meta, Google and LinkedIn ad libraries and organic TikTok, Instagram, YouTube, Reddit and Threads posts, breaks down video ads, and checks ad copy against Meta's advertising standards. |
+| Hermoso Ad Research | Reads the Meta, Google and LinkedIn ad libraries and organic TikTok, Instagram, Reddit and Threads posts, breaks down video ads, and checks ad copy against Meta's advertising standards. |
 | Hermoso Ads Reporting | Reads performance from your own ad accounts (Meta, Google Ads, LinkedIn, TikTok, Microsoft Advertising, Reddit, Pinterest, X and ChatGPT Ads) plus Google Analytics 4 and Search Console. |
 | Hermoso Ads Manager | Builds and manages campaigns on your own Meta, Google Ads and TikTok ad accounts: campaigns, ad sets and ad groups, ads, keywords and budgets, switching them on or off and deleting them. Everything is created paused; each change is shown as a preview and runs only after you approve it. It does not serve or sell advertising and changes no billing. |
 | Hermoso Social Scheduler | Publishes and schedules your own posts to your own connected accounts, and shows what is queued and how published posts performed; each post and change is shown as a preview and runs only after you approve it. |
@@ -33,7 +33,7 @@ Your Business and Hermoso SEO, AEO & AI Search.
 | Skill | Use it for |
 | --- | --- |
 | `competitor-research` | Find competitors, read their running ads, and break down how one competitor advertises |
-| `trend-research` | The most-viewed organic posts for a topic on TikTok, Instagram, YouTube, Reddit and Threads, and the creators who post about it |
+| `trend-research` | The most-viewed organic posts for a topic on TikTok, Instagram, Reddit and Threads, and the creators who post about it |
 | `ad-hooks` | Name and write ad openings with 19 hook mechanics |
 | `ad-policy-check` | Check ad copy against Meta's Advertising Standards, with compliant rewrites |
 | `ads-report` | One table across every connected ad platform, with the gaps named honestly |
@@ -91,7 +91,7 @@ inside Claude.
 
 Creator search returns public creator profiles and the contact details creators chose to publish.
 
-- **Sources.** The public profiles, bios and posts of creators on TikTok, Instagram and YouTube, including any
+- **Sources.** The public profiles, bios and posts of creators on TikTok and Instagram, including any
   business email or link they chose to list on their profile.
 - **Legal basis.** Legitimate interests (GDPR Art. 6(1)(f)) in contacting creators about paid collaborations, using
   contact details they published for business inquiries. Under PIPEDA, this is business contact information used for

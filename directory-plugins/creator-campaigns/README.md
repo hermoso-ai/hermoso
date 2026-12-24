@@ -53,7 +53,7 @@ Creator searches and reading a submitted post's views use Hermoso credits; `herm
 
 Creator search returns public creator profiles and the contact details creators chose to publish.
 
-- **Sources.** The public profiles, bios and posts of creators on TikTok, Instagram and YouTube, including any
+- **Sources.** The public profiles, bios and posts of creators on TikTok and Instagram, including any
   business email or link they chose to list on their profile.
 - **Legal basis.** Legitimate interests (GDPR Art. 6(1)(f)) in contacting creators about paid collaborations, using
   contact details they published for business inquiries. Under PIPEDA, this is business contact information used for

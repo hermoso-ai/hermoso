@@ -1,7 +1,7 @@
 ---
 name: trend-research
 description: >-
-  Find what is working in organic social with Hermoso: search TikTok, Instagram Reels, YouTube, Reddit and Threads
+  Find what is working in organic social with Hermoso: search TikTok, Instagram Reels, Reddit and Threads
   for a topic or product category, sort the posts by views, list the creators who post about a niche with their
   public counts, and break a video down into its transcript and beats. Use when the user asks "what's trending on
   TikTok for <topic>", "find viral Reels about <product>", "what do people on Reddit say about <category>", "who posts
@@ -31,7 +31,6 @@ Every tool here only reads. Nothing is posted, published or changed on any accou
    - `search_tiktok` with `query`: the top posts by plays. `datePosted` keeps it recent, `minViews` drops the
      small ones, `maxPerCreator` stops one creator filling the list, and `region` sets where TikTok is read from.
    - `search_instagram` with `query`: Reels sorted by plays.
-   - `search_youtube` with `query`: videos sorted by views; `duration` separates Shorts from long videos.
    - `search_reddit` with `query`: the posts people upvote, which is where the words customers use for a problem
      live.
    - `search_threads` with `query`: public Threads posts.

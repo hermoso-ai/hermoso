@@ -5,7 +5,7 @@ description: >-
   in the Meta, Google and LinkedIn ad libraries, break down how one competitor advertises, and report the hooks and
   angles worth learning from, with the real headlines and run dates. Use when the user asks to "find my
   competitors", "pull <brand>'s ads", "what ads are working in my niche", "research the longest-running ads", or
-  "how does <brand> advertise". NOT for: organic posts on TikTok, Instagram or YouTube (use trend-research) or
+  "how does <brand> advertise". NOT for: organic posts on TikTok or Instagram (use trend-research) or
   checking a draft against ad policy (use ad-policy-check).
 argument-hint: "[a brand, a domain or a research question, e.g. 'longest-running protein-pancake ads']"
 ---

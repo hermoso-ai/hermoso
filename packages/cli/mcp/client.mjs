@@ -5,7 +5,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { keepReplyData } from './reply-names.mjs';
 import { jobQuoteLegs } from './spend-guard.mjs';
 import { envSetting } from './env-setting.mjs';
-import { youtubeFileJobInput, youtubeRefusalText, YOUTUBE_TRANSCRIPT_HELPS_JOBS } from './youtube-file-source.mjs';
+import { youtubeFileJobInput, youtubeRefusalText } from './youtube-file-source.mjs';
 
 export const mcpCtx = new AsyncLocalStorage();
 export const zoneOfCall = (body) => { for (const m of Array.isArray(body) ? body : [body]) { const z = m?.params?._meta?.['openai/userLocation']?.timezone; if (typeof z === 'string' && z.length <= 64) return z; } return ''; };
@@ -73,7 +73,7 @@ function headers(extra = {}) {
   return h;
 }
 
-export const CLI_PKG = 'hermoso@0.1.754';
+export const CLI_PKG = 'hermoso@0.1.755';
 export const SIGN_IN_HINT = `Not signed in. Run \`npx -y ${CLI_PKG} auth login\` (it opens a browser; on a machine with none, add --device for a link and a code), or set HERMOSO_TOKEN to an agent key (hmk_…) created at app.hermoso.ai on the MCP & CLI tab, under Terminal & API keys.`;
 export const signedOut = () => !mcpCtx.getStore() && !TOKEN && !/^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:|\/|$)/.test(API_BASE);
 export function signInMessage(status, body, msg, isSignedOut = signedOut()) {
@@ -409,7 +409,7 @@ export async function apiSSE(p, body = {}) {
 
 export async function submitJob(type, input, { label = '' } = {}) {
   const st = toolCtx.getStore();
-  if (youtubeFileJobInput(type, input)) throw Object.assign(new Error(youtubeRefusalText({ transcript: YOUTUBE_TRANSCRIPT_HELPS_JOBS.has(String(type || '')), forAgent: true })), { status: 400, _userInput: true, code: 'youtube_no_download' });
+  if (youtubeFileJobInput(type, input)) throw Object.assign(new Error(youtubeRefusalText()), { status: 400, _userInput: true, code: 'youtube_no_download' });
   if (st?.quoteOnly) {
     const d = await apiPost('/api/jobs', { type, input, label, dryRun: true });
     const q = d?.quote || null;
