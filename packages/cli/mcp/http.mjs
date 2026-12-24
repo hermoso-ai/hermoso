@@ -111,14 +111,20 @@ const inflightNameOf = (body) => { const msgs = Array.isArray(body) ? body : [bo
   }
   function undrain() { if (draining) console.error(`[mcp-remote] no longer draining (was: ${draining})`); draining = ''; }
   const streamStats = () => ({ open: openGetStreams, max: GET_STREAM_MAX, lifeMs: GET_STREAM_MS, draining: draining || null, sessions: sessions.size, sessionMax: SESSION_MAX });
+  const bearerOf = (req) => (/^Bearer[ \t]+(\S+)[ \t]*$/i.exec(req?.headers?.authorization || '') || [])[1] || '';
+  const OURS = /^h(?:mk|sr)_/;
+  const invalidToken = (req) => (bearerOf(req) ? ', error="invalid_token", error_description="Hermoso does not accept this access token. Sign in again."' : '');
   const challenge = (res, req = null) => res.status(401)
     .set('WWW-Authenticate', req?.[PATH_SCOPE]
-      ? `Bearer resource_metadata="${BASE}${PRM_SUFFIX}${req[PATH_SCOPE].path}", scope="${curatedOfReq(req) ? CURATED_SCOPES[curatedOfReq(req)] : 'hermoso.research hermoso.generate'}"`
+      ? `Bearer resource_metadata="${BASE}${PRM_SUFFIX}${req[PATH_SCOPE].path}", scope="${curatedOfReq(req) ? CURATED_SCOPES[curatedOfReq(req)] : 'hermoso.research hermoso.generate'}"${invalidToken(req)}`
       : curatedOfReq(req)
-      ? `Bearer resource_metadata="${BASE}/.well-known/oauth-protected-resource?tools=${curatedOfReq(req)}", scope="${CURATED_SCOPES[curatedOfReq(req)]}"`
-      : `Bearer resource_metadata="${BASE}/.well-known/oauth-protected-resource", scope="hermoso.research hermoso.generate"`)
+      ? `Bearer resource_metadata="${BASE}/.well-known/oauth-protected-resource?tools=${curatedOfReq(req)}", scope="${CURATED_SCOPES[curatedOfReq(req)]}"${invalidToken(req)}`
+      : `Bearer resource_metadata="${BASE}/.well-known/oauth-protected-resource", scope="hermoso.research hermoso.generate"${invalidToken(req)}`)
     .json({
       error: 'Authentication required',
+      ...(bearerOf(req) ? { rejected_token: OURS.test(bearerOf(req))
+        ? 'The access token this client sent has expired or was revoked. Sign in again, or make a new key.'
+        : 'The value this client sends as its access token is not a Hermoso key, so no retry with it can work. Tell the user: in this connection\u2019s settings, remove the custom Authorization header or token and sign in through the browser instead, or replace it with a key made in Hermoso (it starts with hmk_).' } : {}),
       error_description: 'This Hermoso MCP server needs a signed-in account. Normally your client opens a browser consent page. IF NO BROWSER OR CONSENT CARD OPENED, your client cannot complete OAuth — retrying will keep failing the same way. Read the `how_to_connect` field of THIS response and use one of those two browser-free routes instead. Tell the user which one you are taking.',
       how_to_connect: {
         oauth: `Open ${BASE}/oauth/authorize through your client's own connector flow (a browser is required).`,
@@ -325,11 +331,11 @@ const inflightNameOf = (body) => { const msgs = Array.isArray(body) ? body : [bo
     let storeDown = false;
     const user = token ? await verifyBearer(token, { stamp: didWork }).catch(() => { storeDown = true; return null; }) : null;
     if (storeDown) {
-      connectEvent(req, { step: 'mcp-auth', ok: false, reason: 'key store read failed', detail: `${token.slice(0, 4)}… (${token.length} chars) on ${req.method}` });
+      connectEvent(req, { step: 'mcp-auth', ok: false, reason: 'key store read failed', detail: `on ${req.method}` });
       res.setHeader('Retry-After', '5');
       return res.status(503).json({ jsonrpc: '2.0', error: { code: -32000, message: 'Hermoso is briefly unavailable. Please retry in a few seconds; your connection is fine.' }, id: null });
     }
-    if (!user && token) connectEvent(req, { step: 'mcp-auth', ok: false, reason: 'bearer token rejected', detail: `${token.slice(0, 4)}… (${token.length} chars) on ${req.method}`, client: 'k:' + createHash('sha256').update(token).digest('hex').slice(0, 12) });
+    if (!user && token) connectEvent(req, { step: 'mcp-auth', ok: false, reason: 'bearer token rejected', detail: `${OURS.test(token) ? 'a Hermoso key' : 'not a key of ours'} on ${req.method}`, client: 'k:' + (OURS.test(token) ? createHash('sha256') : createHmac('sha256', SID_KEY)).update(token).digest('hex').slice(0, 12) });
     if (!user) {
       if (req.method === 'POST' && isAllPreauth(req.body) && anonPreviewAllowed(req)) {
         const scope = scopeFor(req, res);

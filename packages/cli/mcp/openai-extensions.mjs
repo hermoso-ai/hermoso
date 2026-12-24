@@ -1900,7 +1900,7 @@ export const neutralNote = (t) => {
 };
 
 export const PANEL_HIDDEN_JOB_TYPES = Object.freeze(['seorecheck', 'wahealth', 'dbretention', 'heavyusage', 'storagemeter', 'warecretention', 'zrpurge', 'landretry', 'ledgerrepair', 'convwatch', 'posttrack', 'blogsyndicate', 'postfailmail', 'branddraftrepair', 'cctrack', 'ccpayout', 'ccnotify', 'shopifykeepalive', 'shopredact', 'latelanding', 'storysweep', 'ttpublicurl', 'whatsappcoexsync', 'purge', 'agentidle', 'welcomewait', 'agentsetupmail', 'uploadretention', 'postedmediaretention', 'storagesweep', 'miniappretention', 'connectordrift', 'modelwatch', 'specwatch', 'faceassetsweep', 'searchvis', 'mcpcanary', 'welcomeads', 'lifecycleedu', 'connhealth', 'chargednothing', 'badoutcome', 'reviewask', 'emailfeedback', 'weeklyposts', 'chatgptweekly', 'winback', 'commentpoll', 'agentwatch', 'mcpidle', 'phonemeter', 'journeywatch', 'journeysynth', 'freetrialmail', 'nntmail']);
-export const RENDER_JOB_TYPES = Object.freeze(['image', 'video', 'avatar', 'twin', 'stitch', 'slideshow', 'videoedit', 'reframe', 'upscale', 'fpsboost', 'videosfx', 'videobg', 'angles', 'dub', 'lineswap', 'voiceswap', 'motion', 'multiply', 'motionmoving', 'clipper', 'subtitles', 'explainer', 'thumbnail', 'clonestatic', 'singingad', 'templatead', 'videofinish', 'fixbeat', 'hypermotion', 'postedit', 'repurpose', 'repurposeimage', 'draftfinish', 'insertscene', 'reangle', 'reanglefinal', 'reanglestill', 'layerize', 'productmove', 'faceswapvideo', 'track', 'model3d', 'latelanding', 'watch', 'aisearch', 'postrefill', 'weekplan']);
+export const RENDER_JOB_TYPES = Object.freeze(['image', 'video', 'avatar', 'twin', 'stitch', 'slideshow', 'videoedit', 'reframe', 'upscale', 'fpsboost', 'videosfx', 'videobg', 'angles', 'dub', 'lineswap', 'voiceswap', 'motion', 'multiply', 'motionmoving', 'clipper', 'subtitles', 'explainer', 'thumbnail', 'clonestatic', 'singingad', 'templatead', 'videofinish', 'fixbeat', 'hypermotion', 'postedit', 'repurpose', 'repurposeimage', 'draftfinish', 'insertscene', 'reangle', 'reanglefinal', 'reanglestill', 'layerize', 'productmove', 'faceswapvideo', 'track', 'hidefaces', 'hidephoto', 'model3d', 'latelanding', 'watch', 'aisearch', 'postrefill', 'weekplan']);
 export const isRenderJob = (j) => !!j && (typeof j.render === 'boolean' ? j.render : RENDER_JOB_TYPES.includes(j.type));
 export const liveRenderCount = (jobs) => (Array.isArray(jobs) ? jobs.filter((j) => isRenderJob(j) && (j.status === 'queued' || j.status === 'running')).length : 0);
 const ageText = (h) => (h == null || !Number.isFinite(+h) ? '' : +h < 1 ? 'just now' : +h < 48 ? `${Math.round(+h)}h ago` : `${Math.round(+h / 24)}d ago`);
@@ -1986,7 +1986,9 @@ export function calPayload(data = {}, range = {}, opts = {}) {
   const posts = [...(data.scheduled || []), ...(data.history || [])].filter((p) => p && p.id && !seen.has(p.id) && seen.add(p.id))
     .map((p) => calRow(p, opts)).sort((a, b) => (Date.parse(a.at) || 0) - (Date.parse(b.at) || 0));
   return { from: range.from || null, to: range.to || null, posts: posts.slice(0, 400), total: posts.length,
-    ...(data.historyUnreadable ? { note: 'Posts that already went out could not be read just now, so only queued posts are shown.' } : {}) };
+    ...(data.queueUnreadable ? { note: `Some ${data.historyUnreadable || data.receiptsUnreadable ? 'posts' : 'queued posts'} could not be read just now, so this calendar may be missing some. Try again in a minute.` }
+      : data.historyUnreadable ? { note: 'Posts that already went out could not be read just now, so only queued posts are shown.' }
+      : data.receiptsUnreadable ? { note: 'Some posts that already went out could not be read just now, so this calendar may be missing some.' } : {}) };
 }
 
 const n2 = (v) => (v == null || v === '' || !Number.isFinite(+v) ? null : Math.round(+v * 100) / 100);

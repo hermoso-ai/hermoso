@@ -37,7 +37,7 @@ export function youtubeFileJobInput(type, input, { downloadable = false } = {}) 
 export const YOUTUBE_FILE_TOOLS = new Map([
   ['clip_video', { transcript: true }], ['add_subtitles', { transcript: true }],
   ['repurpose_video', {}], ['add_presenter', {}], ['video_frames', {}], ['check_video', {}], ['make_insert', {}],
-  ['face_swap_video', {}], ['track_objects', {}], ['split_vocals', {}], ['video_filter', {}],
+  ['face_swap_video', {}], ['track_objects', {}], ['hide_faces', {}], ['split_vocals', {}], ['video_filter', {}],
   ['cut_out_video_background', {}], ['change_video_text', { transcript: true }], ['multiply_ad', {}], ['hook_variants', {}],
   ['edit_video', {}], ['post_edit', {}], ['reangle_video', {}], ['recast_motion', {}], ['recast_hook', {}],
   ['finish_video', {}], ['fix_beat', {}], ['make_motion_film', {}],

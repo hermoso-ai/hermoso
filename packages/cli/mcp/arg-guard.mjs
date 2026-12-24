@@ -148,6 +148,13 @@ export function notForRealNote(tool, keys = [], declared = [], { cost = '' } = {
 }
 export const notForRealData = (keys = []) => ({ error: 'nothing_done', nothingDone: true, askedOnly: [...keys] });
 
+export function priceOnlyMissing(schema, args) {
+  if (!args || typeof args !== 'object' || args.get_cost !== true || typeof schema?.safeParse !== 'function' || !namedArgKeys(schema).includes('get_cost')) return null;
+  const issues = schema.safeParse(args).error?.issues || [];
+  return issues.length && issues.every((i) => i.path?.length === 1 && args[i.path[0]] == null) ? [...new Set(issues.map((i) => String(i.path[0])))] : null;
+}
+export const priceOnlyArgs = (tool, missing) => Object.defineProperty({ get_cost: true }, UNKNOWN_ARGS_REFUSED_SYM, { value: { priceOnly: missing, tool }, enumerable: false });
+
 export function unknownArgsNote(tool, unknown = [], declared = [], { rejected = false } = {}) {
   if (!unknown.length) return '';
   const named = unknown.map((k) => { const m = didYouMean(k, declared); return `\`${k}\`${m ? ` (did you mean \`${m}\`?)` : ''}`; }).join(', ');

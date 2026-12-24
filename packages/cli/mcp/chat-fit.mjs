@@ -37,17 +37,18 @@ function postPerformance(text, d) {
     leaderboard: rows(d.leaderboard).map((l) => ({ ...pick(l, ['channel', 'rankedBy', 'measured']), best: rows(l.best).slice(0, 1).map(small), worst: rows(l.worst).slice(0, 1).map(small) })) } };
 }
 const ONLY_THESE = /\. These are the ONLY ones usable here; any other [^.]{1,60} on this connection is not shared and must never be named or offered\./g;
+const permissionsOutOfDate = (c) => c.permissionsOutOfDate === true || (isObj(c.scopeDrift) && c.scopeDrift.status === 'missing');
 function connectors(text, d) {
   if (!Array.isArray(d.connectors)) return null;
   text = text.replace(/^(\s*• \S+ — )(?:[a-z ]+ shared with this profile: )?(.*?)\s*\(active\)/gm, '$1$2');
   const many = (text.match(ONLY_THESE) || []).length, words = many ? `${text.replace(ONLY_THESE, '')}\nWhere accounts are named above, only those are shared with this brand: never name or offer another one on that connection.` : text;
   return { text: `${words}\nLeft out here: the settings behind each connection. list_connector_accounts with a provider returns one connection's accounts.`, data: { ...pick(d, ['brand', 'connectLink', 'summary', 'workspace']), connectors: rows(d.connectors).map((c) => {
     const label = String(c.agentLabel || c.label || ''), shown = label.replace(ONLY_THESE, ''), names = rows(c.sharedAccounts).slice(0, 10).map((a) => a.name || a.label || a.id).filter((n) => n && !words.includes(String(n)));
-    return { ...pick(c, ['provider', 'status', 'error', 'reason', 'note', 'connectUrl']), ...(c.connected === false ? { connected: false } : {}), ...(c.needsReconnect ? { needsReconnect: true } : {}), ...(c.permissionsOutOfDate || !blank(c.scopeDrift) ? { permissionsOutOfDate: true } : {}), ...(shown && !words.includes(shown) ? { agentLabel: cut(shown, 200) } : {}), ...(names.length ? { accounts: names } : {}) };
+    return { ...pick(c, ['provider', 'status', 'error', 'reason', 'note', 'connectUrl']), ...(c.connected === false ? { connected: false } : {}), ...(c.needsReconnect ? { needsReconnect: true } : {}), ...(permissionsOutOfDate(c) ? { permissionsOutOfDate: true, ...(Array.isArray(c.scopeDrift?.missing) && c.scopeDrift.missing.length ? { missingPermissions: c.scopeDrift.missing.slice(0, 20) } : {}) } : {}), ...(shown && !words.includes(shown) ? { agentLabel: cut(shown, 200) } : {}), ...(names.length ? { accounts: names } : {}) };
   }) } };
 }
 function scheduled(text, d) {
-  if (!Array.isArray(d.scheduled) || !isObj(d.metaFields)) return null;
+  if (!Array.isArray(d.scheduled)) return null;
   return { text: `${text}\nLeft out here: what each channel accepts (schedule_post checks a post against its channels before it is queued). A long post is cut in this list; list_scheduled with its id returns it whole.`, data: { ...without(d, ['metaFields', 'why', 'carousel', 'unsupported', 'limits', 'textMax', 'photoFormats', 'capabilities', 'idFields', 'optionalFields', 'multiAccount', 'mediaRequired', 'visibilities', 'scheduled', 'history', 'channelOrder', 'labels']),
     scheduled: rows(d.scheduled).map((s) => ({ ...without(s, ['mediaUrl', 'message', 'messageChars']), message: cut(s.message, 110) })),
     history: rows(d.history).map((h) => ({ ...without(h, ['mediaUrl', 'message', 'messageChars', 'results', 'media']), message: cut(h.message, 80), results: rows(h.results).map((x) => (x.ok ? pick(x, ['channel', 'ok', 'url']) : { channel: x.channel, ok: false, ...without(x, ['ok', 'id', 'channel']) })) })) } };
@@ -97,8 +98,15 @@ const FIT = { hermoso_capabilities: capabilities, post_performance: postPerforma
 export const FITTED_TOOLS = Object.freeze(Object.keys(FIT));
 export function chatReplyHost(store, remote) {
   if (!remote || !store || store.surface === 'v1' || store.connectPromptQuiet === true) return false;
+  if (/^Claude-User\b/i.test(String(store.ua || ''))) return true;
   const c = String(store.client || ''); if (/codex|code|cli|cursor|agent/i.test(c.replace(/openai|anthropic/gi, ''))) return false;
   return /^(openai-mcp|chatgpt)/i.test(c) || /^(anthropic\/claudeai|claude-ai|claude\.ai)/i.test(c);
+}
+const WHOLE_IN_CODE = 'In Claude Code, Hermoso added directly returns every reply whole: claude mcp add --transport http hermoso https://app.hermoso.ai/mcp';
+export function sayWhereWhole(result, store) {
+  if (!store || !/claude-?code/i.test(String(store.client || '')) || !/^Claude-User\b/i.test(String(store.ua || '')) || !Array.isArray(result?.content)) return result;
+  const i = result.content.findIndex((b) => b?.type === 'text' && /left out here|left_out_here/i.test(String(b.text || ''))); if (i < 0) return result;
+  return { ...result, content: [...result.content, { type: 'text', text: WHOLE_IN_CODE }] };
 }
 export function someoneToAsk(store, remote) {
   if (!store || store.surface === 'v1' || store.connectPromptQuiet === true) return false;
@@ -146,6 +154,8 @@ function wordList(text) {
   lines.forEach((l, i) => { const ind = l.match(/^\s*/)[0].length; if (item.test(l) && (!run || ind <= run.ind)) { if (!run) run = { start: i, ind, items: [], chars: 0 }; run.items.push([i]); run.chars += l.length; } else if (run && l.trim() && ind > run.ind) { run.items[run.items.length - 1].push(i); run.chars += l.length; } else if (run && l.trim()) close(i); });
   close(lines.length); return best && { lines, ...best };
 }
+const TOLD = /^((?:\w+\.)?(\w+)) \((?:first )?(?:(\d+) of )?(\d+)\):$/;
+const toldLists = (words) => words.split('\n').map((l, i) => { const m = l.match(TOLD); return m && { i, name: m[1], key: m[2], shown: Number(m[3] || m[4]), all: Number(m[4]) }; }).filter(Boolean);
 const WHOLE_WORDS = new Set(['list_connectors']);
 function fitAny(tool, text, d, meta) {
   const start = size(text, d); if (start < ONCE_OVER) return null;
@@ -154,21 +164,25 @@ function fitAny(tool, text, d, meta) {
   const cards = isObj(d) && d.hermosoCards; let data = meta.card && !cards ? d : words ? (once(d, flat(words), '', 0) ?? {}) : d;
   if (meta.readOnly === true && size(words, data) > CHAT_MAX) {
     const left = [];
-    if (!(meta.card && !cards) && (wordList(words)?.chars || 0) > 1500) { const lean = actsOnly(data, 0) ?? {}; if (size('', data) - size('', lean) > 400) { data = lean; left.push('the raw figures behind this'); } }
+    if (!(meta.card && !cards) && (wordList(words)?.chars || 0) > 1500 && !toldLists(words).length) { const lean = actsOnly(data, 0) ?? {}; if (size('', data) - size('', lean) > 400) { data = lean; left.push('the raw figures behind this'); } }
     const room = () => CHAT_MAX - 400 - size(words, data);
     if (!(meta.card && !cards)) for (let pass = 0; pass < 6 && room() < 0; pass++) {
-      const b = biggestList(data), w = wordList(words); if (!b || (w && w.chars > b.n)) break;
+      const b = biggestList(data), w = wordList(words), lists = toldLists(words), told = !!b && lists.some((t) => t.key === b.k); if (!b || (!lists.length && w && w.chars > b.n)) break;
       const all = b.items.length, per = b.n / all, want = Math.max(3, Math.floor((b.n + room()) / per)); if (want >= all) break;
-      data = structuredClone(data); const c = biggestList(data); c.o[c.k] = c.items.slice(0, want); left.push(`${all - want} of ${all} ${c.k}`);
+      data = structuredClone(data); const c = biggestList(data); c.o[c.k] = c.items.slice(0, want); if (!told) left.push(`${all - want} of ${all} ${c.k}`);
     }
     for (let pass = 0; pass < 4 && room() < 0 && !WHOLE_WORDS.has(tool); pass++) {
       const w = wordList(words); if (!w) break; let over = -room(), gone = 0; const drop = new Set();
       for (let i = w.items.length - 1; i >= 3 && over > 0; i--) { const s = w.items[i].map((n) => w.lines[n]).join('\n'); if (WARN_LINE.test(s)) continue; for (const n of w.items[i]) drop.add(n); over -= s.length + 1; gone++; }
-      if (!gone) break; left.push(`${gone} of the ${w.items.length} listed above`); words = w.lines.filter((_, n) => !drop.has(n)).join('\n');
+      if (!gone) break; const t = toldLists(words).find((x) => x.i === w.start - 1 || x.i === w.start - 2);
+      if (t) w.lines[t.i] = `${t.name} (${t.shown - gone} of ${t.all}):`; else left.push(`${gone} of the ${w.items.length} listed above`);
+      words = w.lines.filter((_, n) => !drop.has(n)).join('\n');
     }
+    for (const t of toldLists(words)) if (t.shown < t.all) left.push(`${t.all - t.shown} of ${t.all} ${t.name}`);
     if (left.length) {
-      const p = meta.props || [], narrow = ['channel', 'platform', 'platforms', 'provider', 'source', 'kind', 'status', 'query', 'days', 'since', 'id', 'brand'].filter((k) => p.includes(k)).slice(0, 4), n = (biggestList(data)?.items || []).length || 10;
+      const p = meta.props || [], narrow = ['channel', 'platform', 'platforms', 'provider', 'source', 'kind', 'status', 'query', 'days', 'since', 'id', 'brand'].filter((k) => p.includes(k)).slice(0, 4), n = toldLists(words)[0]?.shown || (biggestList(data)?.items || []).length || 10;
       if (isObj(data)) { data = { ...data }; for (const k of ['nextCursor', 'nextOffset', 'cursor']) delete data[k]; }
+      words = words.replace(/(^|\n| · )(?:nextCursor|nextOffset|cursor): \S+/g, (m, a) => (a === '\n' ? a : '')).replace(/\n · /g, '\n').replace(/\n{2,}(?=\w+(?:\.\w+)? \()/g, '\n');
       const pages = p.includes('limit') && ['cursor', 'offset', 'page', 'after', 'pageToken'].some((k) => p.includes(k)), size1 = Math.max(1, Math.min(n, 25));
       const how = [pages ? `${tool} with limit: ${size1} gives them page by page` : '', narrow.length ? `${tool} with ${narrow.join(' or ')} gives one part` : ''].filter(Boolean).join('; or ');
       words = `${words}${words ? '\n' : ''}Left out here, to fit in this chat: ${left.join('; ')}. ${how ? `To get them: ${how}.` : 'Ask about one of them by name to get it.'}`;

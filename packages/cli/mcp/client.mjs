@@ -2,6 +2,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { keepReplyData } from './reply-names.mjs';
 import { jobQuoteLegs } from './spend-guard.mjs';
 import { envSetting } from './env-setting.mjs';
 import { youtubeFileJobInput, youtubeRefusalText, YOUTUBE_TRANSCRIPT_HELPS_JOBS } from './youtube-file-source.mjs';
@@ -72,7 +73,7 @@ function headers(extra = {}) {
   return h;
 }
 
-export const CLI_PKG = 'hermoso@0.1.748';
+export const CLI_PKG = 'hermoso@0.1.751';
 export const SIGN_IN_HINT = `Not signed in. Run \`npx -y ${CLI_PKG} auth login\` (it opens a browser; on a machine with none, add --device for a link and a code), or set HERMOSO_TOKEN to an agent key (hmk_…) created at app.hermoso.ai on the MCP & CLI tab, under Terminal & API keys.`;
 export const signedOut = () => !mcpCtx.getStore() && !TOKEN && !/^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:|\/|$)/.test(API_BASE);
 export function signInMessage(status, body, msg, isSignedOut = signedOut()) {
@@ -119,6 +120,7 @@ async function unwrap(res, { read = false, free = false, path = '' } = {}) {
     const c = head > 0 ? head : Number.isFinite(sib) ? sib : inner;
     const st = toolCtx.getStore(); if (st && Number.isFinite(c) && c > 0) st.apiCharged = (st.apiCharged || 0) + c;
   } catch {}
+  keepReplyData(body);
   const out = body && Object.prototype.hasOwnProperty.call(body, 'data') ? body.data : body;
   if (out == null && res.ok) { try { const st = toolCtx.getStore(); if (st) { let at = String(path || ''); if (!at) { try { at = new URL(String(res.url || '')).pathname; } catch { at = ''; } } (st.nullAnswers ||= []).push({ path: at.split('?')[0].slice(0, 120), read: !!read, free: !!free }); } } catch {} }
   return out;
@@ -382,7 +384,7 @@ export async function apiUploadUrl(p, url, { fileName = '' } = {}) {
 export async function apiSSE(p, body = {}) {
   const res = await fetchWrite(`${API_BASE}${withBrandScope(p)}`, { method: 'POST', headers: headers({ Accept: 'text/event-stream' }), body: JSON.stringify(body) });
   if (!res.ok) { let e, b = null; try { b = await res.json(); e = b?.error; } catch {} quoteStopFrom(res.status, b); throw Object.assign(new Error(e || `HTTP ${res.status}`), { status: res.status }); }
-  if (!/text\/event-stream/i.test(res.headers.get('content-type') || '')) { let j; try { j = await res.json(); } catch (e) { throw answerLost(e, { status: res.status }); } return j && Object.prototype.hasOwnProperty.call(j, 'data') ? j.data : j; }
+  if (!/text\/event-stream/i.test(res.headers.get('content-type') || '')) { let j; try { j = await res.json(); } catch (e) { throw answerLost(e, { status: res.status }); } keepReplyData(j); return j && Object.prototype.hasOwnProperty.call(j, 'data') ? j.data : j; }
   const reader = res.body.getReader(); const dec = new TextDecoder();
   let buf = '', done = null, error = null; const progress = [];
   for (;;) {
@@ -393,7 +395,7 @@ export async function apiSSE(p, body = {}) {
     for (const f of frames) {
       const em = /event:\s*(.+)/.exec(f), dm = /data:\s*([\s\S]+)/.exec(f);
       if (!em || !dm) continue;
-      let d; try { d = JSON.parse(dm[1]); } catch { continue; }
+      let d; try { d = JSON.parse(dm[1]); } catch { continue; } keepReplyData(d);
       const ev = em[1].trim();
       if (ev === 'progress') progress.push(d.label);
       else if (ev === 'done') done = d;
