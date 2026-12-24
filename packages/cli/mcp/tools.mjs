@@ -30649,6 +30649,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
   const PRODUCT_Z = z.union([z.string(), z.array(z.string()).max(3)]).nullable().optional().describe("the product: a saved product's name, or its photo or page URL; 2-3 = all in one ad; null = none (a brand ad)");
   const PRODUCT_OUT = z.any().optional().describe('the product used: {name, image, source}');
   const PRODUCTS_OUT = z.any().optional();
+  const imageAdResolved = async (v) => { const x = String(v || '').trim(); return !x || /^(none|off|false)$/i.test(x) ? '' : (await insertsResolved([{ image: x, start: 0, end: 1 }]))?.[0]?.image || ''; };
   const insertsResolved = async (list) => {
     if (!Array.isArray(list)) return undefined;
     let lib = null; const out = [];
@@ -30695,6 +30696,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       product: z.string().nullable().describe('what to advertise + any angle/offer the user specified; name the product it is for. null = no specific product (a brand or service ad)'),
       noProduct: z.boolean().optional().describe('true = no specific product; product stays the brief'),
       format: z.enum(['auto', 'image', 'video']).optional().describe("'image', 'video', or 'auto' when unspecified"),
+      imageAd: z.string().optional().describe('a finished IMAGE AD to turn into a video (URL or Library id): same product and place, and its person if Hermoso made the ad. To copy an ad\'s idea use `reference`'),
       durationSeconds: z.number().optional().describe(`For video: the total length the user asked for, in whole seconds. The storyboard\u2019s scenes add up to it and the script is sized for it. ${AD_LENGTH_MIN} to ${AD_LENGTH_MAX} seconds; a value outside that is clamped and the reply says so. A length that fits one take of the render model is filmed as one take; a longer one is filmed as the fewest clips that model can take, each a length it can film, joined in order and never sped up.`),
       lengthAsked: z.boolean().optional().describe('the user declined to pick a length: use the default'),
       hook: z.string().optional().describe('force the VISUAL scroll-stop mechanic the opening beat is built on — a hook id from list_hooks (e.g. "direct_callout", "mid_problem", "macro_asmr"). Omit to let the planner pick. A hook that cannot be delivered in this brief (e.g. on-screen text on a UGC ad) is DROPPED with the reason.'),
@@ -30731,7 +30733,8 @@ function buildTools(rawServer, opts = {}, sink = null) {
       ad_product: PRODUCT_OUT,
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
-  }, wrap(async ({ brand, product, noProduct, format = 'auto', recipe, reference, language, durationSeconds, hook, setting, draft, talent, inserts, concepts, lengthAsked }) => {
+  }, wrap(async ({ brand, product, noProduct, format = 'auto', recipe, reference, language, durationSeconds, hook, setting, draft, talent, inserts, concepts, lengthAsked, imageAd }) => {
+    const _ad = await imageAdResolved(imageAd); if (_ad) format = 'video';
     const _none = noProduct === true || isNoProduct(product);
     if (_none && isNoProduct(product)) product = 'An ad for the brand itself, with no specific product.';
     const _askedLen = +durationSeconds > 0 ? Math.round(+durationSeconds) : 0;
@@ -30739,7 +30742,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     const brandObj = await brandForPlan(brand);
     const _draft = (draft && typeof draft === 'object' && String(draft.model || '').trim()) ? { model: String(draft.model).trim(), durationSeconds: Math.round(+draft.durationSeconds || 0) } : null;
     const _ins = await insertsResolved(inserts);
-    const d = await apiPost('/api/create', { brand: brandObj, product, adProduct: _none ? null : productLinkIn(product), ...(Array.isArray(concepts) && concepts.filter(Boolean).length >= 2 ? { concepts: concepts.filter(Boolean).slice(0, 4) } : {}), format: _draft ? 'video' : (_ins && _ins.length && format === 'auto' ? 'video' : format), recipe: recipe || '', reference: reference ? { url: reference } : null, language: language || '', ...(_draft ? { draft: _draft, durationSeconds: _draft.durationSeconds || _len || undefined } : (_len ? { durationSeconds: _len } : {})), hook: hook || '', setting: setting || '', userAsk: String(product || ''), ...(talent && talent !== 'auto' ? { talent } : {}), ...(_ins && _ins.length ? { inserts: _ins } : {}), ...(lengthAsked === true ? { lengthAsked: true } : {}) });
+    const d = await apiPost('/api/create', { brand: brandObj, product, adProduct: _none ? null : productLinkIn(product), ...(Array.isArray(concepts) && concepts.filter(Boolean).length >= 2 ? { concepts: concepts.filter(Boolean).slice(0, 4) } : {}), format: _draft ? 'video' : (_ins && _ins.length && format === 'auto' ? 'video' : format), recipe: recipe || '', reference: reference ? { url: reference } : null, ...(_ad ? { imageAd: _ad } : {}), language: language || '', ...(_draft ? { draft: _draft, durationSeconds: _draft.durationSeconds || _len || undefined } : (_len ? { durationSeconds: _len } : {})), hook: hook || '', setting: setting || '', userAsk: String(product || ''), ...(talent && talent !== 'auto' ? { talent } : {}), ...(_ins && _ins.length ? { inserts: _ins } : {}), ...(lengthAsked === true ? { lengthAsked: true } : {}) });
     if (d && d.ask && !d.creative && d.lengthRequired) {
       const q = (d.ask.questions || [])[0] || {};
       return ok(d.message || 'NOTHING WAS PLANNED and nothing was charged: a video needs a length. Ask the user how long it should be, then call again with durationSeconds.', { refused: 'length_required', field: 'durationSeconds', question: q.question || 'How long should the video be?', options: (q.options || []).map((o) => ({ label: o.label, seconds: o.seconds, subtitle: o.subtitle })) });
@@ -31396,6 +31399,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       creative: z.object({}).passthrough().describe('the plan: {"planId": "pl_..."} from the planning reply, or plan_ad\'s FULL output (with video_storyboard)'),
       product: PRODUCT_Z,
       creator: z.string().optional().describe('CAST A SAVED CREATOR in this ad — their id from list_creators, or the name you know them by (“Sarah”), or a PRESET AI creator from list_creators presets by exact name or id (free, no generation). Their saved portrait becomes the on-camera identity for the whole spot, so the same face carries across every act and across every ad you render for this brand (casting skips the portrait we would otherwise generate). Omit to let the ad cast a fresh person — EXCEPT for a CREATOR account (onboarded from their own @handle): their own saved likeness is cast by default when the plan has a person on camera and the account is on a paid Hermoso plan (a free account gets a fresh AI person), and the read-back says `default:true`; pass "none" to render without them. Refused for free, with nothing rendered, if the name matches nobody or more than one creator, if an explicitly named creator is cast on a plan with nobody on camera, or if a REAL person is cast on a free plan. ' + LIKENESS_TERMS),
+      imageAd: z.string().optional().describe('the finished image ad this video follows; a plan_ad imageAd plan carries it. "none" = words only'),
       faceRoute: z.enum(['face_lane']).optional().describe(FACE_ROUTE_DESC),
       model: z.string().optional().describe('video model id from hermoso_capabilities (default: the engine the router picks for the plan: muse-video-2 for a creator-style ad at 720p, seedance-2.6 for the rest). Naming one is a DELIBERATE pick — the server asks before ever swapping it (no silent fallback)'),
       durationSeconds: z.number().optional().describe(`For video: the total length the user asked for, in whole seconds. ${AD_LENGTH_MIN} to ${AD_LENGTH_MAX} seconds; a value outside that is clamped and the reply says so. A length that fits one take of the render model is filmed as one take; a longer one is filmed as the fewest clips that model can take, each a length it can film, joined in order and never sped up.`),
@@ -31408,7 +31412,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       board: z.boolean().optional().describe('paint the storyboard board first (default: on for UGC with someone on camera and cinematic spots, off for a UGC product clip nobody talks to camera in, a product-only commercial and a clone, whose plan is the original’s own shot list); false = render from the text shot list'),
       foundations: z.enum(['choose']).optional().describe("product commercial / cinematic: 'choose' paints ONLY the foundations (identity sheet + four-up moodboard, or hero + location) and returns them, no video — then call again with moodboardPick + foundationImages"),
       moodboardPick: z.number().int().min(1).max(4).optional().describe('which moodboard panel (1-4, left to right, top to bottom) the storyboard follows; default 1'),
-      foundationImages: z.object({ identitySheet: z.string().optional().describe("identity sheet image URL from a foundations:'choose' call; reused as-is"), moodboard: z.string().optional().describe("moodboard image URL from a foundations:'choose' call; reused as-is"), hero: z.string().optional().describe("hero image URL from a foundations:'choose' call; reused as-is"), location: z.string().optional().describe("location image URL from a foundations:'choose' call; reused as-is"), boards: z.array(z.string()).max(16).optional() }).optional().describe("images a foundations:'choose' call returned, reused as-is (not repainted)"),
+      foundationImages: z.object({ identitySheet: z.string().optional(), moodboard: z.string().optional(), hero: z.string().optional(), location: z.string().optional(), boards: z.array(z.string()).max(16).optional() }).optional().describe("images a foundations:'choose' call returned, reused as-is (not repainted)"),
       lockup: z.boolean().optional().describe('brand wordmark + tagline composited over the closing seconds. DEFAULT FALSE — set true ONLY when the user asks for branding on the close'),
       textStyle: TEXT_STYLE_Z.optional().describe('THE LOOK of captions and the end card, only with captions or endCard and only when the user described one: the look in WORDS ("chunky yellow comic letters, purple outline"), a preset (editorial: big serif title + small italic line; bold: condensed caps, outline; minimal; handwritten; boxed; pill, the default), or fields. "TITLE · small line" puts the part after the dot on a second line.'),
       ttsVoice: z.string().optional().describe('voiceover voice name (e.g. Rachel / George) when the plan voices over'),
@@ -31443,6 +31447,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     if (_len) a = { ...a, durationSeconds: _len };
     const _clampNote = (_askedLen && _askedLen !== _len) ? `\n(${_askedLen}s is outside the supported 4–180s range — rendered at ${_len}s.)` : '';
     if (Array.isArray(a.inserts)) a = { ...a, inserts: await insertsResolved(a.inserts) };
+    if (a.imageAd) a = { ...a, imageAd: (await imageAdResolved(a.imageAd)) || 'none' };
     if (Array.isArray(a.screens)) a = { ...a, screens: (await insertsResolved(a.screens.map((image) => ({ image, start: 0, end: 0 })))).map((x) => x.image) };
     { const { product: _prod, ...rest } = a; a = { ...rest, adProduct: _prod === undefined && a.creative?.no_product === true ? null : await productArg(_prod) }; }
     const { input, jobType, notes, needsProductPhoto, needsAppScreens, appScreens, creator, ownRefNotice, quote, brandPhoto, product: adProduct, products: adProducts, noProduct } = await apiPost('/api/render/assemble', a);
