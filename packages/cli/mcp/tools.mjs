@@ -9622,7 +9622,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
   }));
   server.registerTool('import_posts_csv', {
     title: 'Schedule posts from a CSV',
-    description: 'Bulk-schedule posts from a CSV. Columns: text, media (URLs or Library ids, | between), channels, time or queue, timezone, link, title, text_<channel>, time_<channel>. A column it does not read is refused by name. DEFAULT IS A DRY RUN: every row is checked and its problems listed, nothing is created. dryRun false creates them, all or nothing unless skipInvalid. Pass url (an upload_file link) or csv (the text).',
+    description: 'Bulk-schedule posts from a CSV. Columns: text, media (URLs or Library ids, | between), channels, time or queue, timezone, link, title, description, visibility, made_for_kids, text_/time_/visibility_<channel>. Other columns are refused by name. DRY RUN by default: rows are checked, nothing is created. dryRun false creates them, all or nothing unless skipInvalid. Pass url (an upload_file link) or csv.',
     inputSchema: { url: z.string().optional(), csv: z.string().optional(), dryRun: z.boolean().optional(), skipInvalid: z.boolean().optional() },
     outputSchema: { rows: z.array(z.any()).optional(), created: z.array(z.any()).optional(), failed: z.array(z.any()).optional() },
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
