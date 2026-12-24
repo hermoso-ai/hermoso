@@ -261,7 +261,7 @@ export const SETUP_ELSEWHERE_LINE = 'ADDING HERMOSO TO ANOTHER AI APP (only if t
 export const AGENT_SIGNUP_PAY_LINE = 'SIGNUP AND PAYMENT ARE THE USER\'S CALL: never sign up, pick a plan or pay unless the user asks and approves the plan or pack and its price. Then, with your own payment credential (MPP, e.g. a Link wallet token): POST https://app.hermoso.ai/api/signup/machine-payment with {email, claim_token: a secret you generate (32+ chars), plan OR packId}; authorise its HTTP 402 and retry the SAME body; the response carries the API key (shown once). plan = one prepaid month (renewing is another payment: ask first, then POST /api/billing/machine-payment {planId}, key as X-Api-Key); packId = credits only; no free credits. Lost it? Resend: same account, fresh key, no second charge. Ids and prices: GET https://app.hermoso.ai/api/billing/config, machinePayments.signup. No credential: POST https://app.hermoso.ai/v1/signup (Stripe checkout for the user).';
 export const MCP_INSTRUCTION_TOPICS = Object.freeze({
   areas: [
-    'Hermoso is marketing on autopilot, driven over MCP. FIVE INDEPENDENT AREAS: none is a step in a pipeline, and no tool needs you to have used another one first:',
+    'Hermoso is marketing on autopilot, driven over MCP. FIVE INDEPENDENT AREAS: none is a step in a pipeline, and no tool needs another one used first:',
     'ACT ON THE REQUEST, DO NOT SURVEY IT: asked to make something, make it; omit `model` and a sound default runs. hermoso_capabilities (free) is for a model id, credit cost or duration, never the answer to a create request.',
     '• RESEARCH winning ads: find_competitors, competitor_teardown, pull_competitor_ads, research_ads, search_meta_ads, search_google_ads, search_linkedin_ads, search_tiktok_ads, search_tiktok, search_instagram, search_youtube, search_reddit, search_threads, mine_angles, analyze_video, check_ad_policy.',
     '• CREATE on-brand ads: render_ad, generate_image, generate_video, generate_avatar, make_template_ad, make_motion_film, make_thumbnail, make_explainer, plan_ad, plan_variations; get_brand / draft_brand / update_brand; list_creators / save_creator; edit_video, dub_video, clip_video, reframe_video, upscale_video, stitch_video.',
@@ -3633,8 +3633,11 @@ const APP_WIDGET_DESC_EDITS = Object.freeze({
 });
 export const APP_WIDGET_PARAM_DROPS = Object.freeze({ creator_campaign_link: Object.freeze(['embed', 'signup']),
   search_companies: Object.freeze(['saveAs']) });
+const APP_REPORT_BUG_TEXT = Object.freeze({ description: "Sends a bug report about Hermoso to its team. Use this when a Hermoso tool fails, gives a wrong result or makes a broken file. Say what the user was trying to do, which Hermoso tool was used, what went wrong and the error message it showed. Leave out personal details and anything the problem does not need. The team receives the report with the user's Hermoso account. Running out of credits is not a bug, and a missing feature goes to request_feature. Free.",
+  params: Object.freeze({ details: 'what the user was trying to do, which Hermoso tool was used, and what went wrong, with the error message' }) });
 export const APP_WIDGET_TEXT = Object.freeze({
   email: Object.freeze({
+    report_bug: APP_REPORT_BUG_TEXT,
     hermoso_other_capabilities: { description: "Use this when the user asks to make an image or a video, to post or schedule something on Instagram, Facebook, TikTok or another social channel, to answer comments on a post, to create or change a paid ad campaign, to see the ads a competitor is running, or for any other job the tools in this app do not do. Returns the Hermoso app that does that job and the link that opens it in ChatGPT, for the reply to the user. Read-only: it runs nothing and changes nothing." },
     upload_file: { description: "Adds one file to the brand's Hermoso files and returns a link to it that other tools accept, for example as an email attachment. Give one source: `file` (a file attached in this chat), `url` (a public web address, or a Dropbox, Google Drive, OneDrive, SharePoint or Box share link) or `dataUri` (a small file as base64 data). Takes images, video, audio, PDF and documents, up to 150 MB. With getUploadUrl:true and no file, it returns a page link where the user adds the file from a computer or phone. Images, videos and PDFs are also saved in the brand's Library. Files already there are not changed. 0 credits.",
       params: { getUploadUrl: 'true = return a page link where the user adds the file from a computer or phone, instead of adding one now', url: 'a public http(s) link to the file, or a Dropbox, Google Drive, OneDrive, SharePoint or Box share link that anyone with the link can open (iCloud Drive links do not work)', dataUri: 'a small file as a base64 data URI (data:<mime>;base64,<…>)', name: 'the original file name' } },
@@ -3656,6 +3659,7 @@ export const APP_WIDGET_TEXT = Object.freeze({
     hermoso_other_capabilities: { description: "Use this when the user asks to post, publish or schedule something on Instagram, Facebook, TikTok, LinkedIn, YouTube, X or another social channel, to answer comments or messages, to make an image or a video, or for any other job the tools in this app do not do. Returns the Hermoso app that does that job and the link that opens it in ChatGPT, for the reply to the user. Read-only: it runs nothing and changes nothing." },
     upload_file: { description: "Adds one file to the brand's Hermoso files and returns a public link to it that the ad tools accept as an ad's image or video. Give one source: `file` (a file attached in this chat), `url` (a public web address, or a Dropbox, Google Drive, OneDrive, SharePoint or Box share link) or `dataUri` (a small file as base64 data). Takes images, video, audio, and PDF, Office or text documents that contain readable text, up to 150 MB; HEIC, BMP and TIFF photos are converted to JPEG. With getUploadUrl:true and no file, it returns a page link where the user adds up to 20 photos, videos, audio files or PDFs from a computer or phone within 24 hours; passing that link back as `url` returns the link of each added file. Images, videos and PDFs are also saved in the brand's Library. Files already there are not changed. It creates no ad and publishes nothing. 0 credits.",
       params: { getUploadUrl: 'true = return a page link where the user adds files from a computer or phone, instead of adding one now', url: 'a public http(s) link to the file, or a Dropbox, Google Drive, OneDrive, SharePoint or Box share link that anyone with the link can open (iCloud Drive links do not work)', dataUri: 'a small file as a base64 data URI (data:<mime>;base64,<…>)', name: 'the original file name' } },
+    create_x_ads_post: { hints: { destructiveHint: true } },
     add_x_ads_targeting: { description: "Adds targeting criteria to one X (Twitter) line item, the level of an X campaign that carries targeting. Give locationIds from x_ads_geo_search, or criteria as a list of {targetingType, targetingValue, operatorType}. It takes the 37 targeting types of the X Ads API, such as interests, keywords, people similar to an account's followers, devices, languages and custom audiences; x_ads_targeting_search finds the ids for interests, conversations, platforms, devices, languages, app categories, network operators, TV markets and shows, and events. Each criterion is sent to X separately, so the reply lists the ones that were added and the ones X refused, with the reason, and then the line item's targeting as X returns it. It only adds: existing criteria stay, and the line item's status and budget are not changed. If the line item is live, or its status cannot be read, and the change would reach more people, nothing is added without confirm:true. Free.",
       params: { lineItemId: 'the line item id, from list_x_ads_line_items', locationIds: 'location ids from x_ads_geo_search', criteria: 'a list of {targetingType, targetingValue, operatorType}; operatorType is EQ (default), NE to exclude, GTE or LT', confirm: 'true adds targeting that reaches more people on a line item that is live' } },
     create_analytics_custom_dimension: { description: "Registers an event parameter the site already sends to Google Analytics as a custom dimension on one GA4 property, so reports can be broken down by it, for example by plan tier or content category. parameterName is the parameter GA4 collects, such as \"customer_tier\"; displayName is the label shown in reports. The dimension collects data from the moment it is created, not for earlier dates. GA4 allows 50 event-scoped custom dimensions per property, and a dimension can be archived but not deleted, so read the existing ones with list_analytics_definitions and confirm both names with the user first. property is the numeric id from list_analytics_properties. Needs edit access to the property. Free.",
@@ -3664,6 +3668,8 @@ export const APP_WIDGET_TEXT = Object.freeze({
       params: { parameterName: 'the event parameter of the dimension to archive, such as "customer_tier", as list_analytics_definitions shows it', confirm: 'true archives the dimension; without it nothing changes and the dimension is described' } },
   }),
   create: Object.freeze({
+    report_bug: APP_REPORT_BUG_TEXT,
+    apply_llms_txt_and_schema: { hints: { destructiveHint: true } },
     hermoso_other_capabilities: { description: "Use this when the user asks to post, publish or schedule something on Instagram, Facebook, TikTok, LinkedIn, YouTube, X or another social channel, to answer comments or messages, to run or change an ad campaign on their own ad account, to build a website, or for any other job the tools in this app do not do. Returns the Hermoso app that does that job and the link that opens it in ChatGPT, for the reply to the user. Read-only: it runs nothing and changes nothing." },
   }),
   social: Object.freeze({
@@ -5471,7 +5477,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     const looser = top.length > total ? top.length - total : 0;
     const _noMatchMap = related ? null : toolMap();
     const text = related
-      ? `${total} tool(s) match${q ? ` "${q}"` : ''}${g ? ` in ${g}` : ''}${total > cap ? ` (showing the top ${cap} — narrow the query)` : ''}${looser ? `${total ? '; the other' : ''} ${looser} shown ${looser === 1 ? 'is a looser match' : 'are looser matches'}, ranked below` : ''}. ${ctx.widgetHost ? 'Call any of them directly by name; one marked not_connected needs that connector first.' : 'Run any of them with call_tool({name, args}) — a tool that is "not in your list" still runs; one marked not_connected needs that connector first.'} COST is what the call spends (free means free on every plan); HEALTH is what this server has seen recently — "no recent calls" means we have not seen it run, not that it is broken, and a row marked FAILING or held is ranked last rather than hidden.\n${lines.join('\n')}`
+      ? `${total} tool(s) match${q ? ` "${q}"` : ''}${g ? ` in ${g}` : ''}${total > cap ? ` (showing the top ${cap}: narrow the query${cap < 40 ? ', or pass limit, up to 40, to see more' : ''})` : ''}${looser ? `${total ? '; the other' : ''} ${looser} shown ${looser === 1 ? 'is a looser match' : 'are looser matches'}, ranked below` : ''}. ${ctx.widgetHost ? 'Call any of them directly by name; one marked not_connected needs that connector first.' : 'Run any of them with call_tool({name, args}) — a tool that is "not in your list" still runs; one marked not_connected needs that connector first.'} COST is what the call spends (free means free on every plan); HEALTH is what this server has seen recently — "no recent calls" means we have not seen it run, not that it is broken, and a row marked FAILING or held is ranked last rather than hidden.\n${lines.join('\n')}`
       : `No tool matches${q ? ` "${q}"` : ''}${g ? ` in ${g}` : ''}. Try another word for the task (e.g. "lead", "campaign", "report"), or pick from the map below.\n${_noMatchMap.text}`;
     const otherAppNote = _homes.length ? `\nALSO IN ANOTHER HERMOSO APP: tools that match this as well as or better than the ones above are in ${_homes.join('; ')} (same Hermoso account). This connection does not carry them. If none above does what the user asked, do not say Hermoso cannot do it: say that app does, and that it can be added alongside this one.` : '';
     if (!related && g && _offGroup.size) {
@@ -5491,7 +5497,8 @@ function buildTools(rawServer, opts = {}, sink = null) {
       const _shop = top.find((r) => r.hold === 'shopify_store');
       if (_shop && best.hold !== 'shopify_store') hints.push({ do: (holdHints(_shop.name, 'shopify_store', ctx)[0] || {}).do || 'call connect_shopify_store', why: `${_shop.name} and the other rows marked shopify_store need a Shopify store connected to this brand first` });
     }
-    return withHints({ content: [{ type: 'text', text: (related ? text + english : text.replace('\n', `${english}\n`)) + otherAppNote }], structuredContent: { total, related, tools: top.map(({ score, _penalty, _cov, _nh, _nd, _exact, ...r }) => r), ...(_noMatchMap ? { groups: _noMatchMap.groups, topTools: _noMatchMap.topTools } : {}), ...(_homes.length ? { otherApps: _homes } : {}) } }, hints);
+    const found = withHints({ content: [{ type: 'text', text: (related ? text + english : text.replace('\n', `${english}\n`)) + otherAppNote }], structuredContent: { total, related, tools: top.map(({ score, _penalty, _cov, _nh, _nd, _exact, ...r }) => r), ...(_noMatchMap ? { groups: _noMatchMap.groups, topTools: _noMatchMap.topTools } : {}), ...(_homes.length ? { otherApps: _homes } : {}) } }, hints);
+    return !quiet && chatReplyHost(mcpCtx.getStore(), isRemote()) ? sayWhereWhole(fitForChat('find_tools', found, null, { asked: q }), mcpCtx.getStore()) : found;
   };
   const DESTRUCTIVE_VERB = /^(delete|remove|disconnect|cancel|archive|leave|forget|withdraw|wipe|revoke)$/;
   const nearestToolNames = (n, names, max = 6) => {
@@ -33229,7 +33236,7 @@ function memoryNoteVerdict(text) {
       patch.profileType = pt; patch.setAside = pt === 'explore';
     }
     if (!Object.keys(patch).length) return { content: [{ type: 'text', text: 'Pass at least one brand field to change.' }], isError: true };
-    const merged = { ...brand, ...patch };
+    const merged = { ...brand, ...patch, ...(patch.logo ? { logoChosen: true } : {}) };
     await apiPut(`/api/store/${encodeURIComponent(await pk('heist.brand.v1'))}`, { value: JSON.stringify(merged), ...(patch.name && patch.domain && brand.name ? { replace: brand.name } : {}) });
     const _typeNote = patch.profileType === 'explore' ? ' The profile is now set to just exploring: it stays saved, and nothing you make uses it until profileType is switched back.' : patch.profileType ? ` It is now a ${patch.profileType} profile, used for what you make.` : '';
     let _fontNote = '', _fontCheck;
@@ -35226,18 +35233,20 @@ function memoryNoteVerdict(text) {
       try {
         const cur = save === true ? null : _curAny;
         const _host = (x) => String(x || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/[/?#].*$/, '');
-        const _photoFields = ['productImages', 'product', 'productTitles', 'products', 'logo'].filter((f) => p[f] != null && !(Array.isArray(p[f]) && !p[f].length));
+        const _photoFields = ['productImages', 'product', 'productTitles', 'products', 'logo'].filter((f) => p[f] != null && !(Array.isArray(p[f]) && !p[f].length) && !(f === 'logo' && cur?.brand?.logoChosen === true && cur.brand.logo));
         if (save !== true && _photosRead && cur?.hasBrand && cur.brand && _host(cur.brand.domain) && _host(cur.brand.domain) === _host(p.domain) && _photoFields.length) {
           const _now = Date.now();
           const _at = { ...(cur.brand._fieldAt || {}) }; const _add = {};
           for (const f of _photoFields) { _add[f] = p[f]; _at[f] = _now; }
+          if (_add.logo) { _add.logoChosen = false; _at.logoChosen = _now; }
           const put = await apiPut(`/api/store/${encodeURIComponent(await pk('heist.brand.v1'))}`, { value: JSON.stringify({ ...cur.brand, ..._add, _fieldAt: _at, updatedAt: _now }) });
           saved = true;
           if (Array.isArray(put?.keptNewer) && put.keptNewer.length) keptNewer = put.keptNewer;
         } else if (save === true || !cur?.hasBrand) {
           const _now = Date.now();
           const _at = {}; for (const f of Object.keys(p)) if (f !== '_fieldAt' && f !== 'updatedAt') _at[f] = _now;
-          const put = await apiPut(`/api/store/${encodeURIComponent(await pk('heist.brand.v1'))}`, { value: JSON.stringify({ ...p, _fieldAt: _at, updatedAt: _now }), ...(_mayReplace ? { replace } : {}) });
+          if (p.logo) _at.logoChosen = _now;
+          const put = await apiPut(`/api/store/${encodeURIComponent(await pk('heist.brand.v1'))}`, { value: JSON.stringify({ ...p, ...(p.logo ? { logoChosen: false } : {}), _fieldAt: _at, updatedAt: _now }), ...(_mayReplace ? { replace } : {}) });
           saved = true;
           if (Array.isArray(put?.keptNewer) && put.keptNewer.length) keptNewer = put.keptNewer;
         }

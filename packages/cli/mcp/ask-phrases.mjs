@@ -31,6 +31,8 @@ export const TOOL_ASKS = Object.freeze({
   find_creators: ['find influencers for my skincare brand', 'find ugc creators in my niche', 'who should i partner with on tiktok'],
   schedule_post: ['schedule this to instagram tomorrow at 9', 'schedule my posts', 'post this later on every channel', 'queue this post for monday'],
   schedule_posts: ['schedule a week of posts at once', 'schedule all of these posts'],
+  reschedule_post: ['move a scheduled post', 'change the time of my scheduled post', 'edit a post that is still queued'],
+  get_job: ['is my video ready', 'is my image done yet', 'check on my render'],
   plan_week: ['make a content calendar for my bakery', 'plan a week of social media posts', 'give me post ideas for next week and schedule them', 'plan next month of instagram posts for my cafe'],
   post_to_meta: ['post this to instagram now', 'share this on facebook', 'publish a reel', 'post this to threads'],
   post_to_tiktok: ['post this video to tiktok', 'upload this to tiktok'],

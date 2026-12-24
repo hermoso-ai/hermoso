@@ -94,15 +94,22 @@ function ads(text, d) {
   return { text: t, data: slimAds(d) };
 }
 export const WHOLE_UNDER = 7_000;
-const FIT = { hermoso_capabilities: capabilities, post_performance: postPerformance, list_connectors: connectors, list_scheduled: scheduled, list_published_posts: published, list_inbox: inbox, get_brand: brand, list_jobs: jobs, analyze_campaigns: campaigns, pull_competitor_ads: ads, research_ads: ads, search_meta_ads: ads, competitor_teardown: ads, find_proven_formats: ads, list_swipefile: ads };
+function foundTools(text, d, { asked = '' } = {}) {
+  const all = rows(d.tools), long = new Set(all.filter((t) => t.name !== String(asked).trim() && t.inRoster && isObj(t.params) && JSON.stringify(t.params).length > 1500).map((t) => t.name)); if (!long.size) return null;
+  const brief = (t) => (long.has(t.name) ? { ...t, params: Object.fromEntries(Object.entries(t.params).map(([k, v]) => [k, String(v).split(' — ')[0]])) } : t), tools = all.map(brief), by = new Map(tools.map((t) => [t.name, t]));
+  let at = ''; const out = text.split('\n').map((l) => { const m = /^• (\S+) \[/.exec(l); if (m) at = m[1]; return long.has(at) && l.startsWith('    params: ') ? `    params: ${Object.entries(by.get(at).params).map(([k, v]) => `${k}: ${v}`).join(' | ')}` : l; }).join('\n');
+  return { text: `${out}\nLeft out here: what each setting of ${[...long].join(', ')} means. It is in your own tool list, and a new search for a tool's exact name gives it here.`, data: { ...d, tools } };
+}
+const FIT = { find_tools: foundTools, hermoso_capabilities: capabilities, post_performance: postPerformance, list_connectors: connectors, list_scheduled: scheduled, list_published_posts: published, list_inbox: inbox, get_brand: brand, list_jobs: jobs, analyze_campaigns: campaigns, pull_competitor_ads: ads, research_ads: ads, search_meta_ads: ads, competitor_teardown: ads, find_proven_formats: ads, list_swipefile: ads };
 export const FITTED_TOOLS = Object.freeze(Object.keys(FIT));
 export function chatReplyHost(store, remote) {
   if (!remote || !store || store.surface === 'v1' || store.connectPromptQuiet === true) return false;
   if (/^Claude-User\b/i.test(String(store.ua || ''))) return true;
+  if ([store.client, store.ua].some((v) => /^(shopify[ _-]*(shell|sidekick)|sidekick)\b/i.test(String(v || '')))) return true;
   const c = String(store.client || ''); if (/codex|code|cli|cursor|agent/i.test(c.replace(/openai|anthropic/gi, ''))) return false;
   return /^(openai-mcp|chatgpt)/i.test(c) || /^(anthropic\/claudeai|claude-ai|claude\.ai)/i.test(c);
 }
-const WHOLE_IN_CODE = 'In Claude Code, Hermoso added directly returns every reply whole: claude mcp add --transport http hermoso https://app.hermoso.ai/mcp';
+const WHOLE_IN_CODE = '\nIn Claude Code, Hermoso added directly returns every reply whole: claude mcp add --transport http hermoso https://app.hermoso.ai/mcp';
 export function sayWhereWhole(result, store) {
   if (!store || !/claude-?code/i.test(String(store.client || '')) || !/^Claude-User\b/i.test(String(store.ua || '')) || !Array.isArray(result?.content)) return result;
   const i = result.content.findIndex((b) => b?.type === 'text' && /left out here|left_out_here/i.test(String(b.text || ''))); if (i < 0) return result;
@@ -191,13 +198,13 @@ function fitAny(tool, text, d, meta) {
   if (dump) words = words || 'The answer is in the data.';
   return size(words, data) < start ? { text: words, data } : null;
 }
-export function fitForChat(tool, result, meta = null) {
+export function fitForChat(tool, result, meta = null, opts = {}) {
   try {
     if (PART_PRICED.has(tool)) result = withoutPartPrices(result);
     const d0 = result?.structuredContent; if (!result || result.isError || !isObj(d0)) return result;
     const blocks = Array.isArray(result.content) ? result.content : [], i = blocks.findIndex((b) => b?.type === 'text' && String(b.text || '').length > 20); let text = i >= 0 ? String(blocks[i].text) : '', data = d0, done = false;
     const others = blocks.reduce((s, b, n) => s + (n !== i && b?.type === 'text' ? String(b.text || '').length : 0), 0);
-    const f = FIT[tool]; if (f && size(text, data) >= WHOLE_UNDER) { const out = f(text, data); if (out && size(out.text, out.data) < size(text, data)) { text = out.text; data = out.data; done = true; } }
+    const f = FIT[tool]; if (f && size(text, data) >= WHOLE_UNDER) { const out = f(text, data, opts); if (out && size(out.text, out.data) < size(text, data)) { text = out.text; data = out.data; done = true; } }
     if (meta && i >= 0) { const out = fitAny(tool, text, data, meta); if (out && others < CHAT_MAX && (typeof meta.valid !== 'function' || meta.valid(out.data))) { text = out.text; data = out.data; done = true; } }
     return done ? { ...result, content: i >= 0 ? blocks.map((b, n) => (n === i ? { ...b, text } : b)) : blocks, structuredContent: data } : result;
   } catch { return result; }
