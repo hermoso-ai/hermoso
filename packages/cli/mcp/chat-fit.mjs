@@ -245,7 +245,7 @@ function fitAny(tool, text, d, meta) {
     if (left.length) {
       const p = meta.props || [], narrow = ['channel', 'platform', 'platforms', 'provider', 'source', 'kind', 'status', 'query', 'days', 'since', 'id', 'brand'].filter((k) => p.includes(k)).slice(0, 4), n = toldLists(words)[0]?.shown || (biggestList(data)?.items || []).length || 10;
       if (isObj(data)) { data = { ...data }; for (const k of ['nextCursor', 'nextOffset', 'cursor']) delete data[k]; }
-      words = words.replace(/(^|\n| · )(?:nextCursor|nextOffset|cursor): \S+/g, (m, a) => (a === '\n' ? a : '')).replace(/\n · /g, '\n').replace(/\n{2,}(?=\w+(?:\.\w+)? \()/g, '\n');
+      words = words.replace(/(^|\n| · )(?:nextCursor|nextOffset|cursor): \S+/g, (m, a) => (a === '\n' ? a : '')).replace(/\n · /g, '\n').replace(/(?<!\n)\n{2,}(?=\w+(?:\.\w+)? \()/g, '\n');
       const pages = p.includes('limit') && ['cursor', 'offset', 'page', 'after', 'pageToken'].some((k) => p.includes(k)), size1 = Math.max(1, Math.min(n, 25));
       const how = [pages ? `${tool} with limit: ${size1} gives them page by page` : '', narrow.length ? `${tool} with ${narrow.join(' or ')} gives one part` : ''].filter(Boolean).join('; or ');
       const get = how ? `To get them: ${how}.` : 'Ask about one of them by name to get it.';

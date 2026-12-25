@@ -43,7 +43,7 @@ Pick the tool that fits the ask:
    It returns the mix of opening hooks, the themes of the longest-running ads, the gaps nobody covers and the
    positions the competitor owns.
 5. **An open question across brands and platforms** ("which angles are working for protein pancakes"):
-   `research_ads` with `query`. It runs several searches, takes 30 to 60 seconds, and returns a written summary
+   `research_ads` with `query`. It runs several searches, usually takes 30 seconds to 2 minutes, and returns a written summary
    with the ads it is based on. A question about one brand or one keyword is faster as a single search above.
 6. **A video ad worth studying**: `analyze_video` with the video's public `url` returns the transcript, the beats
    with timestamps and the length.

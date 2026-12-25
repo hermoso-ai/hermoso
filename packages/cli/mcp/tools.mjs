@@ -70,6 +70,7 @@ import { directoryNeutral, paramFallback, makeDirectoryNeutral, directoryToolNam
 import { DIRECTORY_CURATED, DIRECTORY_CURATED_DEFS, DIRECTORY_CURATED_TITLES, MCP_INSTRUCTIONS_CURATED, curatedDirectoryValue, curatedTokenOf, curatedAllowOf, curatedDef, curatedNarrowGuard, curatedScrubResult, schedulerChannelGuard, creatorFactsDef, creatorFactsGuard, curatedFlatDef, mcpPathUrl, toolsFromMcpUrl, CURATED_SPLITS } from './directory-curated.mjs';
 import { PARTNER_ROSTERS, PARTNER_TITLES, PARTNER_TOOL_CAPS, PARTNER_CALL_DEADLINE_MS, PARTNER_RENDER_WAIT_MS, PARTNER_DEFERRED_PREFIX, PARTNER_DESCRIPTIONS, MCP_INSTRUCTIONS_PARTNER, isPartnerToken, partnerDirectoryValue, partnerTokenOf } from './directory-curated.mjs';
 export { PARTNER_ROSTERS, PARTNER_TITLES, PARTNER_TOOL_CAPS, PARTNER_CALL_DEADLINE_MS, PARTNER_RENDER_WAIT_MS, PARTNER_DEFERRED_PREFIX, MCP_INSTRUCTIONS_PARTNER, partnerTokenOf };
+import { metaGenderArg } from './meta-gender.mjs';
 import { chargeTruth, replyChargeTruth } from './charge-truth.mjs';
 import { planScript, planHandle, planEditLine, dataInText, linkRows } from './plan-text.mjs';
 import { CONFIRM_ARG, CONFIRM_DESC, CONFIRM_PARAM_DESC, CONFIRM_GATED, isConfirmGated, makeConfirmGate } from './directory-confirm.mjs';
@@ -11795,7 +11796,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     geo: metaGeoShape.describe('where the ad runs'),
     excludedGeo: metaGeoShape.describe('places to exclude'),
     ageMin: z.number().optional().describe('13–65'), ageMax: z.number().optional().describe('13–65 (65 means 65+)'),
-    genders: z.enum(['all', 'men', 'women']).optional().describe('all, men or women'),
+    genders: z.preprocess(metaGenderArg, z.enum(['all', 'men', 'women']).optional()).optional().describe('all, men or women'),
     interests: metaIdList.describe('interest ids from find_meta_audiences(type:"adinterest")'),
     behaviors: metaIdList.describe('behaviour ids from find_meta_audiences(type:"adTargetingCategory", class:"behaviors")'),
     excludedInterests: metaIdList.describe('interests to exclude: list of {id, name}'), excludedBehaviors: metaIdList.describe('behaviors to exclude: list of {id, name}'),
@@ -34194,18 +34195,20 @@ function memoryNoteVerdict(text) {
   server.group('research');
   server.registerTool('find_competitors', {
     title: 'Find competitors',
-    description: "Use this when the user asks who a brand's competitors are, or for similar brands to learn from, and gives its website. It finds competitor / similar / adjacent brands from the domain (an AI model grounded by web search). mode=competitors (default, excludes the searched company), inspiration (best relevant ads incl. it), or company. Bills one model call, no ad-data charge; free during a new account's first brand setup.",
+    description: "Use this when the user asks who a brand's competitors are, or for similar brands to learn from, and gives its website. It finds competitor / similar / adjacent brands from the domain (an AI model grounded by the site's own homepage and a web search). mode=competitors (default, excludes the searched company), inspiration (best relevant ads incl. it), or company. Bills one model call, no ad-data charge; free during a new account's first brand setup.",
     inputSchema: {
       domain: z.string().describe('the brand domain, e.g. flourish.com'),
       mode: z.enum(['competitors', 'inspiration', 'company']).optional().describe("'competitors' (default, excludes the searched company), 'inspiration' (best relevant ads incl. it), or 'company'"),
     },
     outputSchema: {
       candidates: z.array(z.any()).optional().describe('discovered brands ({name, domain, kind, reason})'),
-      diagnostics: z.any().optional().describe('discovery diagnostics (model usage, web grounding)'),
+      diagnostics: z.any().optional().describe('discovery diagnostics (model usage, web grounding, whether the website could be read)'),
+      note: z.string().optional().describe('only when nothing was found: why, and what to do next'),
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
   }, wrap(async ({ domain, mode = 'competitors' }) => {
     const d = await apiPost('/api/inspire/competitors', { domain, mode });
+    if (!(d.candidates || []).length && d.note) return ok(`${d.diagnostics?.reason === 'search_failed' ? '' : mode === 'competitors' ? 'No competitors found. ' : 'No brands found. '}${d.note} NEXT: ask the user for one ${mode === 'competitors' ? 'competitor' : 'brand'} they know and call pull_competitor_ads with it, or call search_meta_ads with a keyword for what the business sells.`, d);
     const list = (d.candidates || []).map(c => `${c.name} (${c.domain || '—'}, ${c.kind})`).join('; ');
     return ok(`Found ${d.candidates?.length || 0}: ${list}`, d);
   }));
@@ -34514,7 +34517,7 @@ function memoryNoteVerdict(text) {
   server.registerTool('research_ads', {
     _meta: openaiMeta(AD_SPY_URI, 'Researching ads…', 'Ad research ready'),
     title: 'Research ads',
-    description: 'Use this when the user asks an open-ended ad question across several brands or platforms, such as comparisons, which angles are working in a market, or ad examples for a category. Do not use for one named brand\u2019s current ads: pull_competitor_ads covers that. Open-ended ad research that needs JUDGMENT across platforms — comparisons, "what angle is working", "who else is doing this", anything where the right sources are not known up front. It is an agentic loop (several rounds of library pulls plus a written synthesis) and typically takes 30-60 seconds, so it is the WRONG tool for a question that names its own answer. For one named brand\u2019s live ads use pull_competitor_ads; for one keyword or one advertiser on Meta use search_meta_ads \u2014 both are a single call and return in a few seconds. Spends credits — an agentic loop, so a handful rather than the one-call cost of a targeted search.',
+    description: 'Use this when the user asks an open-ended ad question across several brands or platforms, such as comparisons, which angles are working in a market, or ad examples for a category. Do not use for one named brand\u2019s current ads: pull_competitor_ads covers that. Open-ended ad research that needs JUDGMENT across platforms — comparisons, "what angle is working", "who else is doing this", anything where the right sources are not known up front. It is an agentic loop (several rounds of library pulls plus a written synthesis) and usually takes 30 seconds to 2 minutes (a broad question can take longer), so it is the WRONG tool for a question that names its own answer. For one named brand\u2019s live ads use pull_competitor_ads; for one keyword or one advertiser on Meta use search_meta_ads \u2014 both are a single call and return in a few seconds. Spends credits — an agentic loop, so a handful rather than the one-call cost of a targeted search.',
     inputSchema: {
       query: z.string().describe('what to research, e.g. "the longest-running protein-pancake ads on Meta"'),
       brand: z.union([z.string(), z.object({}).passthrough()]).optional().describe('brand name or profile object to tailor the research to; omit to use the workspace’s saved brand'),
@@ -36339,7 +36342,7 @@ function memoryNoteVerdict(text) {
   }));
   server.registerTool('hide_faces', {
     title: 'Hide faces and number plates',
-    description: "HIDE FACES AND NUMBER PLATES, for privacy: a strong blur or a solid block over every one, following it through a video (up to 30 s, up to 1080p, 30 frames a second) or on a photo. The rest of the picture stays the person's own. The reply says which moments to check by eye: always pass that on, no tool finds every face. One was missed? Call it again on the RESULT with missed: only that spot is looked at and charged for, the other covers stay. Paid, also when nothing is found (the scan is the work); dryRun returns the price.",
+    description: "HIDE FACES AND NUMBER PLATES, for privacy: a strong blur or a solid block over every one, following it through a video (up to 20 s, up to 1080p, 30 frames a second) or on a photo. The rest of the picture stays the person's own. The reply says which moments to check by eye: always pass that on, no tool finds every face. One was missed? Call it again on the RESULT with missed: only that spot is looked at and charged for, the other covers stay. Takes about a minute for each second of video, up to twice that in a crowd: say so. Paid, also when nothing is found (the scan is the work); dryRun returns the price.",
     inputSchema: {
       video: z.string().optional().describe(VID_IN), image: z.string().optional().describe('a photo instead of a video: URL, Library id or local path'),
       what: z.enum(['faces', 'plates', 'both']).optional().describe("default 'faces'; both costs about twice as much"),
@@ -36352,7 +36355,7 @@ function memoryNoteVerdict(text) {
   }, wrap(async (a) => {
     const photo = !a.video && !!a.image; if (!a.video && !a.image) throw Object.assign(new Error('Pass video (a clip) or image (a photo).'), { name: 'InputError', status: 400 });
     const type = photo ? 'hidephoto' : 'hidefaces', _in = { ...(photo ? { image: await anyRef(a.image, 'image') } : { video: await anyRef(a.video, 'video') }), what: a.what || 'faces', ...(a.style ? { style: a.style } : {}), ...(a.missed?.length ? { missed: a.missed } : {}) };
-    if (a.dryRun) { const q = await quoteJob(type, _in); return ok(quoteText(q, photo ? 'Hiding them in this photo' : 'Hiding them in this video'), { raw: q }); }
+    if (a.dryRun) { const q = await quoteJob(type, _in); return ok(`${quoteText(q, photo ? 'Hiding them in this photo' : 'Hiding them in this video')}${photo ? '' : ' It takes about a minute for each second of video, up to twice that in a crowd: tell the user.'}`, { raw: photo ? q : { ...q, takes: 'about a minute for each second of video, up to twice that in a crowd' } }); }
     const r = await renderJob(type, _in, 'Faces and plates hidden');
     const p = renderPayload(r) || {}; if (p.found === 0) return ok(`${p.note}`, r);
     const said = `${p.what === 'plates' ? 'Number plates' : p.what === 'both' ? 'Faces and number plates' : 'Faces'} ${p.added ? 'covered where asked' : 'hidden'}: ${r.url}\nTELL THE USER: ${p.note || 'Watch it through before you share it: no tool finds every face.'}`;

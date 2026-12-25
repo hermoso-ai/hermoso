@@ -40,13 +40,14 @@ export function createLateCalls({ now = Date.now, newId, ttlMs = LATE_TTL_MS, ma
 }
 
 const MAKES = { resize_ad: 'your new sizes', headline_variants: 'your headline versions', localize_ad: 'your translated versions', clone_static: 'your ad', remix_static: 'your ad', edit_image: 'your edit' };
+const USUAL = { research_ads: 'It usually takes 30 seconds to 2 minutes, and a broad question can take longer.' };
 export const lateMakesPicture = (tool) => Object.prototype.hasOwnProperty.call(MAKES, tool);
 export function lateRunningReply(r, { now = Date.now() } = {}) {
   const s = Math.max(1, Math.round((now - r.startedAt) / 1000)), what = MAKES[r.tool];
   return {
     content: [{ type: 'text', text: what
       ? `Still making ${what}, ${s} seconds so far. It has not failed and it keeps going. Tell the user that in one line, and that it will also be in their Library. THEN, WITHOUT BEING ASKED: call get_job with id "${r.id}" every 20 seconds until it gives the result, and show it. Checking is free. Do not run ${r.tool} again: this one is charged once, when it finishes.`
-      : `${r.tool} is still working, ${s} seconds so far. It has not failed and it keeps going. WITHOUT BEING ASKED: call get_job with id "${r.id}" in about 20 seconds, and again until it gives the result. Do not run ${r.tool} again.` }],
+      : `${r.tool} is still working, ${s} seconds so far. ${USUAL[r.tool] ? USUAL[r.tool] + ' ' : ''}It has not failed and it keeps going. WITHOUT BEING ASKED: call get_job with id "${r.id}" in about 20 seconds, and again until it gives the result. Do not run ${r.tool} again.` }],
     structuredContent: { id: r.id, status: 'running', type: 'tool_call', tool: r.tool, ...(what ? { jobId: r.id, stillRendering: true, kind: 'image' } : {}), timing: { step: what ? `Making ${what}` : 'Working on it', percent: null, etaSeconds: null, elapsedSeconds: s } },
   };
 }
