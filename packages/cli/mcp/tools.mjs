@@ -17,7 +17,7 @@ import { wellFormedValue, wellFormedString } from './well-formed.mjs';
 import { makeRepeatMemo, repeatRefusalKey, repeatRefusalText, isMemoRefusal, makeFinalMemo, finalRefusalOf, finalRefusalText, finalRefusalNote, makeWaitMemo, waitRefusalOf, waitRefusalText, balanceStamp } from './repeat-refusal.mjs';
 import { BRAND_REPLACE_CODE, brandHost, brandLabel, brandReplaceRefusal, namesReplacedBrand, replacesDifferentBrand } from './brand-replace.mjs';
 import { settleActionWord } from './action-words.mjs';
-import { CALL_BRAND_TOOLS, CONTEXT_SYM, UNKNOWN_ARGS_SYM, UNKNOWN_ARGS_DETAIL_SYM, UNKNOWN_ARGS_REFUSED_SYM, argGuardMode, argGuardRefuses, productInstead, declaredArgKeys, didYouMean, unknownArgs, unknownArgsNote, unknownArgsDetail, argRenames, settleAccountsArg, settleCallArgs, CALL_ARGS_SHAPE, applyArgRenames, RENAMED_ARGS_SYM, renamedArgsNote, callBrandPlan, brandArgIsProfile, CALL_BRAND_SYM, askedOnly, unheardNotForReal, namedArgKeys, notForRealNote, notForRealData, asksPrice, priceOnlyMissing, priceOnlyArgs } from './arg-guard.mjs';
+import { argsRefusedText, missingArgsText, CALL_BRAND_TOOLS, CONTEXT_SYM, UNKNOWN_ARGS_SYM, UNKNOWN_ARGS_DETAIL_SYM, UNKNOWN_ARGS_REFUSED_SYM, argGuardMode, argGuardRefuses, productInstead, declaredArgKeys, didYouMean, unknownArgs, unknownArgsNote, unknownArgsDetail, argRenames, settleAccountsArg, settleCallArgs, CALL_ARGS_SHAPE, applyArgRenames, RENAMED_ARGS_SYM, renamedArgsNote, callBrandPlan, brandArgIsProfile, CALL_BRAND_SYM, askedOnly, unheardNotForReal, namedArgKeys, notForRealNote, notForRealData, asksPrice, priceOnlyMissing, priceOnlyArgs } from './arg-guard.mjs';
 import { MOTION_STYLE_IDS, motionStyleMenu } from './motion-styles.mjs';
 import { MULTI_ACCOUNT_CHANNELS, accountScopedTool, ACCOUNT_ARG_TEXT, EMAIL_DARK_TOOLS, FOOTAGE_TWIN_DARK_TOOLS } from './roster-scope.mjs';
 import { connForSurface, toolHeldBackByConnectors as heldBackByConnectorsOf, toolProvider as providerOf, toolUnoffered, toolWithheldByServer as withheldByServerOf, toolHeldForNoShopifyStore as heldForNoShopifyStoreOf, SHOPIFY_STORE_NOTE, metaAlternativeNote as metaAlternativeNoteOf } from './roster-scope.mjs';
@@ -3257,8 +3257,7 @@ export async function legacyToolAnswer(name, request, extra, ctx) {
   if (h.inputSchema && typeof h.inputSchema.safeParse === 'function') {
     const parsed = h.inputSchema.safeParse(input);
     if (!parsed.success) {
-      const issues = (parsed.error?.issues || []).slice(0, 8).map((i) => `${(i.path || []).join('.') || '(root)'}: ${i.message}`).join('; ');
-      return withStaleNote({ content: [{ type: 'text', text: `Arguments for ${name} (now ${spec.to}) did not validate — ${issues}.` }], isError: true }, ctx);
+      return withStaleNote({ content: [{ type: 'text', text: argsRefusedText(spec.to, h.inputSchema, input, parsed.error?.issues, name) }], isError: true }, ctx);
     }
     input = parsed.data;
   }
@@ -4501,8 +4500,7 @@ export function installHeldToolCalls(mcp, ctx) {
           if (h.inputSchema && typeof h.inputSchema.safeParse === 'function') {
             const parsed = h.inputSchema.safeParse(input);
             if (!parsed.success) {
-              const issues = (parsed.error?.issues || []).slice(0, 8).map((i) => `${(i.path || []).join('.') || '(root)'}: ${i.message}`).join('; ');
-              return { content: [{ type: 'text', text: `Arguments for ${name} did not validate — ${issues}.` }], isError: true };
+              return { content: [{ type: 'text', text: argsRefusedText(name, h.inputSchema, input, parsed.error?.issues) }], isError: true };
             }
             input = parsed.data;
           }
@@ -4971,6 +4969,15 @@ export async function priceOnlyAnswer(name, missing = [], said = '') {
   const known = price !== PRICE_UNKNOWN;
   return noPitchOnWidget({ content: [{ type: 'text', text: `PRICE (nothing ran, nothing was charged): ${known ? `${name} costs ${price}` : `what ${name} costs depends on the call, so there is no single figure`}. For the price of one exact call, send get_cost: true with that call's arguments${missing.length ? ` (it needs ${missing.map((k) => `\`${k}\``).join(', ')})` : ''}.${said ? ` The tool's own answer without them: ${said}` : ''}` }], structuredContent: { getCost: true, credits: null, ...(known ? { price } : {}), needs: missing } });
 }
+function schemaRefused(e, tool, args, toolName) {
+  try { if (isRemote()) recordToolUsage(toolName, { ok: false }); logToolFailure(toolName, { text: `arguments refused by the schema: ${String(e?.message || e).replace(/\s+/g, ' ').slice(0, 300)}` }); } catch {}
+  try { const d = schemaRefusalDetail(tool?.inputSchema, args); if (d) reportDeadEnd('schema_refused', toolName, d); } catch {}
+  try {
+    if (/more than the maximum of \d+ elements/.test(String(e?.message))) return { text: '', missing: false };
+    const issues = tool.inputSchema.safeParse(args ?? {}).error?.issues || [];
+    return { text: issues.length ? argsRefusedText(toolName, tool.inputSchema, args, issues) : '', missing: !!missingArgsText(toolName, tool.inputSchema, args, issues).text };
+  } catch { return { text: '', missing: false }; }
+}
 export function guardUnknownArgs(server) {
   if (!server || typeof server.validateToolInput !== 'function' || server[UNKNOWN_ARGS_SYM]) return server;
   const orig = server.validateToolInput;
@@ -4983,15 +4990,16 @@ export function guardUnknownArgs(server) {
       try { console.error(`[mcp-unknown-arg] tool=${toolName} keys=${unknown.join(',')} mode=${mode}`); } catch {}
       const instead = chatReplyHost(mcpCtx.getStore(), isRemote()) ? productInstead(toolName, unknown) : '';
       if (instead || argGuardRefuses(mode, unknown, declared)) {
-        await orig.call(this, tool, Object.fromEntries(Object.entries(args || {}).filter(([k]) => !unknown.includes(k))), toolName);
+        const known = Object.fromEntries(Object.entries(args || {}).filter(([k]) => !unknown.includes(k))); let lacks = '';
+        try { await orig.call(this, tool, known, toolName); } catch (e) { const said = schemaRefused(e, tool, known, toolName); if (!said.text) throw e; lacks = ` ${said.text}`; }
         const marker = {};
-        Object.defineProperty(marker, UNKNOWN_ARGS_REFUSED_SYM, { value: { text: instead || unknownArgsNote(toolName, unknown, declared, { rejected: true }), detail: unknownArgsDetail(unknown, declared) }, enumerable: false });
+        Object.defineProperty(marker, UNKNOWN_ARGS_REFUSED_SYM, { value: { text: (instead || unknownArgsNote(toolName, unknown, declared, { rejected: true })) + lacks, detail: unknownArgsDetail(unknown, declared) }, enumerable: false });
         return marker;
       }
     }
     { const _po = priceOnlyMissing(tool?.inputSchema, args); if (_po) { try { if (isRemote()) recordToolUsage(toolName, { ok: true }); } catch {} return priceOnlyArgs(toolName, _po); } }
     let out;
-    try { out = await orig.call(this, tool, args, toolName); } catch (e) { try { if (isRemote()) recordToolUsage(toolName, { ok: false }); logToolFailure(toolName, { text: `arguments refused by the schema: ${String(e?.message || e).replace(/\s+/g, ' ').slice(0, 300)}` }); } catch {} try { const d = schemaRefusalDetail(tool?.inputSchema, args); if (d) reportDeadEnd('schema_refused', toolName, d); } catch {} throw e; }
+    try { out = await orig.call(this, tool, args, toolName); } catch (e) { const said = schemaRefused(e, tool, args, toolName); if (said.missing) e.message = said.text; throw e; }
     { const lost = askedOnly(tool?.inputSchema, args, out); if (lost.length) { const marker = {}; Object.defineProperty(marker, UNKNOWN_ARGS_REFUSED_SYM, { value: { askedOnly: lost, tool: toolName, declared: namedArgKeys(tool?.inputSchema) }, enumerable: false }); return marker; } }
     if (out && typeof out === 'object' && typeof args?.context === 'string' && args.context && !Object.prototype.hasOwnProperty.call(out, 'context')) { try { Object.defineProperty(out, CONTEXT_SYM, { value: args.context, enumerable: false, configurable: true }); } catch {} }
     if (out && typeof out === 'object') markPreparedArgs(out, toolName, renames, callBrand, fileTexts);
@@ -5598,9 +5606,8 @@ function buildTools(rawServer, opts = {}, sink = null) {
     if (h.inputSchema) {
       const parsed = h.inputSchema.safeParse(input);
       if (!parsed.success) {
-        const issues = (parsed.error?.issues || []).slice(0, 8).map((i) => `${(i.path || []).join('.') || '(root)'}: ${i.message}`).join('; ');
         const params = Object.entries(compactParams(h)).map(([k, v]) => `${k}: ${v}`).join(' | ');
-        return { content: [{ type: 'text', text: `Arguments for ${n} did not validate — ${issues}. Expected params: ${params || '(none)'}` }], isError: true };
+        return { content: [{ type: 'text', text: `${argsRefusedText(n, h.inputSchema, input, parsed.error?.issues)} Expected params: ${params || '(none)'}` }], isError: true };
       }
       input = parsed.data;
     }
@@ -9360,7 +9367,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
   }));
   server.registerTool('retry_scheduled', {
     title: 'Retry a failed scheduled post',
-    description: 'Send a post that FAILED again. A scheduled post fans out across its channels INDEPENDENTLY, so a failure is usually PARTIAL (LinkedIn 401s while Instagram published), and by default this re-fires ONLY the channels that did not succeed (list_scheduled reports them as `retryable`). It re-queues the same content as a NEW post that goes out RIGHT AWAY, within seconds; the original keeps its failure record. Naming a channel that already published is REFUSED rather than posted twice: a channel that published can only REPLAY (nothing is posted), and one whose outcome is UNRESOLVED (the platform timed out and may be holding the post) refuses with that reason instead of guessing. Fix the cause IN THIS CALL: pass `boardId`, `pageId`, `linkedinOrganizationId`, `locationId`, `message` or `captions` to correct the value that failed, and the corrected post is re-validated exactly like a fresh schedule. The commonest cause is a field, not an outage: a Pin aimed at the wrong board fails identically however many times it is re-sent. Anything you do not name is copied from the original. To send the same thing again ON PURPOSE, use duplicate_scheduled.',
+    description: 'Send a post that FAILED again. A scheduled post fans out across its channels INDEPENDENTLY, so a failure is usually PARTIAL (LinkedIn 401s while Instagram published), and by default this re-fires ONLY the channels that did not succeed (list_scheduled reports them as `retryable`). It re-queues the same content as a NEW post that goes out RIGHT AWAY, within seconds; the original keeps its failure record. Naming a channel that already published is REFUSED rather than posted twice: a channel that published can only REPLAY (nothing is posted), and one whose outcome is UNRESOLVED (the platform never answered, so it may be live) is left out and listed in `unconfirmed`: check that account first. Naming it is refused. Fix the cause IN THIS CALL: pass `boardId`, `pageId`, `linkedinOrganizationId`, `locationId`, `message` or `captions` to correct the value that failed, and the corrected post is re-validated exactly like a fresh schedule. The commonest cause is a field, not an outage: a Pin aimed at the wrong board fails identically however many times it is re-sent. Anything you do not name is copied from the original. To send the same thing again ON PURPOSE, use duplicate_scheduled.',
     inputSchema: {
       brand: z.string().optional().describe('WHICH PROFILE this post is in (an id or exact name from list_brands), when it is not the profile this connection is pinned to. A name that matches no profile, or two, is REFUSED.'),
       id: z.string().describe('the scheduled post id from list_scheduled'),
@@ -9376,7 +9383,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       message: z.string().optional().describe('CORRECT THE CAPTION on retry — use this when the original was refused for length or content. Anything not named here is copied from the original post.'),
       captions: z.record(z.string()).optional().describe('CORRECT ONE CHANNEL’S CAPTION on retry, e.g. { "x": "..." } when only that channel refused the text.'),
     },
-    outputSchema: { id: z.string().optional(), at: z.string().optional(), channels: z.array(z.string()).optional(), retryOf: z.string().optional(), retrying: z.array(z.string()).optional(), alreadyPublished: z.array(z.string()).optional(), note: z.string().optional() },
+    outputSchema: { id: z.string().optional(), at: z.string().optional(), channels: z.array(z.string()).optional(), retryOf: z.string().optional(), retrying: z.array(z.string()).optional(), alreadyPublished: z.array(z.string()).optional(), unconfirmed: z.array(z.string()).optional(), note: z.string().optional() },
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
   }, wrap(async (a) => {
     const { id, ...rest } = a;

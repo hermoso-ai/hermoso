@@ -1265,7 +1265,7 @@ const APP_SCRIPT = String.raw`<script>
       var at = state.cal.draftAt || (f.at ? localInput(new Date(f.at)) : '');
       acts = '<div class="field"><label for="newAt">Move to</label><input type="datetime-local" id="newAt" value="' + esc(at) + '"></div>'
         + '<div class="row"><button class="btn primary" data-act="cal-move" data-id="' + esc(f.id) + '">Move post</button><button class="btn danger" data-act="cal-cancel" data-id="' + esc(f.id) + '">Cancel post</button></div>';
-    } else if (f.retry) acts = '<div class="row"><button class="btn primary" data-act="cal-retry" data-id="' + esc(f.id) + '">Post again now</button></div>';
+    } else if (f.retry) acts = '<div class="row"><button class="btn primary" data-act="cal-retry" data-id="' + esc(f.id) + '">Retry</button></div>';
     return '<div class="dash pp"><div class="pph"><button class="btn sm back" data-act="cal-close">' + svg('chevl') + '<span>Calendar</span></button><span class="pill st s-' + esc(f.state) + '">' + stDot() + esc(CAL_TEXT[f.state] || f.status) + '</span></div>'
       + '<div class="ppg"><div class="ppm">' + media + '</div><div class="ppi">'
       + '<div class="ppw">' + esc(when(f.at, { weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' }) || 'No time set') + '</div>'
@@ -1296,7 +1296,7 @@ const APP_SCRIPT = String.raw`<script>
   function retryPost(p){
     if (!p) return;
     var fails = (p.chans || []).filter(function(h){ return h.ok === false; }).map(function(h){ return h.label; });
-    showModal({ title: 'Post this again now?', body: 'It posts right away' + (fails.length ? ' to ' + fails.join(', ') : '') + '.\nChannels where it already published are left alone.', ok: 'Post again now', cancel: 'Not now' }).then(function(yes){
+    showModal({ title: 'Retry this post now?', body: 'It posts right away' + (fails.length ? ' to ' + fails.join(', ') : '') + '.\nChannels where it already published are left alone.', ok: 'Retry', cancel: 'Not now' }).then(function(yes){
       if (!yes) return;
       callTool(TOOL.retry, { id: p.id }, 120000).then(function(){ toast('Posting again now'); state.cal.open = null; ensureCal(true); })
         .catch(function(e){ showModal({ title: 'Could not post it again', body: errText(e), ok: 'OK' }); });

@@ -155,6 +155,61 @@ export function priceOnlyMissing(schema, args) {
 }
 export const priceOnlyArgs = (tool, missing) => Object.defineProperty({ get_cost: true }, UNKNOWN_ARGS_REFUSED_SYM, { value: { priceOnly: missing, tool }, enumerable: false });
 
+const _def = (x) => x?._zod?.def || x?._def || {};
+const _WRAPS = new Set(['optional', 'nullable', 'default', 'prefault', 'catch', 'readonly', 'nonoptional']);
+const _bare = (x) => { for (let i = 0; i < 12; i++) { const d = _def(x); if (_WRAPS.has(d.type)) x = d.innerType; else if (d.type === 'pipe') x = _def(d.in).type === 'transform' ? d.out : d.in; else if (d.type === 'lazy') x = d.getter(); else break; } return x; };
+const _about = (x) => { for (let i = 0; i < 12 && x; i++) { if (x.description) return String(x.description); const d = _def(x), n = d.innerType || d.in; if (!n) break; x = n; } return ''; };
+const _choices = (x) => { const d = _def(x = _bare(x)); if (d.type === 'enum') return Object.values(d.entries); if (d.type === 'literal') return [...d.values]; if (d.type === 'array') return _choices(d.element); if (d.type === 'union') { const all = d.options.map(_choices); return all.every((c) => c.length) ? all.flat() : []; } return []; };
+const _needed = (x) => { try { return !x.safeParse(undefined).success; } catch { return true; } };
+const _HARSH = /delete|remove|cancel|clear|wipe|revoke|stop|disconnect|reject|unpublish|archive|admin|activ|enable/i;
+const _short = (t, max) => {
+  t = String(t).replace(/\s+/g, ' ').trim().replace(/^REQUIRED\b[\s:.,—–-]*/i, '').split(/\.\s+(?=[A-Z])|;\s|\s[—–]\s/)[0];
+  if (t.length > max) t = `${t.slice(0, max).replace(/\s+\S*$/, '')}…`;
+  if (t.split('(').length > t.split(')').length) t = t.slice(0, t.lastIndexOf('('));
+  return t.replace(/[.:,\s]+$/, '');
+};
+function _sample(x, key, paths, depth = 0) {
+  const about = _about(x); x = _bare(x); const d = _def(x);
+  if (d.type === 'enum' || d.type === 'literal') { const c = _choices(x); return c.find((v) => !_HARSH.test(String(v))) ?? c[0]; }
+  if (d.type === 'object' && depth < 5) return _sampleObject(x, paths, depth + 1);
+  if (d.type === 'array') { const v = depth < 5 ? _sample(d.element, key, paths, depth + 1) : null; return v == null ? [] : x.safeParse([v]).error?.issues?.some((i) => i.code === 'too_small' && !i.path.length) ? [v, v] : [v]; }
+  if (d.type === 'union') return _sample(d.options[0], key, paths, depth + 1);
+  if (d.type === 'number' || d.type === 'int') return [1, 5, 10, 100].find((n) => x.safeParse(n).success) ?? 1;
+  if (d.type === 'boolean') return true;
+  if (d.type === 'record' || d.type === 'object') return {};
+  const eg = /e\.g\.?,?\s*(?:'([^'\n]{1,80})'|"([^"\n]{1,80})"|“([^”\n]{1,80})”|`([^`\n]{1,80})`|(https?:\/\/[^\s,;)]+))/i.exec(about), said = eg && eg.slice(1).find(Boolean);
+  if (said && x.safeParse(said).success) return said;
+  return /urls?$|^(image|video|media|link)$/i.test(key) ? 'https://…' : `<${key}>`;
+}
+function _sampleObject(x, paths, depth = 0) {
+  const shape = _def(_bare(x)).shape || {}, out = {};
+  for (const [k, v] of Object.entries(shape)) { if (/^confirm/i.test(k)) continue;   const under = paths.filter((p) => p[0] === k).map((p) => p.slice(1)); if (under.length || _needed(v)) out[k] = _sample(v, k, under, depth); }
+  return out;
+}
+export function missingArgsText(tool, schema, args, issues) {
+  issues ||= schema?.safeParse?.(args ?? {})?.error?.issues || [];
+  const at = (p) => p.reduce((o, k) => (o != null && typeof o === 'object' ? o[k] : undefined), args ?? {});
+  const missing = issues.filter((i) => i.path?.length && i.code !== 'custom' && at(i.path) == null), rest = issues.filter((i) => !missing.includes(i));
+  if (!missing.length) return { text: '', rest: issues };
+  try {
+    const seen = new Map(); for (const i of missing) seen.set(i.path.map((k, n) => (typeof k === 'number' ? `[${k}]` : `${n ? '.' : ''}${k}`)).join(''), i.path);
+    const max = seen.size > 2 ? 50 : 110, fields = [...seen].slice(0, 6).map(([name, path]) => {
+      let x = schema; for (const k of path) { const d = _def(_bare(x)); x = d.type === 'array' ? d.element : d.shape?.[k] || d.valueType; }
+      const c = x ? _choices(x) : [], what = c.length ? `${c.slice(0, 12).join(', ')}${c.length > 12 ? ` and ${c.length - 12} more` : ''}` : _short(_about(x), max);
+      return `\`${name}\`${what ? ` (${what})` : ''}`;
+    });
+    const list = fields.length > 1 ? `${fields.slice(0, -1).join(', ')} and ${fields.at(-1)}` : fields[0];
+    const example = JSON.stringify(_sampleObject(schema, missing.map((i) => i.path.filter((k) => typeof k !== 'number'))));
+    return { text: `${tool || 'This tool'} did not run: it needs ${list}.${example.length <= 300 ? ` Example: ${tool || 'this tool'}(${example}).` : ''}`, rest };
+  } catch { return { text: '', rest: issues }; }
+}
+
+export function argsRefusedText(tool, schema, args, issues = [], was = '') {
+  const m = missingArgsText(tool, schema, args, issues), said = m.rest.slice(0, 8).map((i) => `${(i.path || []).join('.') || '(root)'}: ${i.message}`).join('; ');
+  const named = was && was !== tool ? `${was} (now ${tool})` : tool;
+  return m.text ? `${named}${m.text.slice(String(tool).length)}${said ? ` Also wrong: ${said}.` : ''}` : `Arguments for ${named} did not validate — ${said}.`;
+}
+
 export function unknownArgsNote(tool, unknown = [], declared = [], { rejected = false } = {}) {
   if (!unknown.length) return '';
   const named = unknown.map((k) => { const m = didYouMean(k, declared); return `\`${k}\`${m ? ` (did you mean \`${m}\`?)` : ''}`; }).join(', ');
