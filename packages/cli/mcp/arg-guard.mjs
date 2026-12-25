@@ -187,6 +187,19 @@ export function settleAccountsArg(tool, args) {
   for (const [k, v] of Object.entries(a)) { if (typeof v === 'string' && v !== 'all') { o[k] = v.split(',').map((x) => x.trim()).filter(Boolean); changed = true; } else o[k] = v; }
   return changed ? { ...args, accounts: o } : args;
 }
+export const CALL_ARGS_SHAPE = 'args must be an object holding the tool\'s own arguments, e.g. args: {"limit": 5}, not text or a list';
+const CALL_ARGS_TOOLS = Object.freeze(['call_tool', 'stage_ad_change']);
+export function callArgsKey(tool, args) {
+  if (!args || typeof args !== 'object' || Object.prototype.hasOwnProperty.call(args, 'args')) return 'args';
+  return Object.keys(ARG_RENAMES[String(tool || '')] || {}).find((k) => Object.prototype.hasOwnProperty.call(args, k)) || 'args';
+}
+export function settleCallArgs(tool, args) {
+  if (!CALL_ARGS_TOOLS.includes(String(tool || '')) || !args || typeof args !== 'object' || Array.isArray(args)) return args;
+  const key = callArgsKey(tool, args);
+  if (typeof args[key] !== 'string') return args;
+  let v; try { v = JSON.parse(args[key]); } catch { return args; }
+  return v && typeof v === 'object' && !Array.isArray(v) ? { ...args, [key]: v } : args;
+}
 export function argRenames(tool, declared, args) {
   const posts = postArgRenames(tool, declared, args); if (posts.length) return posts;
   const map = ARG_RENAMES[String(tool || '')];

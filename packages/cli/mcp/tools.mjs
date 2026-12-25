@@ -16,7 +16,7 @@ import { ResourceTemplate } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { wellFormedValue, wellFormedString } from './well-formed.mjs';
 import { makeRepeatMemo, repeatRefusalKey, repeatRefusalText, isMemoRefusal, makeFinalMemo, finalRefusalOf, finalRefusalText, finalRefusalNote, makeWaitMemo, waitRefusalOf, waitRefusalText, balanceStamp } from './repeat-refusal.mjs';
 import { BRAND_REPLACE_CODE, brandHost, brandLabel, brandReplaceRefusal, namesReplacedBrand, replacesDifferentBrand } from './brand-replace.mjs';
-import { CALL_BRAND_TOOLS, CONTEXT_SYM, UNKNOWN_ARGS_SYM, UNKNOWN_ARGS_DETAIL_SYM, UNKNOWN_ARGS_REFUSED_SYM, argGuardMode, argGuardRefuses, productInstead, declaredArgKeys, didYouMean, unknownArgs, unknownArgsNote, unknownArgsDetail, argRenames, settleAccountsArg, applyArgRenames, RENAMED_ARGS_SYM, renamedArgsNote, callBrandPlan, brandArgIsProfile, CALL_BRAND_SYM, askedOnly, unheardNotForReal, namedArgKeys, notForRealNote, notForRealData, asksPrice, priceOnlyMissing, priceOnlyArgs } from './arg-guard.mjs';
+import { CALL_BRAND_TOOLS, CONTEXT_SYM, UNKNOWN_ARGS_SYM, UNKNOWN_ARGS_DETAIL_SYM, UNKNOWN_ARGS_REFUSED_SYM, argGuardMode, argGuardRefuses, productInstead, declaredArgKeys, didYouMean, unknownArgs, unknownArgsNote, unknownArgsDetail, argRenames, settleAccountsArg, settleCallArgs, CALL_ARGS_SHAPE, applyArgRenames, RENAMED_ARGS_SYM, renamedArgsNote, callBrandPlan, brandArgIsProfile, CALL_BRAND_SYM, askedOnly, unheardNotForReal, namedArgKeys, notForRealNote, notForRealData, asksPrice, priceOnlyMissing, priceOnlyArgs } from './arg-guard.mjs';
 import { MOTION_STYLE_IDS, motionStyleMenu } from './motion-styles.mjs';
 import { MULTI_ACCOUNT_CHANNELS, accountScopedTool, ACCOUNT_ARG_TEXT, EMAIL_DARK_TOOLS, FOOTAGE_TWIN_DARK_TOOLS } from './roster-scope.mjs';
 import { connForSurface, toolHeldBackByConnectors as heldBackByConnectorsOf, toolProvider as providerOf, toolUnoffered, toolWithheldByServer as withheldByServerOf, toolHeldForNoShopifyStore as heldForNoShopifyStoreOf, SHOPIFY_STORE_NOTE, metaAlternativeNote as metaAlternativeNoteOf } from './roster-scope.mjs';
@@ -36,7 +36,7 @@ function toolProvider(name) { return providerOf(canonicalToolName(name)); }
 function toolWithheldByServer(name, conn) { return withheldByServerOf(canonicalToolName(name), conn); }
 function metaAlternativeNote(name) { return metaAlternativeNoteOf(canonicalToolName(name)); }
 import { toolCostClass, priceDigestFrom, toolPriceText, PRICE_UNKNOWN } from './tool-cost.mjs';
-import { cardDataAside, cardDataOn, fitForChat, chatReplyHost, sayWhereWhole, someoneToAsk, replySize } from './chat-fit.mjs';
+import { cardDataAside, cardDataOn, fitForChat, chatWeight, pageEnd, pageSentence, PAGE_MAX, chatReplyHost, sayWhereWhole, someoneToAsk, replySize } from './chat-fit.mjs';
 import { asksOnEmptyProfile, skipsEmptyProfileAsk, chatOf, settledIn, settle, emptyProfileQuestion } from './empty-profile-ask.mjs';
 import { spendTool, SPEND_ARG_TEXT, CONTEXT_ARG_TEXT, takeSpendMeta, argsHash, jobKeyRoot, redactContext, contextHeaderValue, quoteFromLegs, quoteText as spendQuoteText } from './spend-guard.mjs';
 import { recordToolOutcome, toolHealth, healthLabel, healthPenalty } from './tool-health.mjs';
@@ -69,6 +69,7 @@ import { directoryNeutral, paramFallback, makeDirectoryNeutral, directoryToolNam
 import { DIRECTORY_CURATED, DIRECTORY_CURATED_DEFS, DIRECTORY_CURATED_TITLES, MCP_INSTRUCTIONS_CURATED, curatedDirectoryValue, curatedTokenOf, curatedAllowOf, curatedDef, curatedNarrowGuard, curatedScrubResult, schedulerChannelGuard, creatorFactsDef, creatorFactsGuard, curatedFlatDef, mcpPathUrl, toolsFromMcpUrl, CURATED_SPLITS } from './directory-curated.mjs';
 import { PARTNER_ROSTERS, PARTNER_TITLES, PARTNER_TOOL_CAPS, PARTNER_CALL_DEADLINE_MS, PARTNER_RENDER_WAIT_MS, PARTNER_DEFERRED_PREFIX, PARTNER_DESCRIPTIONS, MCP_INSTRUCTIONS_PARTNER, isPartnerToken, partnerDirectoryValue, partnerTokenOf } from './directory-curated.mjs';
 export { PARTNER_ROSTERS, PARTNER_TITLES, PARTNER_TOOL_CAPS, PARTNER_CALL_DEADLINE_MS, PARTNER_RENDER_WAIT_MS, PARTNER_DEFERRED_PREFIX, MCP_INSTRUCTIONS_PARTNER, partnerTokenOf };
+import { chargeTruth, replyChargeTruth } from './charge-truth.mjs';
 import { planScript, planHandle, planEditLine, dataInText, linkRows } from './plan-text.mjs';
 import { CONFIRM_ARG, CONFIRM_DESC, CONFIRM_PARAM_DESC, CONFIRM_GATED, isConfirmGated, makeConfirmGate } from './directory-confirm.mjs';
 export { CONFIRM_ARG, CONFIRM_GATED, isConfirmGated };
@@ -916,7 +917,8 @@ const wrap = (fn) => {
       if (_claim?.answer) return noPitchOnWidget(_claim.answer);
       let r;
       try { r = await toolCtx.run(_st, () => fn(args, extra)); }
-      catch (e) { if (_claim) await finishToolKey(_claim, _st, null, e); throw e; }
+      catch (e) { try { e.message = chargeTruth(e.message, (_st.apiCharged || 0) + (_st.jobCharged || 0)); } catch {} if (_claim) await finishToolKey(_claim, _st, null, e); throw e; }
+      try { r = replyChargeTruth(r, (_st.apiCharged || 0) + (_st.jobCharged || 0)); } catch {}
       if (_claim) await finishToolKey(_claim, _st, r, null);
       try { r = withAlreadyRunningNote(r, _st); } catch {}
       if (!r?.isError) { REPEAT_REFUSALS.clear(_rk); FINAL_REFUSALS.clear(_fk); WAIT_REFUSALS.clear(_fk); }
@@ -944,6 +946,7 @@ const wrap = (fn) => {
     }
     catch (e) {
       { const _na = nullAnswerError(_tool, e, _stU); if (_na) e = _na; }
+      try { const _said = chargeTruth(e?.message, (_stU?.apiCharged || 0) + (_stU?.jobCharged || 0)); if (_said !== e?.message) e.message = _said; } catch {}
       try { recordToolOutcome(_tool, { ok: false, ms: Date.now() - _t0 }); } catch {}
       let _usageDone = false; try {
       logToolFailure(_tool, { status: e?.status || '', signedOut: !!e?._signedOut, viaApi: !!e?._viaApi, text: e?.message || String(e || '') });
@@ -1151,7 +1154,7 @@ const PUBLISH_SAFETY = {
   allowDuplicate: z.boolean().optional().describe('post it even though an identical post was just made'),
 };
 const MANAGE_BRAND = {
-  brand: z.string().optional().describe('the profile the post is in, for this call only (id or exact name from list_brands); needed when it is not the pinned one. A name matching no profile, or two, is refused.'),
+  brand: z.string().optional().describe('the post’s profile, this call only (id or exact name from list_brands); needed when not the pinned one. A name matching none, or two, is refused.'),
 };
 const namedBrand = (a) => (a && typeof a.brand === 'string' && a.brand.trim() ? a.brand.trim() : '');
 const STORE_BRAND = {
@@ -2193,7 +2196,7 @@ const looseOutput = (def) => (def && def.outputSchema && typeof def.outputSchema
 export const INBOX_SOURCES = [
   { source: 'facebook',        provider: 'meta',            read: '/api/meta/comments',            reply: '/api/meta/comment/reply',          kind: 'comment', label: 'Facebook comment',   needs: { arg: 'postId',  param: 'postId',  from: 'list_meta_posts' } },
   { source: 'instagram',       provider: 'meta',            read: '/api/meta/comments',            reply: '/api/meta/comment/reply',          kind: 'comment', label: 'Instagram comment',  needs: { arg: 'postId',  param: 'postId',  from: 'list_instagram_media' } },
-  { source: 'threads',         provider: 'threads',         read: '/api/threads/replies',          reply: '/api/threads/reply',               kind: 'reply',   label: 'Threads reply',      needs: { arg: 'postId',  param: 'postId',  from: 'list_threads_posts' } },
+  { source: 'threads',         provider: 'threads',         read: '/api/threads/replies',          reply: '/api/threads/reply',               kind: 'reply',   label: 'Threads reply',      needs: { arg: 'threadsPostId', param: 'postId', from: 'list_threads_posts' } },
   { source: 'meta_dm',         provider: 'meta',            read: '/api/meta/conversation',        reply: '/api/meta/message',                kind: 'dm',      label: 'Meta direct message', dmReplyId: 'replyTo', needs: { arg: 'conversationId', param: 'conversationId', from: 'list_meta_conversations' }, readAll: '/api/meta/dm-inbox', readAllQuery: { platform: 'MESSENGER' } },
   { source: 'instagram_dm',    provider: 'instagram',       read: '/api/meta/conversation',        reply: '/api/meta/message',                kind: 'dm',      label: 'Instagram direct message', dmReplyId: 'replyTo', needs: { arg: 'conversationId', param: 'conversationId', from: 'list_meta_conversations' }, readAll: '/api/meta/dm-inbox', readAllQuery: { platform: 'INSTAGRAM' }, query: { platform: 'INSTAGRAM' } },
   { source: 'meta_webhook',    provider: 'meta',            read: '/api/meta/webhooks/events',     reply: null,                               kind: 'pushed',  label: 'Pushed Meta event', query: { noWaMessages: '1' } },
@@ -4017,7 +4020,7 @@ async function fileNotHere(tool, { texts = [], local = null } = {}) {
 export const SLIM_TOOL_DESCRIPTIONS = Object.freeze({
   make_thumbnail: 'Render a click-driving YOUTUBE / Shorts / Instagram THUMBNAIL or video cover through the full production pipeline (concept, casting, scene, render, tweaks, text), not a bare image prompt. Use it for any "thumbnail", "video cover" or MrBeast-style packaging ask INSTEAD of generate_image. Default: ONE at 1K (YouTube shows 1280x720 at most), more each billed; 2K or 4K only when the user asks. dryRun:true prices it free. The headline overlay is free. WHO IS IN FRAME — never assume or silently substitute a stranger. A framework with a person and no face photo is refused (nothing charged): ask the user once — themselves (a face photo, identity-locked), a generated person (`castGenericPerson:true`), or a people-free framework. TEXT — default is a CLEAN render with the headline TYPESET over it (free, legible, correctly spelled): pass `headline`. `bakeText:true` only on an explicit ask for words painted INTO the image. ALWAYS check the returned postRenderCheck against the image before presenting it.',
   schedule_post: 'Use this to schedule a social media post for later, on one channel or several. Costs no credits (X alone bills per call: hermoso_credits). Every plan has a monthly posting allowance (hermoso_credits shows it). Over a plan limit the post is refused and nothing is queued: relay the refusal as written. A MULTI-SLIDE creative goes in imageUrls[] as a CAROUSEL, in order, never just slide 1. Name the time in `at`, or pass `useQueue:true` for the brand’s next free POSTING SLOT. Hermoso never guesses the account: Pinterest needs `boardId` (list_pinterest_boards), else refused; a LinkedIn COMPANY PAGE post needs `linkedinOrganizationId` (list_linkedin_pages), else it goes to the person’s own profile. Several Facebook Pages need `pageId` (list_meta_pages), for Facebook and for an Instagram that posts through a Page: none named is refused at scheduling with the Pages listed, so ask the user which. Resolve these FIRST. Posts GO LIVE PUBLICLY by default.',
-  post_to_x: 'Use this when the user wants to post to X (Twitter) now. Publish to the user’s connected X (Twitter) account — a single post, a post with an image or video render attached, a reply to an existing post, or a whole THREAD (pass `thread` as an array and each part is posted as a reply to the one before). This PUBLISHES immediately and PUBLICLY — ALWAYS show the user the exact text and get an explicit yes BEFORE calling. Text is NEVER truncated. Write altText whenever you attach a render. COSTS CREDITS at X’s per-post price, every post in a thread billed: a post that contains a link (any web address, and every quote post) is X’s link rate, far higher than one without (hermoso_credits gives both figures). When the user asks what a post will cost, call this with dryRun:true: it posts NOTHING and returns that exact post’s costCredits. THIS TOOL POSTS ORGANICALLY — it does not create an ad campaign. Needs X connected (Connectors > X).',
+  post_to_x: 'Use this when the user wants to post to X (Twitter) now. Publish to the user’s connected X (Twitter) account — a single post, a post with an image or video render attached, a reply to an existing post, or a whole THREAD (pass `thread` as an array and each part is posted as a reply to the one before). This PUBLISHES immediately and PUBLICLY — ALWAYS show the user the exact text and get an explicit yes BEFORE calling. Text is NEVER truncated. Write altText whenever you attach a render. COSTS CREDITS at X’s per-post price, every post in a thread billed: a post that contains a link (an address starting http:// or https://, and every quote post) is X’s link rate, far higher than one without (hermoso_credits gives both figures). When the user asks what a post will cost, call this with dryRun:true: it posts NOTHING and returns that exact post’s costCredits. THIS TOOL POSTS ORGANICALLY — it does not create an ad campaign. Needs X connected (Connectors > X).',
   clip_video: 'Cut ONE long video into several RANKED, ready-to-post short clips (podcast, webinar, interview, talk, long ad cut -> Reels/Shorts/TikTok). Transcribes with timestamps, picks the strongest SELF-CONTAINED moments, then cuts + reframes each with ffmpeg — no video model renders anything, so it is fast and cheap. NOT supported: TikTok / Instagram / Facebook links, and anything age-restricted, private, members-only, geo-blocked or still LIVE — those fail fast with the real reason and are fully refunded, so ask for a direct file or an upload rather than retrying. SUBTITLES ARE BURNED IN BY DEFAULT (white sentence case timed by the spoken words, thin black outline, bottom safe band, no box) because short-form is watched on mute; captions:false for clean footage. TIMING IS APPROXIMATE (per-sentence, not word-level); never promise frame-accurate sync.',
   post_to_bluesky: 'Use this when the user wants to post to Bluesky. Publishing costs no credits. Publish a post to Bluesky as the connected account. Text up to 300 characters — Bluesky ALSO caps a post at 3000 UTF-8 bytes, so an emoji-heavy post can be under 300 characters and still be refused; Hermoso checks both and says which limit. Bluesky requires a CONFIRMED EMAIL on the account before it will process any video — if it is unconfirmed you get a refusal saying so, and reconnecting will not help. Returns the post\'s public bsky.app URL. Connect at Connectors > Bluesky.',
   make_explainer: 'AI HOST EPISODE: format \'host_episode\' = one presenter talking to camera, the camera changing every piece (frontal, three-quarter, close), the same host and set throughout, native voice, 16:9 by default. It returns a 480p DRAFT; HD (720p) is a SEPARATE call with `fromDraft` (quote it with dryRun, run it only when the user asks). Otherwise: turn a TOPIC into a finished narrated explainer video, in one of TWO LANES (`lane`). MUSIC, BURNED ON-SCREEN TEXT AND THE END CARD ARE OFF BY DEFAULT in both lanes: no music bed (the kids and fairytale channels excepted). `captions:true` burns subtitles of the narration. Takes SEVERAL minutes in the background; NOT for a short product ad: use render_ad, generate_video or make_template_ad.',
@@ -4131,6 +4134,9 @@ function widgetParamsDropped(name, def) {
   _widgetDropped.set(def, o);
   return o;
 }
+export const CHATGPT_OVERWRITES = Object.freeze(new Set(['draft_email_reply', 'import_shopify_buyers_to_email_leads', 'find_lead_facts', 'sync_leads_to_mailchimp', 'sync_leads_to_klaviyo']));
+const _overwriteLabelled = new WeakMap();
+const overwriteLabelled = (def) => { let o = _overwriteLabelled.get(def); if (!o) { o = { ...def, annotations: { ...def.annotations, destructiveHint: true } }; _overwriteLabelled.set(def, o); } return o; };
 export function defForHost(name, def, widgetHost) {
   if (widgetHost) def = withFileParam(name, def);
   explicitHints(def);
@@ -4140,6 +4146,7 @@ export function defForHost(name, def, widgetHost) {
   }
   if (widgetHost && out && Object.prototype.hasOwnProperty.call(WIDGET_HOST_PARAM_DROPS, name)) out = widgetParamsDropped(name, out);
   if (widgetHost && out && Object.prototype.hasOwnProperty.call(WIDGET_HOST_PARAM_TEXT, name)) out = widgetParamText(name, out);
+  if (widgetHost && out && CHATGPT_OVERWRITES.has(name)) out = overwriteLabelled(out);
   if (!widgetHost || !out || !WIDGET_WITHHELD_TOOLS.has(name)) return out;
   const meta = out._meta;
   if (!meta || !('openai/outputTemplate' in meta)) return out;
@@ -4904,7 +4911,7 @@ function registerWidgetHostSplits(rawServer, ctx, opts) {
 
 const _wfWrapped = new WeakMap();
 export function preparedArgs(toolName, declared, schema, args0) {
-  args0 = settleAccountsArg(toolName, args0);
+  args0 = settleCallArgs(toolName, settleAccountsArg(toolName, args0));
   const ren = argRenames(toolName, declared, args0);
   const bp = callBrandPlan(toolName, declared, args0, { profileBrand: brandArgIsProfile(schema) });
   const renames = [...ren, ...(bp?.renames || [])];
@@ -5621,7 +5628,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     description: 'Run a Hermoso tool that is not in this session\'s starting list (paid campaigns, analytics, channel admin and more), using the exact `name` and `args` that find_tools returned. Use find_tools first. It runs that one tool on this Hermoso account, and the tool\'s own rules still apply: a spend or a delete still asks for confirm. Use it on hosts that keep the tool list they fetched at connect time (claude.ai, ChatGPT), where enable_tools cannot add tools mid-conversation. Arguments are checked against the tool\'s schema; a mistake comes back with the expected parameters. A tool for an account this workspace has not connected answers with the link to connect it.',
     inputSchema: {
       name: z.string().describe('the tool name exactly as find_tools returned it, e.g. create_meta_lead_form'),
-      args: z.record(z.any()).optional().describe('the tool\'s arguments as an object, exactly as its own schema takes them'),
+      args: z.record(z.any(), { message: CALL_ARGS_SHAPE }).optional().describe('the tool\'s arguments as an object, exactly as its own schema takes them'),
       revision: z.string().optional().describe('the revision find_tools gave for this tool; a changed tool is refused unrun, with its current params'),
       context: z.string().optional().describe(CONTEXT_ARG_TEXT + '; every tool also accepts it directly'),
     },
@@ -6130,7 +6137,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     description: "Choose which CMS collection on the brand's Webflow site holds its blog posts. It is remembered, so post_to_webflow and scheduled Webflow posts go there. The collection must have a rich text field for the body. Free.",
     inputSchema: { ...MANAGE_BRAND, collectionId: z.string().describe('from list_webflow_collections') },
     outputSchema: { collectionId: z.string().optional(), collection: z.string().optional(), mapping: z.any().optional(), note: z.string().optional() },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
   }, wrap(async (a) => {
     const d = await apiPost('/api/webflow/collection', bodyBrand(a, { collectionId: a.collectionId }));
     return ok(d.note, d);
@@ -6511,7 +6518,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
   const CHAT_TOOLS = { slack: { list: chatList('slack'), set: chatSet('slack'), read: chatRead('slack') }, discord: { list: chatList('discord'), set: chatSet('discord'), read: chatRead('discord') } };
   server.group('channel_admin');
   server.registerTool('list_slack_channels', { ...CHAT_TOOLS.slack.list[0], annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true } }, CHAT_TOOLS.slack.list[1]);
-  server.registerTool('set_slack_channel', { title: 'Set the default Slack channel', ...CHAT_TOOLS.slack.set[0], annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true } }, CHAT_TOOLS.slack.set[1]);
+  server.registerTool('set_slack_channel', { title: 'Set the default Slack channel', ...CHAT_TOOLS.slack.set[0], annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true } }, CHAT_TOOLS.slack.set[1]);
   server.registerTool('read_slack_channel', { ...CHAT_TOOLS.slack.read[0], annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true } }, CHAT_TOOLS.slack.read[1]);
   const SLACK_DM_NOTE = ' Needs the Hermoso app in the Slack workspace with its direct-message permissions: a workspace that added the app before these permissions existed adds it again once under Connectors > Slack (the tool says so). Free.';
   server.registerTool('list_slack_members', {
@@ -6543,7 +6550,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     return ok(`${d.note}${(d.messages || []).length ? `\n${d.messages.map((m) => `• ${m.at} ${m.fromHermoso ? 'Hermoso' : (d.member?.name || m.user || '?')}: ${String(m.text).replace(/\s+/g, ' ').slice(0, 300)}`).join('\n')}` : ''}`, d);
   }));
   server.registerTool('list_discord_channels', { ...CHAT_TOOLS.discord.list[0], annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true } }, CHAT_TOOLS.discord.list[1]);
-  server.registerTool('set_discord_channel', { title: 'Set the default Discord channel', ...CHAT_TOOLS.discord.set[0], annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true } }, CHAT_TOOLS.discord.set[1]);
+  server.registerTool('set_discord_channel', { title: 'Set the default Discord channel', ...CHAT_TOOLS.discord.set[0], annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true } }, CHAT_TOOLS.discord.set[1]);
   server.registerTool('read_discord_channel', { ...CHAT_TOOLS.discord.read[0], annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true } }, CHAT_TOOLS.discord.read[1]);
   const DISCORD_SERVER_ARG = { discordServer: z.string().optional().describe('which Discord server (id or name) when the bot is in several') };
   const DISCORD_MSG_ARGS = { messageId: z.string().describe('the message, as post_to_discord or read_discord_channel returned it ("<channel>/<message>", or a bare id with channel)'), channel: z.string().optional().describe('the channel id or #name, when messageId is a bare id') };
@@ -6580,7 +6587,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     description: "Change a Discord thread: archived (true closes it out of the channel list, false reopens it), locked (true means only moderators can reopen it), name, autoArchiveMinutes (60, 1440, 4320, 10080) or slowmodeSeconds. Archiving and locking can be reversed by calling this again. Free.",
     inputSchema: { ...MANAGE_BRAND, ...DISCORD_SERVER_ARG, threadId: z.string().describe('the thread id (create_discord_thread and post_to_discord return it)'), archived: z.boolean().optional(), locked: z.boolean().optional(), name: z.string().optional(), autoArchiveMinutes: z.number().optional(), slowmodeSeconds: z.number().optional(), invitable: z.boolean().optional() },
     outputSchema: { ok: z.boolean().optional(), threadId: z.string().optional(), name: z.string().optional(), archived: z.boolean().optional(), locked: z.boolean().optional(), changed: z.array(z.string()).optional(), note: z.string().optional() },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
   }, wrap(async (a) => { const { brand: _b, ...rest } = a; const d = await apiPost('/api/discord/threads/update', bodyBrand(a, rest)); return ok(d.note, d); }));
   server.registerTool('send_discord_dm', {
     title: 'Send a Discord direct message',
@@ -6851,7 +6858,8 @@ function buildTools(rawServer, opts = {}, sink = null) {
       + "image, video...), a spoken summary, and unavailable:true when Meta withholds the content. Bluesky DMs need "
       + "conversationId (list_bluesky_convos). X DMs and Telegram need no argument and read EVERY X account and every Telegram bot on the brand (the last 30 days on X, 24 hours on Telegram); each item's \`account\` is the one it reached. WhatsApp needs no argument: Hermoso keeps the last 48 hours of each WhatsApp conversation "
       + "(WhatsApp has no message history to read back), and each item carries windowOpen, its last few messages (recent) and whether a free reply is still allowed. LINE needs no argument either (kept 7 days), nor do Slack DMs (every direct message people sent the Hermoso app) or Discord mentions (the server's busiest channels). Discord DMs are read one member at a time, because Discord gives a bot no list of its DMs: pass discordMember (the member's Discord id). Limit to these sources: ${INBOX_SOURCES.filter((x) => !KEY_CONNECTORS_HELD.includes(x.provider)).map((x) => x.source).join(', ')}. Omit for every connected channel.`),
-      postId: z.string().optional().describe('Restrict Facebook/Instagram to one post or media id (Meta reads comments per post).'),
+      postId: z.string().optional().describe('One Facebook or Instagram post or media id (Threads: threadsPostId).'),
+      threadsPostId: z.string().optional().describe('Include the replies to this Threads post (its id, from list_threads_posts).'),
       videoId: z.string().optional().describe('Restrict YouTube to one video.'),
       tiktokVideoId: z.string().optional().describe('Include the comments on this TikTok post (its id, from list_tiktok_videos). TikTok reads comments per post.'),
       linkedinPostUrn: z.string().optional().describe('Include the comments on this LinkedIn Page post (its urn, as post_to_linkedin_page returned). LinkedIn reads comments per post.'),
@@ -6872,7 +6880,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       sinceCursor: z.string().optional().describe('pass it back as `since` for only what is new next time'),
     },
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
-  }, wrap(async ({ sources, postId, videoId, tiktokVideoId, linkedinPostUrn, discordMember, conversationId, pageId, limit, unansweredOnly, account, since, status, kinds }) => {
+  }, wrap(async ({ sources, postId, threadsPostId, videoId, tiktokVideoId, linkedinPostUrn, discordMember, conversationId, pageId, limit, unansweredOnly, account, since, status, kinds }) => {
     const sw = Array.isArray(sources) && sources.length ? inboxSourceWords(sources) : { want: INBOX_SOURCE_NAMES, read: [], unknown: [] };
     const want = sw.want;
     if (!want.length) return { content: [{ type: 'text', text: `Unknown inbox source${sw.unknown.length > 1 ? 's' : ''}: ${sw.unknown.join(', ')}. Valid: ${INBOX_SOURCE_NAMES.join(', ')}.` }], isError: true };
@@ -6880,7 +6888,8 @@ function buildTools(rawServer, opts = {}, sink = null) {
     const items = []; const notes = [];
     if (sw.read.length) notes.push(`Read ${sw.read.map(([w, to]) => `"${w}" as ${to.join(' and ')}`).join(', ')}.`);
     if (sw.unknown.length) notes.push(`Left out, not inbox sources: ${sw.unknown.join(', ')}. Valid: ${INBOX_SOURCE_NAMES.join(', ')}.`);
-    const argValues = { postId, videoId, tiktokVideoId, linkedinPostUrn, discordMember, conversationId };
+    const metaWanted = want.includes('facebook') || want.includes('instagram');
+    const argValues = { postId, threadsPostId: threadsPostId || (metaWanted ? undefined : postId), videoId, tiktokVideoId, linkedinPostUrn, discordMember, conversationId };
     const probe = !(Array.isArray(sources) && sources.length);
     let conn = null;
     try { conn = await connectedProviders(); } catch { conn = null; }
@@ -6892,6 +6901,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       if (src.needs) {
         const given = argValues[src.needs.arg];
         if (!given && !src.readAll) { notes.push(`${src.label}s are read per ${src.kind === 'dm' ? 'conversation' : 'post'} — pass ${src.needs.arg} (from ${src.needs.from}) to include them.`); return { items, notes }; }
+        if (src.source === 'instagram' && want.includes('facebook') && String(given || '').includes('_')) return { items, notes };
         if (given) q[src.needs.param] = given;
       }
       const whole = !!(src.readAll && src.needs && !argValues[src.needs.arg]);
@@ -7131,7 +7141,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       creditsUsed: z.number().optional().describe('credits this ACCOUNT spent across recentCalls — the per-account figure that is always returned, and the one to quote'),
       heistCreditsUsed: z.number().optional(),
       recentCalls: z.array(z.any()).optional().describe('recent priced calls with their credit deltas'),
-      xCost: z.object({ withLink: z.number().optional(), plain: z.number().optional(), altText: z.number().optional(), sentence: z.string().optional() }).partial().optional().describe('the exact credits one X post costs: withLink (any web address, or a quote post), plain (no link), altText (each image description)'),
+      xCost: z.object({ withLink: z.number().optional(), plain: z.number().optional(), altText: z.number().optional(), sentence: z.string().optional() }).partial().optional().describe('the exact credits one X post costs: withLink (an address starting http:// or https://, or a quote post), plain (no link), altText (each image description)'),
       posting: z.any().optional().describe("the posting allowance: {unlimited:true, line} when the plan's monthly allowance applies (planLimits.allowances.monthlyPosts has its numbers), else {used, limit, left, channelsUsed, channelLimit, resets:false, upgradeUrl, line}"),
       planLimits: z.any().optional().describe("the plan's limits (when plan limits are on): {plan, label, socialAccounts:{kind:'capacity', limit, used, paused, pausedList, line}, websites:{kind:'capacity', limit, used, paused, pausedList, line}, allowances:{dailyReads? (period:'day'), monthlyReplies? and monthlyPosts? (period:'month'), storageGb? (paid plans: limit and used in GB, usedBytes; the GB past it cost credits each month): {kind:'allowance', period, limit, used (this period), over, price:{units, credits, text}, line}}, over, nextPlan:{id, name, priceUsd}, upgradeUrl, chooseUrl, lines[], line}. A capacity (accounts, websites) is refused past its limit and only an upgrade raises it; an allowance (reads, replies and DMs, posts, storage) never stops: past it, credits are charged per block. Relay `line` as written. Brands and seats are unlimited"),
       freePeriod: z.any().optional().describe("the Free plan's free period (when it applies): {endsAt, daysLeft, expired, paused[], message, nextPlan, upgradeUrl, packsLine, notice?, keepSentence?, deleteAfter?} — packsLine: a credit pack covers AI generation and never unlocks posting, Autopilot, inbox AI or hosting; notice: the pause date for an account that paid but has no plan; keepSentence/deleteAfter: how long the work is kept after the free period ends, when that rule is on"),
@@ -7170,7 +7180,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       amountUsd: z.number().optional().describe('USD amount of the checkout link'),
       packId: z.string().optional().describe('the pack id the checkout link buys'),
     },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
   }, wrap(async ({ pack, confirm, quote_token, offer }) => {
     { const _shopLine = await shopifyOriginLine(); if (_shopLine) return ok(_shopLine); }
     if (offer) {
@@ -7284,7 +7294,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     description: "Pay the available affiliate earnings to the affiliate's payout account (minimum $100; it then reaches their bank). Without confirm it only says how much would be sent. confirm:true sends it. Free.",
     inputSchema: { confirm: z.boolean().optional().describe('true = send it') },
     outputSchema: affOut,
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
   }, wrap(async (a) => { const d = await apiPost('/api/affiliate/withdraw', { confirm: a.confirm === true }); return ok(d.note, d); }));
   server.registerTool('claim_referral_code', {
     title: 'Enter a referral code',
@@ -7351,7 +7361,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       action: z.string().optional().describe("'upgrade' or 'downgrade'"),
       guidance: z.string().optional().describe('what happens next, in words'),
     },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
   }, wrap(async ({ plan, period, confirm, quote_token, offer }) => {
     { const _shopLine = await shopifyOriginLine(); if (_shopLine) return ok(_shopLine); }
     if (plan && /^(free|cancel|cancel_plan|none)$/i.test(String(plan).trim())) return ok(PLAN_CANCEL_WEB_ONLY, { mode: 'in_app', url: PLAN_CANCEL_URL, guidance: PLAN_CANCEL_WEB_ONLY });
@@ -7391,7 +7401,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       status: z.string().optional().describe('auto-reload status detail'),
       guidance: z.string().optional().describe('instructions when the change must be made in the app'),
     },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   }, wrap(async ({ enabled, thresholdCredits, reloadCredits }) => {
     if (enabled !== false) { const _shopLine = await shopifyOriginLine(); if (_shopLine) return ok(_shopLine); }
     const d = await apiPost('/api/billing/autoreload-config', { enabled, thresholdCredits, reloadCredits });
@@ -7418,6 +7428,8 @@ function buildTools(rawServer, opts = {}, sink = null) {
     if (a.overview === true) { const o = await apiGet('/api/brands/overview', { days: a.days, brands: Array.isArray(a.brands) ? a.brands.join(',') : a.brands, includeAdSpend: a.includeAdSpend ? '1' : undefined }); return ok(o.note || 'Done.', { brands: o.brands, totals: o.totals }); }
     const d = await apiGet('/api/brands');
     const lines = (d.brands || []).map(b => `• ${b.name}${b.brandName ? ` — brand: ${b.brandName}` : ''} (id: ${b.id})${b.active ? '  ← active' : ''}`).join('\n');
+    let gone = []; try { gone = (await apiGet('/api/brands/removed'))?.brands || []; } catch { gone = []; }
+    const goneTxt = gone.length ? `\n\nRecently deleted (delete_brand restore:true brings back the name and connections):\n${gone.map((b) => `• ${b.name} (id: ${b.id})${Number.isFinite(new Date(b.until ?? NaN).getTime()) ? ` until ${new Date(b.until).toISOString().slice(0, 10)}` : ''}${(b.connections || []).length ? `: ${b.connections.map((c) => c.label).join(', ')}` : ''}`).join('\n')}` : '';
     let shared = [];
     try { shared = (await apiGet('/api/team/workspaces'))?.workspaces || []; } catch { shared = []; }
     const sharedTxt = shared.length
@@ -7425,9 +7437,9 @@ function buildTools(rawServer, opts = {}, sink = null) {
         `• ${w.name || 'Shared profile'}${w.ownerName ? ` — ${w.ownerName}` : ''} (${w.role || 'member'})\n    use_brand "${w.name || w.profileUuid}"  ← switch this connection into it\n    profile ${w.profileUuid} · owner ${w.ownerAccountId}`).join('\n')
         + `\n\nSwitch into one with use_brand, exactly like a profile of your own. It stays pinned on this connection until you switch again, and its connected accounts, Library and memory are what every tool then sees.${isRemote() ? '' : ` (Or pin it before startup with ${ENV_PREFIX}_OWNER + ${ENV_PREFIX}_PROFILE set to the two values above. Use the profile id exactly as printed; a profile's short slug is refused.)`}`
       : '';
-    if (!(d.brands || []).length) return ok(`This account has no profiles yet (the last one was deleted, or none was ever made). create_brand makes one, and draft_brand fills it in from a website, a description or a social handle.${sharedTxt}`, { ...d, sharedWorkspaces: shared });
-    if (d.limited && d.limited.sentence) return ok(`${d.limited.sentence} It is the only profile this connection can see or act on:\n${lines}${sharedTxt}`, { ...d, sharedWorkspaces: shared });
-    return ok(`Profiles on this account:\n${lines}\n\nSwitch with use_brand.${sharedTxt}`, { ...d, sharedWorkspaces: shared });
+    if (!(d.brands || []).length) return ok(`This account has no profiles yet (the last one was deleted, or none was ever made). create_brand makes one, and draft_brand fills it in from a website, a description or a social handle.${goneTxt}${sharedTxt}`, { ...d, sharedWorkspaces: shared });
+    if (d.limited && d.limited.sentence) return ok(`${d.limited.sentence} It is the only profile this connection can see or act on:\n${lines}${goneTxt}${sharedTxt}`, { ...d, sharedWorkspaces: shared });
+    return ok(`Profiles on this account:\n${lines}\n\nSwitch with use_brand.${goneTxt}${sharedTxt}`, { ...d, sharedWorkspaces: shared });
   }));
 
   const makeUseBrandHandler = (ctx) => wrap(async ({ brand }) => {
@@ -7511,19 +7523,28 @@ function buildTools(rawServer, opts = {}, sink = null) {
     return ok(`${d.created ? 'Created' : 'That profile already exists:'} ${b.name} (id: ${b.id}).${active ? ' Now acting on it: brand details, memory, renders and Library all scope here.' : ' Call use_brand to switch to it.'}\nNext: draft_brand to research and fill it in.`, { ...d, active });
   }));
   server.registerTool('delete_brand', {
-    title: 'Delete a profile',
-    description: 'PERMANENTLY delete a profile and EVERYTHING in it — brand details, memory, swipefile, Library creations, avatars, skills, playbooks, chats, hosted sites (taken offline) — and disconnect its connected accounts. Irreversible, and it applies to everyone the workspace is shared with. Call it WITHOUT confirm first: it lists what the workspace holds. Show the user that inventory verbatim, get an unambiguous yes, then call again with confirm:true — plus, if the workspace is not empty, confirmName set to its exact name and confirmConnectors set to the number of connected accounts it reported. Those two prove it is the right workspace. The account\'s FIRST/anchor profile cannot be deleted this way: it is replaced from the app.',
+    title: 'Delete or restore a profile',
+    description: 'Delete a profile, for everyone it is shared with: its content and hosted sites are deleted for good and its accounts disconnected, and for 30 days you can restore the name and connections (restore:true, for a profile list_brands lists under Recently deleted). To delete, call it WITHOUT confirm first: it lists what the profile holds. Show the user that inventory verbatim, get an unambiguous yes, then call again with confirm:true, plus confirmName and confirmConnectors if it is not empty: they prove it is the right profile.',
     inputSchema: {
       brand: z.string().describe('profile id or exact name from list_brands'),
-      confirm: z.boolean().optional().describe('REQUIRED true. It cannot be undone'),
-      confirmName: z.string().optional().describe('the workspace\'s EXACT name from the inventory, once the user has agreed; required when it is not empty'),
-      confirmConnectors: z.number().optional().describe('the number of connected accounts the inventory reported, required when there is any. The user must agree to losing them: reconnecting each needs a browser, no agent can'),
+      confirm: z.boolean().optional().describe('REQUIRED true to delete'),
+      confirmName: z.string().optional().describe('its EXACT name from the inventory, once the user has agreed'),
+      confirmConnectors: z.number().optional().describe('the number of connected accounts the inventory reported; the user must agree to losing them'),
+      restore: z.boolean().optional().describe('true brings back a recently deleted profile'),
     },
     outputSchema: { ok: z.boolean().optional(), deleted: z.any().optional(), connectorsDisconnected: z.array(z.string()).optional(), sites: z.any().optional(), inboxes: z.any().optional(), blastRadius: z.any().optional() },
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
   }, wrap(async (a) => {
-    const list = (await apiGet('/api/brands')).brands || [];
     const want = String(a.brand || '').trim().toLowerCase();
+    if (a.restore === true) {
+      const gone = (await apiGet('/api/brands/removed')).brands || [];
+      const m = gone.filter((b) => String(b.id).toLowerCase() === want), n = m.length ? m : gone.filter((b) => String(b.name || '').toLowerCase() === want);
+      if (n.length !== 1) return { content: [{ type: 'text', text: gone.length ? `${n.length ? `“${a.brand}” matches ${n.length} deleted profiles` : `No deleted profile matching “${a.brand}”`}, so nothing was restored. Say which, by id:\n${gone.map((b) => `• ${b.name} (id: ${b.id})`).join('\n')}` : 'There is no deleted profile to restore on this account.' }], isError: true };
+      const d = await apiPost(`/api/brands/${encodeURIComponent(n[0].id)}/restore`, {});
+      const elsewhere = (d.onAnotherProfile || []).map((c) => c.label || c.provider).filter(Boolean);
+      return ok(`${d.note || `“${n[0].name}” is back.`}${elsewhere.length ? ` Left where it is now, on another profile: ${elsewhere.join(', ')}.` : ''}`, d);
+    }
+    const list = (await apiGet('/api/brands')).brands || [];
     const byId = list.find(b => String(b.id).toLowerCase() === want);
     const byName = list.filter(b => String(b.name || '').toLowerCase() === want);
     if (!byId && byName.length > 1) return { content: [{ type: 'text', text: `“${a.brand}” matches ${byName.length} profiles on this account, so nothing was deleted — deleting the wrong one cannot be undone. Say which, by id:\n${byName.map(b => `• ${b.name} (id: ${b.id})`).join('\n')}` }], isError: true };
@@ -7534,7 +7555,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     const inventory = info.summary || '';
     if (a.confirm !== true) {
       const need = r.empty ? 'confirm:true' : `confirm:true, confirmName:"${hit.name}"${r.connectors.length ? `, confirmConnectors:${r.connectors.length}` : ''}`;
-      return ok(`${inventory}\nProfile: “${hit.name}” (id: ${hit.id}). This cannot be undone and it affects everyone this profile is shared with.\nShow the user the line above, get an unambiguous yes, then call again with ${need}.`, { ok: false, deleted: hit, blastRadius: r });
+      return ok(`${inventory}\nProfile: “${hit.name}” (id: ${hit.id}). ${(r.restorable ?? r.connectors.length) ? 'Its content is deleted for good, and for 30 days you can restore the name and connections.' : 'This cannot be undone.'} It affects everyone this profile is shared with.\nShow the user the line above, get an unambiguous yes, then call again with ${need}.`, { ok: false, deleted: hit, blastRadius: r });
     }
     const q = new URLSearchParams({ confirm: 'true' });
     if (a.confirmName != null) q.set('confirmName', String(a.confirmName));
@@ -7544,7 +7565,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     const nq = +d.scheduledPostsCancelled || 0;
     const st = d.sites, sitesLine = st && st.count ? ` ${st.offline === st.count ? `${st.count} hosted site${st.count === 1 ? ' is' : 's are'} offline and ${st.count === 1 ? 'its' : 'their'} files are being deleted` : `${st.count} hosted site${st.count === 1 ? ' is' : 's are'} being taken offline and deleted`}: ${(st.addresses || []).join(', ')}.${(st.domainsKept || []).length ? ` Still registered, only disconnected: ${st.domainsKept.join(', ')}.` : ''}` : '';
     const ib = d.inboxes || [], mailLine = ib.length ? ` Its email is being deleted (${ib.map((x) => `${x.address}${x.stops ? '' : ', which stays open'}`).join('; ')}).` : '';
-    return ok(`Deleted “${hit.name}” and everything in it.${sitesLine}${mailLine}${dis.length ? ` Disconnected: ${dis.join(', ')}. Those connections can be restored for ${d.connectorsRecoverableForDays || 30} days from Connectors; after that they are gone.` : ''}${nq ? ` Cancelled ${nq} scheduled post${nq === 1 ? '' : 's'} that had not published yet.` : ''}${d.brandsLeft === 0 ? ' That was the last profile on this account: create_brand makes a new one.' : ''}`, d);
+    return ok(`Deleted “${hit.name}” and everything in it.${sitesLine}${mailLine}${dis.length ? ` Disconnected: ${dis.join(', ')}.${d.restore ? ` ${d.restore}` : ''}` : ''}${nq ? ` Cancelled ${nq} scheduled post${nq === 1 ? '' : 's'} that had not published yet.` : ''}${d.brandsLeft === 0 ? ' That was the last profile on this account: create_brand makes a new one.' : ''}`, d);
   }));
 
 
@@ -8260,7 +8281,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
   server.group('channels');
   server.registerTool('list_whatsapp_accounts', {
     title: 'WhatsApp Business accounts and numbers',
-    description: 'The WhatsApp Business Accounts SHARED WITH THIS PROFILE and the phone numbers registered on each — the ids every other WhatsApp tool needs, plus each number’s QUALITY RATING, which is what decides how many messages Meta will let it send. Start here. A WABA with no number cannot send anything and the reply says so: WhatsApp Manager adds numbers; manage_whatsapp_number registers them. A business portfolio that could not be read is REPORTED rather than dropped — an account missing from this list would read as "the brand has no WhatsApp", which is a claim about their business and not about our read. TWO ACCOUNTS CAN CARRY THE SAME DISPLAY NAME — always quote the `display` field or the id when naming one to a user, never the bare name. ONLY THE ACCOUNTS SHARED WITH THIS PROFILE ARE REACHABLE. One Meta login often administers WhatsApp for several businesses, so a human ticks which belong to this profile under Connectors > Meta > Manage accounts (or set_connector_accounts(provider:"meta")); nothing else here can see or touch the rest. With none ticked every WhatsApp tool refuses and names that as the way out. With exactly ONE ticked, wabaId is optional — pass it only to disambiguate. Read-only, 0 credits (WhatsApp conversations are billed by META to the business directly, never in Hermoso credits). Needs Meta connected.',
+    description: 'The WhatsApp Business Accounts SHARED WITH THIS PROFILE and the phone numbers registered on each — the ids every other WhatsApp tool needs, plus each number’s QUALITY RATING, which is what decides how many messages Meta will let it send. Start here. A WABA with no number cannot send anything and the reply says so: WhatsApp Manager adds numbers; manage_whatsapp_number registers them. A business portfolio that could not be read is REPORTED rather than dropped — an account missing from this list would read as "the brand has no WhatsApp", which is a claim about their business and not about our read. TWO ACCOUNTS CAN CARRY THE SAME DISPLAY NAME — always quote the `display` field or the id when naming one to a user, never the bare name. ONLY THE ACCOUNTS SHARED WITH THIS PROFILE ARE REACHABLE: every one connected under Connectors > WhatsApp (a brand can hold several, each connected on its own), plus those a human ticks under Connectors > Meta > Manage accounts (or set_connector_accounts(provider:"meta")). With none, every WhatsApp tool refuses and names the way out. With one, wabaId is optional; with several, name one. Read-only, 0 credits (META bills WhatsApp conversations to the business directly). Needs WhatsApp or Meta connected.',
     inputSchema: {},
     outputSchema: { count: z.number().optional(), accounts: z.array(z.any()).optional(), unreadable: z.array(z.any()).optional(), note: z.string().optional(), optIn: z.string().optional(), pricing: z.string().optional() },
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
@@ -8303,7 +8324,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
 
   server.registerTool('create_whatsapp_template', {
     title: 'Create a WhatsApp message template',
-    description: 'Submit a new WhatsApp message template for Meta’s review, or with edit:true change an existing one (see edit). This is the ONLY way a business can start a WhatsApp conversation: outside the 24-hour window that opens when a customer messages first, WhatsApp accepts approved templates and nothing else. CATEGORY IS NOT COSMETIC — MARKETING (anything promotional), UTILITY (a transactional follow-up to something the customer did) or AUTHENTICATION (a one-time passcode) decides both what Meta charges for the conversation and the policy the content is reviewed against, and Meta RE-CATEGORISES a template whose content does not match the claim; the reply reports the category Meta actually assigned, not the one requested. The name is lowercase letters, digits and underscores only. Language is never defaulted: en and en_US are different templates to Meta. Submitting does NOT make it sendable — it comes back PENDING and has to be re-read with list_whatsapp_templates. CAROUSEL TEMPLATES ARE SUPPORTED: add a “CAROUSEL” component whose “cards” array holds 2–10 cards, each card carrying its own HEADER (format IMAGE or VIDEO for a media carousel, PRODUCT for a catalog one), an optional card BODY of at most 160 characters — a different and far shorter limit than the message bubble’s 1024 — and up to 2 buttons. Meta requires every card to carry THE SAME components, and if any card has body text then all of them must. A MEDIA HEADER NEEDS AN UPLOADED ASSET: any IMAGE, VIDEO or DOCUMENT header — including every card header in a media carousel — must carry example: { header_handle: [ … ] } holding a handle from Meta’s Resumable Upload API, or Meta refuses the whole template with a bare “Invalid parameter”. Pass `mediaUrl` on that header (a public JPEG/PNG for IMAGE, MP4 for VIDEO, PDF for DOCUMENT) and Hermoso uploads it through Meta\'s Resumable Upload API and fills the handle; a header with neither is refused locally and by name. A TEXT header needs no handle; PRODUCT cards use the connected catalog. 0 credits.',
+    description: 'Submit a new WhatsApp message template for Meta’s review, or with edit:true change an existing one (see edit). This is the ONLY way a business can start a WhatsApp conversation: outside the 24-hour window that opens when a customer messages first, WhatsApp accepts approved templates and nothing else. CATEGORY IS NOT COSMETIC — MARKETING (anything promotional), UTILITY (a transactional follow-up to something the customer did) or AUTHENTICATION (a one-time passcode) decides both what Meta charges for the conversation and the policy the content is reviewed against, and Meta RE-CATEGORISES a template whose content does not match the claim; the reply reports the category Meta actually assigned, not the one requested. The name is lowercase letters, digits and underscores only. Language is never defaulted: en and en_US are different templates to Meta. Submitting does NOT make it sendable — it comes back PENDING and has to be re-read with list_whatsapp_templates. CAROUSEL TEMPLATES ARE SUPPORTED: add a “CAROUSEL” component whose “cards” array holds 2–10 cards, each card carrying its own HEADER (format IMAGE or VIDEO for a media carousel, PRODUCT for a catalog one), an optional card BODY of at most 160 characters (the message body’s limit is 1024) and up to 2 buttons. Meta requires every card to carry THE SAME components, and if any card has body text then all of them must. A MEDIA HEADER NEEDS AN UPLOADED ASSET: any IMAGE, VIDEO or DOCUMENT header — including every card header in a media carousel — must carry example: { header_handle: [ … ] } holding a handle from Meta’s Resumable Upload API, or Meta refuses the whole template with a bare “Invalid parameter”. Pass `mediaUrl` on that header (a public JPEG/PNG for IMAGE, MP4 for VIDEO, PDF for DOCUMENT) and Hermoso uploads it through Meta\'s Resumable Upload API and fills the handle; a header with neither is refused locally and by name. A TEXT header needs no handle; PRODUCT cards use the connected catalog. 0 credits.',
     inputSchema: {
       wabaId: z.string().optional().describe('the WhatsApp Business Account id, from list_whatsapp_accounts. Optional when exactly one account is shared with this profile; required when several are, and refused by name for one that is not shared'),
       name: z.string().describe('lowercase letters, digits and underscores only, e.g. "order_shipped" (max 512)'),
@@ -8384,7 +8405,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
 
   server.registerTool('send_whatsapp_message', {
     title: 'Send a WhatsApp message',
-    description: 'Send a WhatsApp message from one of the brand’s registered numbers to a customer. TWO KINDS, and which one is legal depends on time: pass `template` (an APPROVED template name) to START a conversation — the only thing WhatsApp accepts outside the 24-hour customer-service window — or `text` for a free-form reply INSIDE that window, which opens only when the customer messages the business first. Inside the window it can also send `interactive` (reply buttons, a list, a link button, a location request or a form) or `media` (image, video, audio, document); exactly one kind per message. To ANSWER someone who wrote in, use read_whatsapp_inbox (or list_inbox + reply_to_inbox_item): it shows the conversation and whether the window is open. A free-form message to someone whose window Hermoso knows has closed is refused for free; when it cannot tell, Meta judges and a closed window comes back as a re-engagement error the reply explains. THIS REACHES A REAL PERSON’S PHONE AND META BILLS THE BUSINESS for the conversation, so it is confirm-gated: show the user the exact message and the recipient, get an explicit yes, then call again with confirm:true. WhatsApp policy REQUIRES the business to hold the recipient’s opt-in first. An unapproved template is refused BEFORE the send, against the status Meta holds. ACCEPTED IS NOT DELIVERED — the reply reports what Meta accepted, and delivery arrives later on a webhook (read_whatsapp_inbox shows it as the message status), so never tell the user it was delivered. THE VARIABLE COUNT IS CHECKED BEFORE ANYTHING IS DISPATCHED: Hermoso reads the template’s own components back from Meta and refuses a payload that supplies the wrong number of values, naming exactly what is missing — for free, before a real phone is involved, instead of Meta answering 132000 after the attempt. It refuses only what it can prove; anything it cannot determine is sent for Meta to judge. 0 Hermoso credits.',
+    description: 'Send a WhatsApp message from one of the brand’s registered numbers to a customer. TWO KINDS, and which one is legal depends on time: pass `template` (an APPROVED template name) to START a conversation — the only thing WhatsApp accepts outside the 24-hour customer-service window — or `text` for a free-form reply INSIDE that window, which opens only when the customer messages the business first. Inside the window it can also send `interactive` (reply buttons, a list, a link button, a location request or a form) or `media` (image, video, audio, document); exactly one kind per message. To ANSWER someone who wrote in, use read_whatsapp_inbox (or list_inbox + reply_to_inbox_item): it shows the conversation and whether the window is open. A free-form message to someone whose window Hermoso knows has closed is refused for free; when it cannot tell, Meta judges and a closed window comes back as a re-engagement error the reply explains. THIS REACHES A REAL PERSON’S PHONE AND META BILLS THE BUSINESS for the conversation, so it is confirm-gated: show the user the exact message and the recipient, get an explicit yes, then call again with confirm:true. WhatsApp policy REQUIRES the business to hold the recipient’s opt-in first. An unapproved template is refused BEFORE the send, against the status Meta holds. ACCEPTED IS NOT DELIVERED — the reply reports what Meta accepted, and delivery arrives later on a webhook (read_whatsapp_inbox shows it as the message status), so never tell the user it was delivered. THE VARIABLE COUNT IS CHECKED BEFORE ANYTHING IS DISPATCHED: Hermoso reads the template’s own components back from Meta and refuses a payload that supplies the wrong number of values, naming exactly what is missing — for free. It refuses only what it can prove; anything it cannot determine is sent for Meta to judge. 0 Hermoso credits.',
     inputSchema: {
       phoneNumberId: z.string().describe('WHICH NUMBER IT SENDS FROM — from list_whatsapp_accounts (a WABA can have several)'),
       to: z.string().optional().describe('the recipient in full international form, e.g. +14165550142 — or, for someone who reached the business by WhatsApp username and shared no number, their business-scoped user id exactly as received (e.g. US.1234567890123456789). Authentication templates need the phone number. Omit it only with groupId.'),
@@ -8778,7 +8799,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     imageUrls: z.array(z.string()).optional().describe('CAROUSEL — an ORDERED list of image URLs published as ONE swipeable post on every channel that supports it (Instagram 2–20, Threads 2–20, Facebook, LinkedIn company Pages 2–20, Pinterest 2–5, TikTok photo post up to 35). Use it for every multi-slide creative, never slide 1 alone; the order is kept. A channel here that cannot do carousels (X, YouTube, Google Business Profile) is REFUSED NOW with the reason, never downgraded later.'),
     title: z.string().optional().describe('PINTEREST / YOUTUBE — the headline, max 100 characters (Pinterest search and under the pin; YouTube requires one). Omitted, Hermoso derives one from that channel’s caption (first sentence, cut on a word, trailing hashtags dropped); set one whenever the caption does not open with a usable headline.'),
     description: z.string().optional().describe('YOUTUBE: the video DESCRIPTION, max 5000 characters, carrying the links, the CTA and what YouTube search reads. Omit it and the caption is used.'),
-    tags: z.array(z.string()).optional().describe('YOUTUBE — up to 30 search tags (plain words, no #); [] = none, omitted = from the title.'),
+    tags: z.array(z.string()).optional().describe('YOUTUBE — search tags, ≤500 chars in all (no #); [] = none, omitted = from the title.'),
     thumbnailUrl: z.string().optional().describe('YOUTUBE: the custom thumbnail, a Hermoso-hosted image (make_thumbnail, or upload_file for the user’s own). Omit it and a frame of the video is used (skipped on a busy YouTube quota day, then YouTube’s own frame is kept); "auto" keeps YouTube’s pick.'),
     paidProductPlacement: z.boolean().optional().describe('YOUTUBE: paid product placement (shows the disclosure). Carried to the upload when the post fires.'),
     brandPartner: z.string().optional().describe('YOUTUBE: sponsoring brand channel (UC… or @handle). Carried to the upload when the post fires.'),
@@ -9020,13 +9041,14 @@ function buildTools(rawServer, opts = {}, sink = null) {
   }));
   server.registerTool('list_scheduled', {
     title: 'List scheduled and past posts',
-    description: 'Use this when the user asks what is scheduled, what already posted, or whether a post went out. Each fired item reports PER-CHANNEL outcomes (Instagram published, TikTok failed), not one verdict. Past items are rebuilt from published-post records, one row per channel; they are not job runs (use list_jobs for those). THE LIST IS COMPACT so it fits in one reply: the next 25 queued and the last 15 fired, captions shortened. Pass `id` for ONE post in full (every caption and setting, which you need before reschedule_post replaces a caption map), `channel` to filter, or `upcoming` / `fired` for more rows. NEEDS A NEW TIME: a post held (reconnect, approval, paused brand) over 24 hours past its time is never sent late; it waits as a dr_nt_… draft under needsNewTime. Tell the user, then reschedule_post it with `at`, or cancel_scheduled it. Read-only, 0 credits.',
+    description: 'Use this when the user asks what is scheduled, what already posted, or whether a post went out. Each fired item reports PER-CHANNEL outcomes (Instagram published, TikTok failed). Past items are one row per channel, not job runs (list_jobs). ONE CALL with `from` and `to` covers a whole period; the reply names the brand and dates it covers. It lists the next 25 queued and the last 15 fired, or what fits, and says how many more there are. Pass `id` for ONE post in full (every caption and setting, needed before reschedule_post replaces a caption map). NEEDS A NEW TIME: a post held (reconnect, approval, paused brand) over 24 hours past its time is never sent late; it waits as a dr_nt_… draft under needsNewTime. Tell the user, then reschedule_post it with `at`, or cancel_scheduled it. Read-only, 0 credits.',
     inputSchema: {
       brand: z.string().optional().describe('the profile to list, for this call only (id or exact name from list_brands); needed when it is not the pinned one. A name matching no profile, or two, is refused.'),
       id: z.string().optional().describe('a post id from this list, or the job_ id schedule_post gave: that post in full'),
       channel: z.string().optional().describe('only posts that include this channel, e.g. "pinterest" or "x"'),
-      upcoming: countOrFlag().describe('how many queued posts to list, soonest first (default 25, max 200)'),
-      fired: countOrFlag().describe('how many already-fired posts to list, most recent last (default 15, max 200)'),
+      after: z.string().optional().describe('next page: the `after` value the last reply gave'),
+      upcoming: countOrFlag().describe('queued posts to list, soonest first (default 25, max 200)'),
+      fired: countOrFlag().describe('fired posts to list (default 15, max 200)'),
       status: z.array(z.enum(['draft', 'scheduled', 'pending_approval', 'published', 'partial', 'failed', 'needs_new_time'])).optional().describe('only these states; draft lists the drafts; needs_new_time the posts held past their time'),
       search: z.string().optional().describe('only posts whose text, title, labels or externalId contain this'),
       labels: z.array(z.string()).optional().describe('only posts carrying ALL of these labels (yours, from schedule_post labels)'),
@@ -9038,15 +9060,16 @@ function buildTools(rawServer, opts = {}, sink = null) {
     },
     outputSchema: {
       scheduled: z.array(z.object({ id: z.string().optional(), at: z.string().nullable().optional(), channels: z.array(z.string()).optional(), message: z.string().optional(), status: z.string().optional() })).optional(),
+      listed: z.any().optional().describe('rows shown and left, per list'),
       history: z.array(z.object({ id: z.string().optional(), at: z.string().nullable().optional(), channels: z.array(z.string()).optional(), status: z.string().optional(), results: z.array(z.object({ channel: z.string().optional(), ok: z.boolean().optional(), id: z.string().nullable().optional(), url: z.string().nullable().optional(), error: z.string().optional() })).nullable().optional(), error: z.string().nullable().optional() })).optional(),
     },
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
-  }, wrap(async ({ id, channel, upcoming, fired, brand, status, search, labels, externalId, createdBy, from, to, sort } = {}) => {
+  }, wrap(async ({ id, channel, upcoming, fired, after, brand, status, search, labels, externalId, createdBy, from, to, sort } = {}) => {
     const _flt = { ...(status?.length ? { status: status.join(',') } : {}), ...(search ? { search } : {}), ...(labels?.length ? { labels: labels.join(',') } : {}), ...(externalId ? { externalId } : {}), ...(createdBy ? { createdBy } : {}), ...(from ? { from } : {}), ...(to ? { to } : {}), ...(sort ? { sort } : {}) };
     const d = await apiGet('/api/schedule', { ...(brand ? { brandId: brand } : {}), ..._flt });
     if (d != null && !(Array.isArray(d.scheduled) && Array.isArray(d.history))) throw new Error('Hermoso answered without the list of posts, so this does not mean nothing is scheduled. Nothing was changed. Call list_scheduled again; if it repeats, tell the user their calendar could not be read just now.');
     const unread = [d.queueUnreadable && 'some queued posts', (d.historyUnreadable || d.receiptsUnreadable) && 'some posts that already went out', d.draftsUnreadable && 'the drafts'].filter(Boolean);
-    const unreadLine = unread.length ? ` ⚠ Could not read ${unread.join(' and ')} just now, so this list may be missing posts: do not tell the user nothing is there. Nothing was changed; call list_scheduled again in a minute.` : '';
+    const unreadLine = unread.length ? ` ⚠ Could not read ${unread.join(' and ')} just now, so this list may be missing posts, and an empty list does not mean nothing is there. Nothing was changed; call list_scheduled again in a minute.` : '';
     if (id) {
       const wantId = String(id).trim();
       const hitQ = (d.scheduled || []).filter(r => r && r.id === wantId), hitH = (d.history || []).filter(r => r && r.id === wantId);
@@ -9100,7 +9123,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
         ...(Array.isArray(r.results) ? { results: r.results.map(x => ({ channel: x?.channel, ok: x?.ok, ...(x?.held === true ? { held: true, ...(x.heldAs ? { heldAs: x.heldAs } : {})   } : {}), ...(x?.id ? { id: String(x.id) } : {}), ...(x?.url ? { url: x.url } : {}), ...(x?.urlStatus && x.urlStatus !== 'ready' ? { urlStatus: x.urlStatus, ...(x.urlNote ? { urlNote: x.urlNote } : {}) } : {}), ...(x?.error ? { error: String(x.error).slice(0, 300) } : {}) })) } : {}),
         ...(r.error ? { error: String(r.error).slice(0, 300) } : {}),
         ...(Array.isArray(r.waitingForReconnect) && r.waitingForReconnect.length ? { waitingForReconnect: r.waitingForReconnect.map((w) => ({ channel: w.channel, provider: w.provider, label: w.label, ...(w.reason ? { reason: String(w.reason).slice(0, 200) } : {}), steps: w.steps })) } : {}),
-        ...(r.holdNote ? { holdNote: String(r.holdNote).slice(0, 400) } : {}),
+        ...(r.holdNote ? { holdNote: String(r.holdNote).slice(0, 400) } : {}), ...(r.planHold ? { planHold: r.planHold } : {}),
         ...(r.needsAnswer ? { needsAnswer: r.needsAnswer } : {}),
         ...(r.postingHeld ? { postingHeld: { channel: r.postingHeld.channel, ...(r.postingHeld.who ? { who: r.postingHeld.who } : {}), note: String(r.postingHeld.note || '').slice(0, 300) } } : {}),
         ...(r.needsNewTime ? { needsNewTime: { ...(r.needsNewTime.wasDueAt ? { wasDueAt: r.needsNewTime.wasDueAt } : {}), ...(r.needsNewTime.reason ? { reason: r.needsNewTime.reason } : {}), ...(r.needsNewTime.draftId ? { draftId: r.needsNewTime.draftId } : {}), note: String(r.needsNewTime.note || '').slice(0, 400) } } : {}),
@@ -9109,33 +9132,57 @@ function buildTools(rawServer, opts = {}, sink = null) {
     const qAll = (d.scheduled || []).filter(hasCh), hAll = (d.history || []).filter(hasCh).filter((r) => !r.needsNewTime), dAll = (d.drafts || []).filter(hasCh);
     const nntAll = dAll.filter((r) => r.needsNewTime);
     const q = qAll.length, h = hAll.length;
-    const qShow = qAll.slice(0, clamp(upcoming, 25));
-    const nH = clamp(fired, 15), hShow = nH ? hAll.slice(-nH) : [];
+    const newestFirst = /-desc$/.test(String(sort || '')), hNew = newestFirst ? hAll : [...hAll].reverse();
+    const lists = { q: qAll, f: hNew, d: [...nntAll, ...dAll.filter((r) => !r.needsNewTime)] };
+    const aft = String(after || '').trim(), letter = /^[qfd]:/.test(aft) ? aft[0] : ['q', 'f', 'd'].find((k) => lists[k].some((r) => r.id === aft)) || '', aftId = aft.replace(/^[qfd]:/, '');
+    const start = letter ? lists[letter].findLastIndex((r) => r.id === aftId) + 1 : 0;
+    const aftLine = !aft || start ? '' : ` ${letter ? 'That post is no longer in this list' : `after:"${aft.slice(0, 60)}" is not a value from this list`}, so it starts from the beginning.`;
+    const only = (k, n) => (letter && letter !== k ? 0 : n), draftsOnly = Array.isArray(status) && status.length > 0 && status.every((x) => x === 'draft' || x === 'needs_new_time');
+    const nShow = { q: only('q', clamp(upcoming, 25)), f: only('f', clamp(fired, 15)), d: only('d', letter === 'd' || draftsOnly ? clamp(upcoming, 25) : 50) };
+    const and = (all, k = 5) => (all.length > k ? ` and ${all.length - k} more` : '');
     const notOut = (x) => x && x.ok === false && x.held !== true;
-    const bad = hAll.filter(r => r.status === 'error' || (Array.isArray(r.results) && r.results.some(notOut)));
-    const badLine = bad.length ? ` ${bad.length} of those did NOT fully publish: ${bad.slice(0, 5).map(r => `${r.id} (${(Array.isArray(r.results) ? r.results.filter(notOut).map(x => `${x.channel}: ${x.error || 'failed'}`).join('; ') : '') || r.error || 'failed'})`).join(' · ')}.` : '';
+    const bad = hNew.filter(r => r.status === 'error' || (Array.isArray(r.results) && r.results.some(notOut)));
+    const badLine = bad.length ? ` ${bad.length} of the fired posts did NOT fully publish: ${bad.slice(0, 5).map(r => `${r.id} (${(Array.isArray(r.results) ? r.results.filter(notOut).map(x => `${x.channel}: ${String(x.error || 'failed').slice(0, 160)}`).join('; ') : '') || String(r.error || 'failed').slice(0, 160)})`).join(' · ')}${and(bad)}${bad.length > 5 ? ' (status:["failed","partial"] lists them)' : ''}.` : '';
     const arts = qAll.filter(r => r && r.xArticle && r.xArticle.title);
-    const partial = qShow.length < q || hShow.length < h;
     const { scheduled: _allQ, history: _allH, drafts: _allD, ...rest } = d;
     const plainDrafts = dAll.filter((r) => !r.needsNewTime);
-    const draftLine = plainDrafts.length ? ` ${plainDrafts.length} draft${plainDrafts.length === 1 ? '' : 's'} (no time, not scheduled): ${plainDrafts.slice(0, 5).map((r) => r.id).join(', ')}.` : '';
-    const nntLine = nntAll.length ? ` ⚠ ${nntAll.length} post${nntAll.length === 1 ? ' was' : 's were'} held more than 24 hours past ${nntAll.length === 1 ? 'its' : 'their'} time and NOT posted late; ${nntAll.length === 1 ? 'it waits' : 'they wait'} in Needs a new time: ${nntAll.slice(0, 5).map((r) => `${r.id}${r.needsNewTime?.wasDueAt ? ` (was due ${r.needsNewTime.wasDueAt})` : ''}`).join(', ')}. Ask the user for a new time, then reschedule_post the id with \`at\`; cancel_scheduled deletes it.` : '';
+    const draftLine = plainDrafts.length ? ` ${plainDrafts.length} draft${plainDrafts.length === 1 ? '' : 's'} (no time, not scheduled): ${plainDrafts.slice(0, 5).map((r) => r.id).join(', ')}${and(plainDrafts)}.` : '';
+    const nntLine = nntAll.length ? ` ⚠ ${nntAll.length} post${nntAll.length === 1 ? ' was' : 's were'} held more than 24 hours past ${nntAll.length === 1 ? 'its' : 'their'} time and NOT posted late; ${nntAll.length === 1 ? 'it waits' : 'they wait'} in Needs a new time: ${nntAll.slice(0, 5).map((r) => `${r.id}${r.needsNewTime?.wasDueAt ? ` (was due ${r.needsNewTime.wasDueAt})` : ''}`).join(', ')}${and(nntAll)}. Ask the user for a new time, then reschedule_post the id with \`at\`; cancel_scheduled deletes it.` : '';
     const waitQ = qAll.filter((r) => Array.isArray(r.waitingForReconnect) && r.waitingForReconnect.length);
     const waitProv = new Set(waitQ.flatMap((r) => r.waitingForReconnect.map((w) => w.provider)));
     const waitNotes = waitQ.length ? await brokenConnectorNotes((i) => waitProv.has(i.provider)) : [];
-    const waitLine = waitQ.length ? ` ⚠ ${waitQ.length} queued post${waitQ.length === 1 ? '' : 's'} cannot go out until the user reconnects ${[...new Set(waitQ.flatMap((r) => r.waitingForReconnect.map((w) => w.label)))].join(' and ')}: ${waitQ.slice(0, 3).map((r) => `${r.id} at ${r.at}`).join(', ')}.${waitNotes.length ? ' ' + waitNotes.map((i) => i.agentNote).join(' ') : ''}` : '';
-    const askQ = qAll.filter((r) => r.needsAnswer); const askLine = askQ.length ? ` ⚠ ${askQ.length} queued post${askQ.length === 1 ? ' needs' : 's need'} an answer (${askQ.slice(0, 5).map((r) => r.id).join(', ')}): ${String(askQ[0].needsAnswer.question).slice(0, 500)} Ask the user, then reschedule_post the id with linkedinOrganizationId.` : '';
+    const waitLine = waitQ.length ? ` ⚠ ${waitQ.length} queued post${waitQ.length === 1 ? '' : 's'} cannot go out until the user reconnects ${[...new Set(waitQ.flatMap((r) => r.waitingForReconnect.map((w) => w.label)))].join(' and ')}: ${waitQ.slice(0, 3).map((r) => `${r.id} at ${r.at}`).join(', ')}${and(waitQ, 3)}.${waitNotes.length ? ' ' + waitNotes.map((i) => i.agentNote).join(' ') : ''}` : '';
+    const planQ = qAll.filter((r) => r.planHold); const planLine = planQ.length ? ` ⚠ ${planQ.length} queued post${planQ.length === 1 ? ' is' : 's are'} on hold and will not go out at the time shown (${planQ.slice(0, 5).map((r) => r.id).join(', ')}${and(planQ)}): ${planQ[0].planHold.kind === 'plan_limit' ? 'the account is past what the plan covers' : 'the free period has ended and no plan is picked'}. billing_status has the way out.` : '';
+    const askQ = qAll.filter((r) => r.needsAnswer); const askLine = askQ.length ? ` ⚠ ${askQ.length} queued post${askQ.length === 1 ? ' needs' : 's need'} an answer (${askQ.slice(0, 5).map((r) => r.id).join(', ')}${and(askQ)}): ${String(askQ[0].needsAnswer.question).slice(0, 500)} Ask the user, then reschedule_post the id with linkedinOrganizationId.` : '';
     const igHeldLine = Array.isArray(d.postingHolds) && d.postingHolds.length ? ` ⚠ Instagram posting is held for ${d.postingHolds.map((x) => x.who || x.account).join(', ')}: Meta restricted the account for suspected spam, so its scheduled Instagram posts wait. Resume with instagram_posting_hold once the account holder has checked Account Status in the Instagram app.` : '';
     const rowLine = (r) => {
       const msg = typeof r.message === 'string' ? r.message.replace(/\s+/g, ' ').trim() : '';
       const title = r.xArticle && r.xArticle.title ? `X Article "${r.xArticle.title}"` : '';
-      const res = Array.isArray(r.results) && r.results.length ? ` [${r.results.map((x) => `${x?.channel}: ${x?.ok ? 'posted' : 'failed'}`).join(', ')}]` : '';
+      const res = Array.isArray(r.results) && r.results.length ? ` [${r.results.map((x) => `${x?.channel}: ${x?.ok ? `posted${x.url ? ` ${x.url}` : ''}` : x?.held === true ? 'held, queued as its own post' : 'failed'}`).join(', ')}]` : '';
       const body = title || (msg ? `"${msg.length > 90 ? `${msg.slice(0, 90)}…` : msg}"` : '');
       return `• ${r.at || 'no time'} · ${(r.channels || []).join(', ') || 'no channel'}${body ? ` · ${body}` : ''}${res} (${r.id})`;
     };
-    const rowsText = `${qShow.length ? `\nQueued, soonest first:\n${qShow.map(rowLine).join('\n')}` : ''}${hShow.length ? `\nRecently fired:\n${hShow.map(rowLine).join('\n')}` : ''}`;
-    return ok(`${want ? `${want}: ` : ''}${q} post${q === 1 ? '' : 's'} queued, ${h} already fired.${unreadLine}${nntLine}${askLine}${draftLine}${waitLine}${igHeldLine}${d.posting?.line ? ` Posting: ${d.posting.line}` : ''}${badLine}${arts.length ? ` X Article${arts.length === 1 ? '' : 's'} queued: ${arts.slice(0, 5).map(r => `${r.id} "${r.xArticle.title}" at ${r.at}`).join('; ')}.` : ''}${partial ? ` Showing the next ${qShow.length} queued and the last ${hShow.length} fired; pass upcoming or fired for more, or id for one post in full.` : ''}${rowsText}`,
-      { ...rest, scheduled: qShow.map(brief), history: hShow.map(brief), drafts: dAll.slice(0, 50).map(brief), queuedTotal: q, firedTotal: h, draftsTotal: dAll.length, needsNewTimeTotal: nntAll.length });
+    const { line: scopeSaid = '', ...scope } = d.scope || {};
+    const scopeLine = letter && start ? (scope.brand ? ` Brand: ${scope.brand.name} (${scope.brand.id}).` : '') : scopeSaid ? ` ${scopeSaid}` : '';
+    const warnings = letter && start ? '' : `${nntLine}${askLine}${draftLine}${planLine}${waitLine}${igHeldLine}${d.posting?.line ? ` Posting: ${d.posting.line}` : ''}${badLine}${arts.length ? ` X Article${arts.length === 1 ? '' : 's'} queued: ${arts.slice(0, 5).map(r => `${r.id} "${r.xArticle.title}" at ${r.at}`).join('; ')}${and(arts)}.` : ''}`;
+    const page = (n) => {
+      const cutOf = (k) => { const from0 = letter === k ? start : 0, end = pageEnd(lists[k], from0, n[k]), rows = lists[k].slice(from0, end); return { rows, left: lists[k].length - end, after: rows.length ? `${k}:${rows[rows.length - 1].id}` : '' }; };
+      const Q = cutOf('q'), F = cutOf('f'), D = cutOf('d'), fRows = newestFirst ? F.rows : [...F.rows].reverse();
+      const part = (k, P, word, leftWord) => (letter && letter !== k ? null : { word, leftWord, shown: P.rows.length, total: lists[k].length, left: P.left, after: P.after });
+      const parts = [part('q', Q, 'queued', 'more'), part('f', F, 'fired', 'older'), part('d', D, 'drafts', 'more')].filter(Boolean);
+      const block = (title, rows) => (rows.length ? `\n${title}:\n${rows.map(rowLine).join('\n')}` : '');
+      const rowsText = `${block(sort ? 'Queued' : 'Queued, soonest first', Q.rows)}${block('Recently fired', fRows)}${block('Drafts, not scheduled', D.rows)}`;
+      return ok(`${want ? `${want}: ` : ''}${q} post${q === 1 ? '' : 's'} queued, ${h} already fired.${unreadLine}${scopeLine}${aftLine}${warnings}${pageSentence('list_scheduled', parts)}${rowsText}`,
+        { ...rest, ...(d.scope ? { scope } : {}), scheduled: Q.rows.map(brief), history: fRows.map(brief), drafts: D.rows.map(brief), queuedTotal: q, firedTotal: h, draftsTotal: dAll.length, needsNewTimeTotal: nntAll.length,
+          listed: Object.fromEntries(parts.map((p) => [p.word, { shown: p.shown, total: p.total, left: p.left, ...(p.left > 0 && p.after ? { nextAfter: p.after } : {}) }])) });
+    };
+    let out = page(nShow);
+    if (chatReplyHost(mcpCtx.getStore(), isRemote())) for (let over = chatWeight('list_scheduled', out) - PAGE_MAX; over > 0; over = chatWeight('list_scheduled', out) - PAGE_MAX) {
+      const L = out.structuredContent, have = { d: L.drafts.length, f: L.history.length, q: L.scheduled.length };
+      const [k, floor] = [['d', 3], ['f', 5], ['q', 5], ['f', 3], ['q', 3]].find(([x, min]) => Math.min(nShow[x], have[x]) > min) || []; if (!k) break;
+      nShow[k] = Math.max(floor, Math.min(nShow[k], have[k]) - Math.max(1, Math.floor(over / 600))); out = page(nShow);
+    }
+    return out;
   }));
   server.registerTool('reschedule_post', {
     title: 'Change a scheduled post',
@@ -9668,7 +9715,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
   }));
   server.registerTool('post_to_x', {
     title: 'Publish a post to X (Twitter)',
-    description: 'Use this when the user wants to post to X (Twitter) now. Publish to the user’s connected X (Twitter) account — a single post, a post with an image or video render attached, a reply to an existing post, or a whole THREAD (pass `thread` as an array and each part is posted as a reply to the one before). This PUBLISHES immediately and PUBLICLY — ALWAYS show the user the exact text and get an explicit yes BEFORE calling. Can also run a POLL (2-4 options) instead of media, share a CLIP of another post’s video (`clip`), and restrict who may reply. LENGTH IS THE POSTING ACCOUNT’S, NOT A FLAT 280: 280 characters on an ordinary account, but UP TO 25,000 if that account has X Premium. Hermoso reads the account’s own subscription from X and sends the post rather than refusing something it may be entitled to; if X declines it on length, the reply says so and names the subscription X reported. Over 25,000 is refused for free — that is X’s own ceiling on every account. Text is NEVER truncated. AND A LONG POST IS CHEAPER THAN A THREAD: it is ONE billed X call where the same words split across five posts are five, so prefer one long post over threading when the account has Premium. Write altText whenever you attach a render. COSTS CREDITS at X’s per-post price, every post in a thread billed: a post that contains a link (any web address, and every quote post) is X’s link rate, far higher than one without (hermoso_credits gives both figures). When the user asks what a post will cost, call this with dryRun:true: it posts NOTHING and returns that exact post’s costCredits. Each profile also has a rolling 24-hour ceiling on what it can spend at X, and a request that would cross it is refused WHOLE before anything publishes, so a batch of posts is bounded rather than open-ended. THIS TOOL POSTS ORGANICALLY — it does not create an ad campaign. X ads are built with the X Ads campaign tools (campaign, then line item, then promoted post), and a promoted post needs a post id, so publish here first and promote that post. Needs X connected (Connectors > X).',
+    description: 'Use this when the user wants to post to X (Twitter) now. Publish to the user’s connected X (Twitter) account — a single post, a post with an image or video render attached, a reply to an existing post, or a whole THREAD (pass `thread` as an array and each part is posted as a reply to the one before). This PUBLISHES immediately and PUBLICLY — ALWAYS show the user the exact text and get an explicit yes BEFORE calling. Can also run a POLL (2-4 options) instead of media, share a CLIP of another post’s video (`clip`), and restrict who may reply. LENGTH IS THE POSTING ACCOUNT’S, NOT A FLAT 280: 280 characters on an ordinary account, but UP TO 25,000 if that account has X Premium. Hermoso reads the account’s own subscription from X and sends the post rather than refusing something it may be entitled to; if X declines it on length, the reply says so and names the subscription X reported. Over 25,000 is refused for free — that is X’s own ceiling on every account. Text is NEVER truncated. AND A LONG POST IS CHEAPER THAN A THREAD: it is ONE billed X call where the same words split across five posts are five, so prefer one long post over threading when the account has Premium. Write altText whenever you attach a render. COSTS CREDITS at X’s per-post price, every post in a thread billed: a post that contains a link (an address starting http:// or https://, and every quote post) is X’s link rate, far higher than one without (hermoso_credits gives both figures). When the user asks what a post will cost, call this with dryRun:true: it posts NOTHING and returns that exact post’s costCredits. Each profile also has a rolling 24-hour ceiling on what it can spend at X, and a request that would cross it is refused WHOLE before anything publishes, so a batch of posts is bounded rather than open-ended. THIS TOOL POSTS ORGANICALLY — it does not create an ad campaign. X ads are built with the X Ads campaign tools (campaign, then line item, then promoted post), and a promoted post needs a post id, so publish here first and promote that post. Needs X connected (Connectors > X).',
     inputSchema: {
       ...PUBLISH_SAFETY,
       account: z.string().optional().describe("WHICH connected account of this channel to post as — its @handle or id from list_connector_accounts. Needed only when the profile has more than one x account connected (several and none named is refused by name, never guessed); omit when there is one."),
@@ -10573,7 +10620,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       videoUrl: z.string().describe('the video to post — a Hermoso render URL or an upload_file url; ' + MEDIA_PARAM_NOTE),
       title: z.string().optional().describe('REQUIRED in practice — the headline every search result and the Shorts feed shows (≤100 chars); an upload with no title is refused'),
       description: z.string().optional().describe('REQUIRED in practice — what the video shows, a line about the brand, a link and a few #hashtags (≤5000 chars); YouTube search, suggested videos and the Shorts feed rank on it, so an upload with no description (and no caption) is refused'),
-      tags: z.array(z.string()).optional().describe('up to 30 tags'),
+      tags: z.array(z.string()).optional().describe('≤500 chars in all'),
       thumbnailUrl: z.string().optional().describe('the custom thumbnail: a Hermoso-hosted image (make_thumbnail, or upload_file for the user’s own). Omit it and a representative frame of the video is set, free (skipped on a busy YouTube quota day, then YouTube’s own frame is kept and the reply says so); "auto" keeps YouTube’s pick. Custom thumbnails need a verified channel.'),
       privacy: z.enum(['private', 'unlisted', 'public']).optional().describe('default public (live + searchable on the channel); unlisted = link-only (the ad-ready setting, or to add YouTube music in Studio first — only when the user asks); private = eyes-only (cannot run as an ad)'),
       playlistId: z.string().optional().describe('add it to this playlist (list_youtube_playlists)'),
@@ -10748,12 +10795,12 @@ function buildTools(rawServer, opts = {}, sink = null) {
     inputSchema: {
       ...MANAGE_BRAND,
       videoIds: z.array(z.string()).describe('up to 50 video ids, from list_youtube_videos'),
-      part: z.array(z.enum(['snippet', 'statistics', 'contentDetails'])).optional().describe('defaults to snippet + statistics. An unknown part 400s the whole call, so it is refused here'),
+      part: z.union([z.array(z.string()), z.string()]).optional().describe('any of snippet, statistics, contentDetails; defaults to snippet + statistics'),
     },
     outputSchema: { count: z.number().optional(), asked: z.number().optional(), missing: z.array(z.string()).optional(), parts: z.array(z.string()).optional(), videos: z.array(z.any()).optional(), note: z.string().optional() },
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
   }, wrap(async (a) => {
-    const d = await apiGet('/api/youtube/video-stats', queryBrand(a, { videoIds: (a.videoIds || []).join(','), part: (a.part || []).join(',') }));
+    const d = await apiGet('/api/youtube/video-stats', queryBrand(a, { videoIds: (a.videoIds || []).join(','), part: [].concat(a.part || []).join(',') }));
     const rows = (d?.videos || []).map(v => `${v.title || '(untitled)'} (${v.videoId}) — ${v.viewCount == null ? 'views n/a' : `${v.viewCount} views`}${v.likeCount == null ? '' : `, ${v.likeCount} likes`}${v.commentCount == null ? '' : `, ${v.commentCount} comments`}`);
     return ok([d?.note, ...rows].filter(Boolean).join('\n'), d);
   }));
@@ -12018,7 +12065,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       pageId: z.string().optional().describe('Facebook Page id; omit when only one Page is connected'),
     },
     outputSchema: { ok: z.boolean().optional(), postId: z.string().optional(), account: z.string().nullable().optional(), commentsEnabled: z.boolean().nullable().optional(), verified: z.boolean().nullable().optional(), permalink: z.string().nullable().optional(), note: z.string().optional() },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
   }, wrap(async (a) => { const d = await apiPost('/api/instagram/comments-enabled', a); return ok(d.note, d); }));
   server.registerTool('messenger_contact_profile', {
     title: 'A Messenger contact’s name, language and time zone',
@@ -12126,7 +12173,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       pageId: z.string().optional().describe('Facebook Page id — omit when only one Page is connected'),
     },
     outputSchema: { pageId: z.string().optional(), page: z.string().optional(), asked: z.array(z.string()).optional(), subscribed: z.boolean().nullable().optional(), fields: z.array(z.string()).optional(), summary: z.string().optional(), retry: z.string().optional(), callback: z.string().optional() },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
   }, wrap(async (a) => {
     const d = await apiPost('/api/meta/webhooks/subscribe', a);
     return ok(`${d.page || d.pageId}: ${d.summary}\n\n${d.retry || ''}`, d);
@@ -12262,7 +12309,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     const acc = Object.entries(d.channels || {}).map(([c, l]) => `${names[c] || c}: ${(l || []).map(x => x.label).join(', ') || 'none connected'}`);
     const log = (d.log || []).slice(0, 10).map(e => `  ${new Date(e.at).toISOString().slice(0, 16).replace('T', ' ')} ${e.channel || 'instagram'} ${e.outcome} ${e.from || ''} "${e.text || ''}"${e.detail ? ` (${e.detail})` : ''}`);
     const cs = d.creditStop;
-    const stop = cs ? `AUTOMATIONS STOPPED since ${String(cs.since).slice(0, 10)}: this month's replies are used up and the account has no credits left. People waiting for a reply: ${cs.more ? 'more than ' : ''}${cs.people}. Once credits are added they start again on their own and everyone who can still be answered gets their message.\n` : '';
+    const stop = d.planPaused?.on ? `AUTOMATIONS PAUSED: ${d.planPaused.message}\n` : cs ? `AUTOMATIONS STOPPED since ${String(cs.since).slice(0, 10)}: this month's replies are used up and the account has no credits left. People waiting for a reply: ${cs.more ? 'more than ' : ''}${cs.people}. Once credits are added they start again on their own and everyone who can still be answered gets their message.\n` : '';
     return ok(`${stop}${rules.length ? rules.join('\n') : 'No automations yet.'}\nAccounts: ${acc.join(' · ')}\nX is billed in credits (${d.cost?.x || 'per event and per send'}); every other channel is free. TikTok, Threads, YouTube and LinkedIn answer with a public reply and are checked on a schedule.${log.length ? `\n\nRecent:\n${log.join('\n')}` : ''}`, d);
   }));
   server.registerTool('save_dm_automation', {
@@ -12318,7 +12365,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
   }, wrap(async (a) => {
     const d = await apiGet('/api/dm-flows', a);
     if (d.flow) return ok(`${dmFlowLine(d.flow)}\nTrigger: ${d.flow.triggerLine}\n${d.flow.stepLines.map((l) => `  ${l}`).join('\n')}${(d.sessions || []).length ? `\nRecent conversations:\n${d.sessions.map((s) => `  ${s.who} — ${s.state}`).join('\n')}` : ''}`, d);
-    return ok(`${(d.flows || []).length ? d.flows.map(dmFlowLine).join('\n') : 'No DM flows yet.'}\n${d.note || ''}`, d);
+    return ok(`${d.planPaused && (d.flows || []).length ? `FLOWS PAUSED: ${d.planPaused.message}\n` : ''}${(d.flows || []).length ? d.flows.map(dmFlowLine).join('\n') : 'No DM flows yet.'}\n${d.note || ''}`, d);
   }));
   server.registerTool('save_dm_flow', {
     title: 'Create or edit a DM flow',
@@ -13249,7 +13296,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       destinationId: z.string().optional().describe('remove: the destination id'),
     },
     outputSchema: { ok: z.boolean().optional(), destinations: z.array(z.any()).optional(), destination: z.any().optional(), platforms: z.array(z.any()).optional(), note: z.string().optional() },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
   }, wrap(async (a) => { const d = (a.action || 'list') === 'list' ? await apiGet('/api/ads/conversions/destinations', a) : await apiPost('/api/ads/conversions/destinations', a); return ok(d.note, d); }));
   server.registerTool('conversion_events', {
     title: 'Stored conversion events',
@@ -13356,7 +13403,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       sourceUrl: z.string().optional().describe('create: the page the form is on'), submittedAt: z.string().optional().describe('create: ISO time, default now'),
     },
     outputSchema: { leads: z.array(z.any()).optional(), counts: z.record(z.number()).optional(), total: z.number().optional(), note: z.string().optional() },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
   }, wrap(async (a) => { const d = await apiPost('/api/ads/leads', a); return ok(Array.isArray(d.leads) && d.leads.length ? `${d.note}\n${JSON.stringify(d.leads.slice(0, 40))}` : d.note, d); }));
   server.registerTool('set_ad_campaigns_status', {
     title: 'Pause or resume many campaigns at once',
@@ -13405,7 +13452,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       formula: z.string().nullable().optional().describe('e.g. (revenue - spend) / clicks; null removes'),
     },
     outputSchema: { metrics: z.array(z.any()).optional(), formulas: z.array(z.any()).optional(), resultEvents: z.array(z.string()).optional(), note: z.string().optional() },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   }, wrap(async (a) => { const d = await apiPost('/api/ads/campaign-results/metrics', a); return ok(d.note, d); }));
   server.group('analytics');
   server.registerTool('manage_tracking_links', {
@@ -13536,7 +13583,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       limit: z.number().optional().describe('answers: 1-200, default 50'),
     },
     outputSchema: { ok: z.boolean().optional(), survey: z.any().optional(), answers: z.any().optional(), url: z.string().optional(), secret: z.string().optional(), webhookUrl: z.string().optional(), rows: z.array(z.any()).optional(), stored: z.boolean().optional(), answer: z.any().optional(), note: z.string().optional() },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
   }, wrap(async (a) => { const d = !a.action || ['get', 'answers', 'report'].includes(a.action) ? await apiGet('/api/survey', { ...a, ...(a.options ? { options: undefined } : {}) }) : await apiPost('/api/survey', a); return ok(d.note, d); }));
   server.group('ads');
   server.registerTool('register_merchant_developer', {
@@ -13653,7 +13700,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       previewImageUrl: z.string().optional().describe('https image shown next to the activity (the ad creative works)'),
     },
     outputSchema: { shop: z.string().optional(), ok: z.boolean().optional(), action: z.string().optional(), remoteId: z.string().optional(), activity: z.any().optional(), carriedForward: z.array(z.string()).optional(), note: z.string().optional() },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
   }, wrap(async (a) => { const d = await apiPost('/api/shopify/marketing-activity', a); return ok(d.note, d); }));
   server.registerTool('list_shopify_marketing_activities', {
     title: 'List Shopify marketing activities',
@@ -14144,7 +14191,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       listConfirmed: z.boolean().optional().describe("true confirms the people reached are the store's own shoppers (needed for a sequence with email steps)"),
     },
     outputSchema: { shop: z.string().optional(), settings: z.any().optional(), subscriptions: z.array(z.string()).nullable().optional(), healthy: z.boolean().optional(), last30Days: z.any().optional(), changed: z.array(z.string()).optional(), note: z.string().optional() },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
   }, wrap(async (a) => { const d = await apiPost('/api/shopify/cart-recovery', a); return ok(d.note, d); }));
   server.registerTool('get_shopify_cart_recovery', {
     title: 'Abandoned-checkout recovery settings',
@@ -14230,7 +14277,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       customAttributes: z.array(z.record(z.any())).optional().describe('merchant-provided attributes, {name, value}'),
     },
     outputSchema: { merchantCenterId: z.string().optional(), dataSource: z.string().optional(), dataSourceCreated: z.boolean().optional(), promotion: z.any().optional(), note: z.string().optional() },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
   }, wrap(async (a) => {
     const d = await apiPost('/api/merchant/promotion', a);
     return ok(d.note, d);
@@ -14993,7 +15040,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       dryRun: z.boolean().optional().describe("true = Google validates it and nothing changes"),
       loginCustomerId: z.string().optional().describe("manager (MCC) account id when acting through one; omit otherwise"),
     },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
   }, wrap(async (a) => { const d = await apiPost('/api/google-ads/shared-budgets', a); return ok(d.summary || d.note || 'Done.', d); }));
   server.registerTool('update_google_ads_keyword', {
     title: "Change one Google Ads keyword's bid or status",
@@ -15009,7 +15056,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       dryRun: z.boolean().optional().describe("true = Google validates it and nothing changes"),
       loginCustomerId: z.string().optional().describe("manager (MCC) account id when acting through one; omit otherwise"),
     },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
   }, wrap(async (a) => { const d = await apiPost('/api/google-ads/keyword', a); return ok(d.summary || d.note || 'Done.', d); }));
   server.registerTool('tiktok_smart_review', {
     title: "Review verdicts for TikTok Smart+ ads and creatives",
@@ -15884,7 +15931,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       leadId: z.string().optional().describe("delete: the test lead id (default: the form's test lead)"),
       pageId: z.string().optional().describe("the Page the form is on, when the brand has several"),
     },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
   }, wrap(async (a) => { const d = await apiPost('/api/meta/test-lead', a); return ok(d.note || 'Done.', d); }));
   server.registerTool('manage_meta_audience', {
     title: "Rename a Meta audience or remove people from it",
@@ -15944,7 +15991,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     description: "Put an ad change on HOLD for a person to confirm instead of making it now. Pass tool (the ad write you would have called, for example set_meta_campaign_status, update_meta_object, set_google_ads_budget, set_tiktok_ads_status, delete_linkedin_ads_object) and args (exactly the arguments you would have sent, without confirm). Nothing reaches the ad platform. The person confirms or discards it in the Hermoso app (Schedule, Autopilot, Needs review), or you call confirm_ad_change after they agree. Use it when the user wants to review ad changes before they go live, or for any change you are not sure they want made now. The reply says what will change and, for a Meta campaign, ad set or ad or a Google campaign, its current values. Only writes to an ad account can be staged; reads and dry runs cannot. Staging the same call twice returns the first. Free.",
     inputSchema: {
       tool: z.string().describe("the ad write tool to run later, e.g. set_meta_campaign_status"),
-      args: z.record(z.any()).optional().describe("the arguments that tool takes, exactly as you would send them (no confirm)"),
+      args: z.record(z.any(), { message: CALL_ARGS_SHAPE }).optional().describe("the arguments that tool takes, exactly as you would send them (no confirm)"),
       note: z.string().optional().describe("why, shown to the person who confirms (optional)"),
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
@@ -15981,7 +16028,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     inputSchema: {
       changeId: z.string().describe("from list_ad_changes"),
     },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   }, wrap(async (a) => { const d = await apiPost('/api/ads/changes/' + encodeURIComponent(a.changeId) + '/discard', {}); return ok(d.note || 'Done.', d); }));
   server.registerTool('restage_ad_change', {
     title: "Stage a failed ad change again",
@@ -16017,7 +16064,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       replyTo: z.string().optional(), emailFrom: z.string().optional(),
       theme: z.record(z.string()).optional().describe('{background, card, text, muted, accent, buttonText}: #rgb or #rrggbb'),
     },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   }, wrap(async (a) => { const d = (a.action || (a.showByDefault != null ? 'save' : 'get')) === 'save' ? await apiPut('/api/connect/welcome-screen', a) : await apiGet('/api/connect/welcome-screen'); return ok(d.note || 'Done.', d); }));
   server.registerTool('manage_connect_domains', {
     title: 'Connect pages on your own domain',
@@ -16037,7 +16084,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       externalId: z.string().optional().describe('your id for the customer: letters, digits and - _ . : @'),
       brand: z.string().optional().describe('the brand id (list_brands). set: the brand the id points at (default the current brand); list: only that brand\'s ids; get: refused unless the id is that brand\'s'),
     },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   }, wrap(async (a) => { const d = ['set', 'remove'].includes(a.action) ? await apiPost('/api/connect/external-ids', a) : await apiGet('/api/connect/external-ids', { action: a.action, externalId: a.externalId, ...(a.brand ? { brandId: a.brand } : {}) }); return ok(d.note || 'Done.', d); }));
   server.registerTool('manage_connect_links', {
     title: 'Hosted connect links for your customers',
@@ -16052,7 +16099,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       access: z.enum(['full', 'reporting']).optional().describe('full (default): create, change and pause ads, plus reporting. reporting: Read only (Meta, LinkedIn, Pinterest Ads): view and report only, can’t create, change or spend'),
       linkId: z.string().optional().describe('get / revoke: the link id (cl_…)'),
     },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
   }, wrap(async (a) => { const d = a.action === 'reconnect' ? await apiPost('/api/connect/links/reconnect', a) : ['get', 'status', 'providers', 'list'].includes(a.action) ? await apiGet('/api/connect/links', { action: a.action === 'providers' || a.action === 'list' ? a.action : 'get', linkId: a.linkId }) : await apiPost('/api/connect/links', a); return ok(d.note || 'Done.', d); }));
   server.registerTool('phone_handoff', {
     title: 'Finish connecting on a phone',
@@ -16068,7 +16115,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       kind: z.enum(['sms_sender_registration', 'caller_id_identity']).optional(), expiresInDays: z.number().optional(), note: z.string().optional(),
       formId: z.string().optional(), allBrands: z.boolean().optional(), confirm: z.boolean().optional(),
     },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
   }, wrap(async (a) => { const d = ['list', 'get', undefined].includes(a.action) ? await apiGet('/api/connect/forms', { action: a.action, formId: a.formId, allBrands: a.allBrands ? '1' : undefined }) : await apiPost('/api/connect/forms', a); return ok(d.note || 'Done.', d); }));
   server.registerTool('manage_org_connections', {
     title: 'Microsoft 365 / Google Workspace organization connections',
@@ -16092,7 +16139,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     title: 'Connect a Shopify store with a custom app token',
     description: "Connect a Shopify store to this brand with a CUSTOM APP the store owner made, for a store that cannot install the Hermoso app. An app made in the Shopify admin (Settings, Apps and sales channels, Develop apps) gives an Admin API access token starting shpat_: send it as accessToken. An app made in the Shopify Dev Dashboard gives a client ID and secret: send clientId + clientSecret, and Hermoso asks Shopify for a new 24-hour token whenever the one it holds expires. shop is its myshopify address. Everything is checked with Shopify before it is stored, kept encrypted and never shown again; the answer lists any permission the custom app lacks. A store that already runs the Hermoso app connects with connect_shopify_store instead. Free.",
     inputSchema: { shop: z.string().describe('your-store.myshopify.com'), accessToken: z.string().optional().describe('the custom app Admin API token (shpat_…), for an app made in the Shopify admin'), clientId: z.string().optional().describe('a Dev Dashboard app\u2019s client ID (send with clientSecret instead of accessToken)'), clientSecret: z.string().optional().describe('that app\u2019s client secret') },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
   }, wrap(async (a) => { const d = await apiPost('/api/connectors/shopify/token', a); return ok(d.note || 'Done.', d); }));
   server.group('channel_admin');
   server.group('channel_admin');
@@ -16124,7 +16171,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       confirm: z.boolean().optional().describe("true only after the user agreed to switching it on"),
       confirmScope: z.string().optional().describe("for an ad rule that can raise spend: the scope token the first refusal names"),
     },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
   }, wrap(async (a) => { const d = await apiPost('/api/automations/' + encodeURIComponent(a.id) + '/status', a); return ok(d.note || 'Done.', d); }));
   server.registerTool('update_automation', {
     title: "Edit an automation",
@@ -16133,7 +16180,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       id: z.string().describe("the automation id from list_automations (meta_rule:…, google_rule:…, tiktok_rule:…, boost:…, alerts:…, dm:…, refill)"),
       changes: z.record(z.any()).describe("the fields to change, as that engine takes them"),
     },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
   }, wrap(async (a) => { const d = await apiPost('/api/automations/' + encodeURIComponent(a.id) + '/update', { changes: a.changes }); return ok(d.note || 'Done.', d); }));
   server.registerTool('delete_automation', {
     title: "Delete an automation",
@@ -16187,7 +16234,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       dailyRaiseLimit: z.number().nullable().optional().describe("most rules may add to budgets on that ad account in a day; null removes it"),
       confirm: z.boolean().optional().describe("true after the user agreed (resuming rules that can raise spend, or loosening a limit)"),
     },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
   }, wrap(async (a) => { const d = a.action === 'set' ? await apiPost('/api/automations/controls', a) : await apiGet('/api/automations/controls'); return ok(d.note || 'Done.', d); }));
   server.registerTool('manage_automation_templates', {
     title: "Automation templates",
@@ -16204,7 +16251,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       inputs: z.record(z.any()).optional().describe("install: {account_1: ad account id, ...}"),
       confirm: z.boolean().optional().describe("delete: true after the user agreed"),
     },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
   }, wrap(async (a) => { const d = await apiPost('/api/automations/templates', a); return ok(d.note || 'Done.', d); }));
   server.registerTool('create_boost_automation', {
     title: "Boost your strongest organic posts automatically",
@@ -16224,7 +16271,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
   server.group('ads');
   server.registerTool('create_google_ads_performance_max_campaign', {
     title: 'Create a Google Ads Performance Max campaign',
-    description: 'Build a PERFORMANCE MAX campaign — Google’s cross-surface campaign type (Search, YouTube, Display, Discover, Gmail, Maps). ALWAYS created PAUSED; it spends NOTHING until you enable it with set_google_ads_status(confirm:true). PMax has NO manual bidding and NO keywords: it bids only on conversions, so the account MUST already have a conversion action — check with list_google_ads_conversion_actions, because this REFUSES rather than build a campaign that cannot optimise. Creative lives in an ASSET GROUP, and Google’s minimums are enforced before anything is sent: 3–15 headlines (≤30 chars), 1–5 longHeadlines (≤90), 2–5 descriptions (≤90), one businessName (≤25), at least one LOGO (1:1), one MARKETING_IMAGE (1.91:1) and one SQUARE_MARKETING_IMAGE (1:1) — upload the images with upload_google_ads_asset first and pass their asset resource names. A YouTube video is optional (Google generates one from the asset group if you omit it). Brand guidelines: since Google Ads API v21 they are ON by default for new PMax campaigns, which means the businessName and LOGO assets are linked to the CAMPAIGN (CampaignAsset), not to the asset group — Hermoso does that for you. Leave brandGuidelinesEnabled alone unless the user wants the older asset-group layout, and pass false for that. Budget, campaign, location/language targeting, the asset group and every asset link go up in ONE ATOMIC operation — if any part is rejected, nothing at all is created — and the whole tree is READ BACK from Google before you are told it exists. Print the returned note verbatim; if it says the campaign cannot serve, say that instead of calling it finished. RETAIL/SHOPPING: pass merchantCenterId (from list_merchant_accounts) to make it a Shopping-feed Performance Max — it then advertises the WHOLE feed (one root listing group); feedLabel narrows it to a single feed. Partitioning the feed by brand/category/custom label is NOT built and is refused by name, so a caller can never believe they narrowed it when they did not.',
+    description: 'Build a PERFORMANCE MAX campaign — Google’s cross-surface campaign type (Search, YouTube, Display, Discover, Gmail, Maps). ALWAYS created PAUSED; it spends NOTHING until you enable it with set_google_ads_status(confirm:true). PMax has NO manual bidding and NO keywords: it bids only on conversions, so the account MUST already have a conversion action — check with list_google_ads_conversion_actions, because this REFUSES rather than build a campaign that cannot optimise. Creative lives in an ASSET GROUP, and Google’s minimums are enforced before anything is sent: 3–15 headlines (≤30 chars), 1–5 longHeadlines (≤90), 2–5 descriptions (≤90), one businessName (≤25), at least one LOGO (1:1), one MARKETING_IMAGE (1.91:1) and one SQUARE_MARKETING_IMAGE (1:1) — upload the images with upload_google_ads_asset first and pass their asset resource names. A YouTube video is optional (Google generates one from the asset group if you omit it). Brand guidelines: since Google Ads API v21 they are ON by default for new PMax campaigns, which means the businessName and LOGO assets are linked to the CAMPAIGN (CampaignAsset), not to the asset group — Hermoso does that for you. Leave brandGuidelinesEnabled alone unless the user wants the older asset-group layout, and pass false for that. Budget, campaign, location/language targeting, the asset group and every asset link go up in ONE ATOMIC operation — if any part is rejected, nothing at all is created — and the whole tree is READ BACK from Google before you are told it exists. Print the returned note verbatim; if it says the campaign cannot serve, say that instead of calling it finished. RETAIL/SHOPPING: pass merchantCenterId (from list_merchant_accounts) to make it a Shopping-feed Performance Max — it then advertises the WHOLE feed (one root listing group); feedLabel narrows it to a single feed. Partitioning the feed by brand/category/custom label is NOT built and is refused by name.',
     inputSchema: {
       customerId: z.string().optional().describe('10-digit account id (dashes ok) — omit to use the brand’s selected default account'),
       name: z.string().optional().describe('campaign name; omit to use the ad account naming pattern (get_ad_account_conventions)'),
@@ -18148,7 +18195,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     description: "Save a secret (an API key) for a hosted site's server code: key in UPPER_CASE, value. Write-only: the value is never shown again, and the site's functions/_worker.js reads it as env.<KEY>. Never put secrets in page files, which are public. Needs a paid plan or a funded balance. Free.",
     inputSchema: { name: pageName, key: z.string().describe('e.g. STRIPE_SECRET_KEY'), value: z.string().describe('the secret itself') },
     outputSchema: secOut,
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   }, wrap(async (a) => { const { name, ...rest } = a; const d = await apiPost(`/api/pages/${encodeURIComponent(String(name || ''))}/secrets`, rest); return ok(d.note, d); }));
   server.registerTool('delete_site_secret', {
     title: 'Delete a site secret',
@@ -18399,7 +18446,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     description: "Put a hosted project behind one shared password, or make its preview links private: password (null removes it), paths (default the whole site, e.g. ['/members']), previews (true: --v<N> links need the password or a review link), public:true opens it again, revoke:true ends every review link and session. Free.",
     inputSchema: { name: pageName, password: z.string().nullable().optional().describe('the shared password; null removes it'), paths: z.array(z.string()).optional(), previews: z.boolean().optional(), public: z.boolean().optional(), revoke: z.boolean().optional() },
     outputSchema: pOut,
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
   }, wrap(async (a) => { const { name, ...rest } = a; const d = await apiPost(`/api/pages/${encodeURIComponent(String(name || ''))}/access`, rest); return ok(d.note, d); }));
   server.registerTool('create_review_link', {
     title: 'Make a review link',
@@ -18491,7 +18538,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     title: "Buy a phone number",
     description: "Buy a phone number on the brand's own Twilio or Telnyx account (the provider bills it monthly). phoneNumber comes from search_phone_numbers. connectInbox (default true) points its texts at the Hermoso Inbox and its calls at Hermoso's call handling. Without confirm:true nothing is bought and the answer says what would happen; call again with confirm:true once the user agrees." + PH_NEEDS,
     inputSchema: { phoneNumber: z.string().describe("E.164, e.g. +14155550123"), connectInbox: z.boolean().optional(), name: z.string().optional().describe("a label for the number"), addressSid: z.string().optional().describe("Twilio: an address for numbers that require one"), bundleSid: z.string().optional().describe("Twilio: a regulatory bundle for numbers that require one"), confirm: z.boolean().optional(), provider: z.enum(["twilio", "telnyx"]).optional() },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
   }, wrap(async (a = {}) => { const d = await apiPost('/api/phone/numbers/buy', a); return ok(phLine('buy_phone_number', d), d); }));
   server.registerTool('configure_phone_number', {
     title: "Configure a phone number",
@@ -18523,7 +18570,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     title: "RCS business messaging setup",
     description: "RCS on the brand's own Twilio account: which RCS senders its Messaging Services hold, whether it can send RCS yet, the ordered setup steps (Twilio creates and carriers approve a sender only in the Twilio Console, about 4 to 6 weeks), the inbound webhook URL, and, with profile, a check of the sender profile (logo 224x224 under 50 kB, banner 1440x448 under 200 kB, accent colour contrast, links) against Twilio's rules. messagingServiceSid saves the default service for send_sms channel \"rcs\". Free." + PH_NEEDS,
     inputSchema: { messagingServiceSid: z.string().optional(), profile: z.object({ displayName: z.string().optional(), description: z.string().optional(), logoUrl: z.string().optional(), bannerUrl: z.string().optional(), accentColor: z.string().optional(), phone: z.string().optional(), email: z.string().optional(), privacyPolicyUrl: z.string().optional(), termsUrl: z.string().optional() }).optional() },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
   }, wrap(async (a = {}) => { const d = a.messagingServiceSid !== undefined || a.profile ? await apiPost('/api/phone/rcs', a) : await apiGet('/api/phone/rcs', {}); return ok(phLine('rcs_setup', d), d); }));
   server.registerTool('whatsapp_sandbox', {
     title: "WhatsApp Sandbox (try before a WhatsApp account)",
@@ -18547,7 +18594,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     title: "Record SMS consent",
     description: "Keep a consent record for a phone number: source (where they agreed: a form URL, a checkout checkbox, a keyword they texted), consentedAt (default now), the wording they agreed to, marketing (default true), aiVoice (they agreed to calls with an AI voice). list_sms_consents reads the records back. Free." + PH_NEEDS,
     inputSchema: { phone: z.string(), source: z.string(), consentedAt: z.string().optional(), wording: z.string().optional(), marketing: z.boolean().optional(), aiVoice: z.boolean().optional() },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
   }, wrap(async (a = {}) => { const d = await apiPost('/api/phone/consent', a); return ok(phLine('record_sms_consent', d), d); }));
   server.registerTool('list_sms_consents', {
     title: "List SMS consent and opt-outs",
@@ -18565,7 +18612,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     title: "Add or remove an opt-out",
     description: "Put a phone number on the brand's opt-out list (action add, the default) or take it off (action remove). The list is applied to sends when set_sms_settings has optOutList on. Free." + PH_NEEDS,
     inputSchema: { phone: z.string(), action: z.enum(["add", "remove"]).optional() },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
   }, wrap(async (a = {}) => { const d = await apiPost('/api/phone/opt-outs', a); return ok(phLine('set_sms_opt_out', d), d); }));
   server.registerTool('list_provider_opt_outs', {
     title: "List the provider's opt-outs",
@@ -18603,13 +18650,13 @@ function buildTools(rawServer, opts = {}, sink = null) {
     title: "Register a 10DLC brand",
     description: "File the business's US A2P 10DLC brand on its own account. Twilio: customerProfileBundleSid and a2pProfileBundleSid (the Trust Hub bundles from Twilio's guided registration), brandType STANDARD or SOLE_PROPRIETOR. Telnyx: entityType, displayName, companyName, email, vertical, plus ein, phone, street, city, state, postalCode, website as the business has them. The provider bills its registration fee to the account. Without confirm:true nothing is filed. Free in credits." + PH_NEEDS,
     inputSchema: { customerProfileBundleSid: z.string().optional(), a2pProfileBundleSid: z.string().optional(), brandType: z.string().optional(), entityType: z.string().optional(), displayName: z.string().optional(), companyName: z.string().optional(), email: z.string().optional(), vertical: z.string().optional(), ein: z.string().optional(), phone: z.string().optional(), street: z.string().optional(), city: z.string().optional(), state: z.string().optional(), postalCode: z.string().optional(), website: z.string().optional(), confirm: z.boolean().optional(), provider: z.enum(["twilio", "telnyx"]).optional() },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
   }, wrap(async (a = {}) => { const d = await apiPost('/api/phone/registrations/brand', a); return ok(phLine('register_sms_brand', d), d); }));
   server.registerTool('register_sms_campaign', {
     title: "Register a 10DLC campaign",
     description: "Submit a US A2P 10DLC campaign for a registered brand: smsBrandId (the 10DLC brand id sms_registration_status lists), useCase (e.g. MARKETING, MIXED, CUSTOMER_CARE, 2FA), description, messageFlow (how people opt in), samples (2 to 5 example texts), optInMessage / optOutMessage / helpMessage, hasLinks, hasPhone, privacyPolicyUrl, termsUrl; on Twilio also messagingServiceSid. Carriers review it; the provider bills the vetting and monthly fees to the account. Without confirm:true nothing is filed. Free in credits." + PH_NEEDS,
     inputSchema: { smsBrandId: z.string().optional().describe('the 10DLC brand id from sms_registration_status (named so it is never read as a Hermoso brand)'), brandId: z.string().optional().describe('older name for smsBrandId (MCP only)'), useCase: z.string(), description: z.string(), messageFlow: z.string().optional(), samples: z.array(z.string()).optional(), optInMessage: z.string().optional(), optOutMessage: z.string().optional(), helpMessage: z.string().optional(), hasLinks: z.boolean().optional(), hasPhone: z.boolean().optional(), privacyPolicyUrl: z.string().optional(), termsUrl: z.string().optional(), messagingServiceSid: z.string().optional(), confirm: z.boolean().optional(), provider: z.enum(["twilio", "telnyx"]).optional() },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
   }, wrap(async (a = {}) => { const d = await apiPost('/api/phone/registrations/campaign', a); return ok(phLine('register_sms_campaign', d), d); }));
   server.registerTool('assign_number_to_campaign', {
     title: "Add a number to a 10DLC campaign",
@@ -18794,13 +18841,13 @@ function buildTools(rawServer, opts = {}, sink = null) {
     title: "Create a SIP trunk",
     description: "Connect the business's own PBX or call-centre software to its Twilio or Telnyx numbers over SIP. originationUri is where incoming calls go (sip:pbx.example.com); outbound calls authenticate with username + password (generated when left out and shown once, never kept by Hermoso) and/or allowedIps. numbers moves those numbers' calls onto the trunk. On Twilio it is an Elastic SIP trunk with a <domain>.pstn.twilio.com termination address; on Telnyx an FQDN, IP or credential connection (sip.telnyx.com). Without confirm:true nothing is created and the answer says what would be. The carrier bills the calls. Free." + TEL_NEEDS,
     inputSchema: { name: z.string().optional(), originationUri: z.string().optional(), allowedIps: z.array(z.string()).optional(), username: z.string().optional(), password: z.string().optional(), numbers: z.array(z.string()).optional(), domain: z.string().optional().describe("Twilio: the termination name before .pstn.twilio.com"), secure: z.boolean().optional().describe("Twilio: TLS + SRTP only"), cnamLookup: z.boolean().optional().describe("Twilio: look up caller names on incoming calls"), outboundVoiceProfileId: z.string().optional().describe("Telnyx: the outbound voice profile (default: the account's first)"), confirm: z.boolean().optional().describe("true once the user agreed"), provider: TEL_PROV },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
   }, wrap(async (a = {}) => { const d = await apiPost('/api/phone/sip-trunks', a); return ok(phLine('create_sip_trunk', d), d); }));
   server.registerTool('update_sip_trunk', {
     title: "Change a SIP trunk",
     description: "Change a SIP trunk: rename it, add an origination address (or remove one by removeOriginationId on Twilio), add or remove numbers (a removed Telnyx number goes back to Hermoso's call handling), on Telnyx set its outbound voice profile, and rotatePassword:true gives the trunk's SIP credentials a new password (password, or a generated one), shown once; rotating changes nothing without confirm:true. Free." + TEL_NEEDS,
     inputSchema: { id: z.string(), name: z.string().optional(), originationUri: z.string().optional(), removeOriginationId: z.string().optional(), addNumbers: z.array(z.string()).optional(), removeNumbers: z.array(z.string()).optional(), secure: z.boolean().optional(), cnamLookup: z.boolean().optional(), outboundVoiceProfileId: z.string().optional(), password: z.string().optional(), rotatePassword: z.boolean().optional(), confirm: z.boolean().optional(), provider: TEL_PROV },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
   }, wrap(async (a = {}) => { const d = await apiPost('/api/phone/sip-trunks/update', a); return ok(phLine('update_sip_trunk', d), d); }));
   server.registerTool('delete_sip_trunk', {
     title: "Delete a SIP trunk",
@@ -18818,7 +18865,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     title: "Register branded caller ID",
     description: "Put the business's name on its outgoing calls, filed with its own carrier. product \"cnam\": the caller name (displayName, up to 15 characters) for numbers; on Twilio filed under the approved Business Profile (US long codes, public beta), on Telnyx set on each number at once. \"voice_integrity\" (Twilio): spam-label monitoring (useCase, employeeCount, dailyCallVolume). \"branded_calling\": on Telnyx name + logo + call reasons for Telnyx's vetting (displayName, callReasons, authorizerName, authorizerEmail, logoUrl a 256x256 BMP; enterpriseId or the enterprise details), then numbers once verified (displayIdentityId, numbers, loaUrl a signed Letter of Authorization); on Twilio registration itself is in the Twilio Console (its API is private beta), and this assigns numbers to the approved registration. Without confirm:true nothing is filed and the answer says exactly what would be. The carrier bills its fees. Free in Hermoso." + TEL_NEEDS,
     inputSchema: { product: z.enum(["cnam", "voice_integrity", "branded_calling"]), numbers: z.array(z.string()).optional(), displayName: z.string().optional(), email: z.string().optional().describe("Twilio: where it sends notices (default the Business Profile's)"), businessProfileId: z.string().optional(), trustProductId: z.string().optional().describe("Twilio: an existing product to assign numbers to"), useCase: z.string().optional(), employeeCount: z.number().optional(), dailyCallVolume: z.number().optional(), notes: z.string().optional(), callReasons: z.array(z.string()).optional(), authorizerName: z.string().optional(), authorizerEmail: z.string().optional(), logoUrl: z.string().optional(), enterpriseId: z.string().optional(), enterprise: z.record(z.string(), z.any()).optional().describe("Telnyx: the business details in Telnyx's own field names, when the account has no enterprise yet"), displayIdentityId: z.string().optional(), loaUrl: z.string().optional(), confirm: z.boolean().optional().describe("true once the user agreed"), provider: TEL_PROV },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
   }, wrap(async (a = {}) => { const d = await apiPost('/api/phone/caller-id', a); return ok(phLine('register_branded_calling', d), d); }));
   server.registerTool('remove_branded_calling', {
     title: "Remove branded caller ID",
@@ -18842,7 +18889,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     title: "Follow up an SMS registration",
     description: "Follow up a US 10DLC or toll-free texting registration on the brand's own Twilio or Telnyx account. action otp_status (Telnyx: the sole-proprietor code's delivery) | resend_otp (text the sole-proprietor owner a new code; Telnyx pinSms must contain @OTP_PIN@) | verify_otp (Telnyx: otpPin the owner received; on Twilio the owner replies to Twilio's text instead) | appeal (a rejected campaign: Telnyx files appealReason for a TELNYX_FAILED or MNO_REJECTED campaign; Twilio has no appeal form and resubmits the campaign with its fixes) | update_campaign (Twilio: description, messageFlow, samples, hasLinks, hasPhone, privacyPolicyUrl, termsUrl, resubmitted for review; Telnyx: samples, messageFlow, helpMessage only) | resubmit_brand (Twilio resubmit; Telnyx revet, once after registration then every three months) | brand_feedback (Telnyx: what the vetting flagged, by field) | edit_tollfree (verificationId: answer the reviewer's change request with the changed fields and editReason). smsBrandId, campaignId and (Twilio) messagingServiceSid come from sms_registration_status. optInProof: screenshots of the opt-in form (Library ids, attachment://N or https links), added to the campaign's message flow or the toll-free request. Every filing changes nothing without confirm:true; show the user the dry run first. The provider may bill its vetting fees; free in Hermoso. Needs Twilio or Telnyx connected (Connectors, or connect_connector).",
     inputSchema: { action: z.enum(["otp_status", "resend_otp", "verify_otp", "appeal", "update_campaign", "resubmit_brand", "brand_feedback", "edit_tollfree"]), smsBrandId: z.string().optional().describe("the 10DLC brand id from sms_registration_status"), campaignId: z.string().optional(), messagingServiceSid: z.string().optional().describe("Twilio: the campaign's Messaging Service"), verificationId: z.string().optional().describe("the toll-free verification id"), otpPin: z.string().optional(), pinSms: z.string().optional().describe("Telnyx: the code text, containing @OTP_PIN@"), successSms: z.string().optional(), appealReason: z.string().optional(), description: z.string().optional(), messageFlow: z.string().optional(), samples: z.array(z.string()).optional().describe("2 to 5 example texts"), helpMessage: z.string().optional(), hasLinks: z.boolean().optional(), hasPhone: z.boolean().optional(), privacyPolicyUrl: z.string().optional(), termsUrl: z.string().optional(), optInProof: z.array(z.string()).optional().describe("Library ids, attachment://N or https links to opt-in form screenshots"), editReason: z.string().optional().describe("Twilio: what changed, for the reviewer"), businessName: z.string().optional(), website: z.string().optional(), useCase: z.string().optional(), useCaseSummary: z.string().optional(), messageSample: z.string().optional(), optInType: z.string().optional(), optInWorkflow: z.string().optional(), messageVolume: z.string().optional(), businessType: z.string().optional(), registrationNumber: z.string().optional(), address1: z.string().optional(), city: z.string().optional(), state: z.string().optional(), postalCode: z.string().optional(), contactFirstName: z.string().optional(), contactLastName: z.string().optional(), contactEmail: z.string().optional(), contactPhone: z.string().optional(), additionalInformation: z.string().optional(), confirm: z.boolean().optional(), provider: TEL_PROV },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
   }, wrap(async (a = {}) => { const d = await apiPost('/api/phone/registrations/followup', a); return ok(phLine('sms_registration_followup', d), d); }));
   server.registerTool('manage_live_call', {
     title: "Hang up or transfer a live call",
@@ -18893,7 +18940,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     title: "Update a voice agent",
     description: "Change fields of a voice agent: prompt, firstMessage, voiceId, llm, language, maxDurationSeconds, outcomeFields, successCriteria, name, or any platform field through raw. Only what is passed changes. Free." + VA_NEEDS,
     inputSchema: { agentId: z.string(), provider: z.enum(["vapi", "retell", "elevenlabs", "telnyx"]).optional().describe("only when more than one voice platform is connected"), name: z.string().optional(), prompt: z.string().optional().describe("the instructions the agent follows on every call"), firstMessage: z.string().optional().describe("its first line; empty string = it waits for the caller"), voiceId: z.string().optional().describe("from list_voice_agent_voices"), voiceProvider: z.string().optional().describe("Vapi: the voice's provider, e.g. vapi, 11labs, cartesia, openai"), voiceModel: z.string().optional().describe("the TTS model, e.g. eleven_flash_v2_5 (Retell, ElevenLabs)"), language: z.string().optional().describe("e.g. en-US, es, fr-CA"), llm: z.string().optional().describe("the language model, e.g. gpt-6-luna (the Vapi default for a new agent), claude-haiku-5-5, openai/gpt-6-luna (Vapi provider/model)"), temperature: z.number().optional(), maxDurationSeconds: z.number().optional().describe("longest call in seconds"), endCallMessage: z.string().optional(), voicemailMessage: z.string().optional().describe("what it says on reaching voicemail"), record: z.boolean().optional().describe("record calls (platform default when omitted)"), summary: z.boolean().optional().describe("write a summary after each call"), successCriteria: z.string().optional().describe("what a successful call is; the platform grades each call against it"), outcomeFields: z.array(z.object({ name: z.string(), type: z.enum(["string", "number", "boolean", "enum"]).optional(), description: z.string().optional(), options: z.array(z.string()).optional() })).optional().describe("facts to pull out of every call (e.g. an appointment time as a string), each with a name, a type (string, number, boolean or enum with options) and a description"), raw: z.record(z.string(), z.any()).optional().describe("any field of the platform's own agent body, merged over Hermoso's (Retell: raw.llm for the Retell LLM)") },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
   }, wrap(async (a = {}) => { const d = await apiPost('/api/voice-agents/update', a); return ok(vaLine('update_voice_agent', d), d); }));
   server.registerTool('delete_voice_agent', {
     title: "Delete a voice agent",
@@ -18917,7 +18964,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     title: "Put an agent on a phone number",
     description: "Have a voice agent answer (and place) the calls of a number. number is one of the brand's Twilio or Telnyx numbers (from list_phone_numbers) or a number already on the platform. mode import: the platform takes the number itself (Vapi and ElevenLabs import a Twilio number with the Twilio connection's credentials; a Telnyx number needs credentialId on Vapi; Retell imports over a SIP trunk given terminationUri, sipUsername, sipPassword). mode forward: the number stays on Hermoso's call handling and each call is handed to the agent's SIP address (incoming calls only). Telnyx AI Assistants answer a Telnyx number on the same account. The default is the one the platform supports for that number. If the number's calls go elsewhere, the answer names it and replaceExisting:true takes them over. Free." + VA_NEEDS,
     inputSchema: { agentId: z.string(), number: z.string(), mode: z.enum(["import", "forward"]).optional(), direction: z.enum(["inbound", "outbound", "both"]).optional(), name: z.string().optional(), credentialId: z.string().optional().describe("Vapi: a Telnyx credential made in the Vapi dashboard"), terminationUri: z.string().optional().describe("SIP trunk termination URI (Retell import; ElevenLabs Telnyx outbound)"), sipUsername: z.string().optional(), sipPassword: z.string().optional(), replaceExisting: z.boolean().optional(), provider: z.enum(["vapi", "retell", "elevenlabs", "telnyx"]).optional().describe("only when more than one voice platform is connected") },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
   }, wrap(async (a = {}) => { const d = await apiPost('/api/voice-agents/numbers/attach', a); return ok(vaLine('attach_voice_agent_number', d), d); }));
   server.registerTool('detach_voice_agent_number', {
     title: "Take an agent off a number",
@@ -19023,7 +19070,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     title: 'Answer a calendar invitation',
     description: 'Accept, decline or tentatively accept an invitation on a connected calendar, with an optional comment. The organizer is emailed unless sendResponse:false. Read back after.' + CAL_NEEDS,
     inputSchema: { eventId: z.string(), response: z.enum(['accepted', 'declined', 'tentative']), comment: z.string().optional(), sendResponse: z.boolean().optional(), ...calWho, ...calWhen },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
   }, wrap(async (a = {}) => { const d = await apiPost('/api/calendar/event/rsvp', a); return ok(calLine('respond_to_calendar_event', d), d); }));
   server.registerTool('calendar_free_busy', {
     title: 'Read busy time',
@@ -19115,7 +19162,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     description: "Replace a Mailchimp template's HTML (Mailchimp's update replaces the whole template, so pass the full html), optionally with a new name. The unsubscribe footer is added if the html has none. Free." + MC_NEEDS,
     inputSchema: { templateId: z.string(), html: z.string(), name: z.string().optional() },
     outputSchema: { account: z.string().optional(), template: z.any().optional(), changed: z.array(z.string()).optional(), footerAdded: z.boolean().optional() },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
   }, wrap(async (a) => { const { templateId, ...rest } = a; const d = await apiPost(`/api/mailchimp/templates/${encodeURIComponent(String(templateId || ''))}`, rest); return ok(`Template "${d.template?.name}" (${d.template?.id}) updated: ${(d.changed || []).join(', ')}.${d.footerAdded ? ' The unsubscribe footer Mailchimp requires was added.' : ''}`, d); }));
   server.registerTool('delete_mailchimp_template', {
     title: 'Delete a Mailchimp template',
@@ -19143,7 +19190,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     description: "Edit a Mailchimp campaign that is still a DRAFT: name, subject, previewText, fromName, replyTo, templateId, or its audience / segment. A scheduled one must be unscheduled first (cancel_mailchimp_campaign). Read back with its send checklist. Free." + MC_NEEDS,
     inputSchema: { campaignId: z.string(), name: z.string().optional(), subject: z.string().optional(), previewText: z.string().optional(), fromName: z.string().optional(), replyTo: z.string().optional(), templateId: z.string().optional(), audienceId: z.string().optional(), segmentId: z.string().optional() },
     outputSchema: { account: z.string().optional(), changed: z.array(z.string()).optional(), campaign: z.any().optional() },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
   }, wrap(async (a) => { const { campaignId, ...rest } = a; const d = await apiPost(`/api/mailchimp/campaigns/${encodeURIComponent(String(campaignId || ''))}`, rest); return ok(`Draft "${d.campaign?.title}" updated in Mailchimp: ${(d.changed || []).join(', ')}. Nothing was sent.`, d); }));
   server.registerTool('send_mailchimp_campaign', {
     title: 'Send or schedule a Mailchimp campaign',
@@ -19157,7 +19204,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     description: "Stop a Mailchimp campaign: action 'unschedule' puts a scheduled one back to a draft; 'cancel' stops one that is sending (emails already delivered stay delivered). Without confirm:true nothing changes and you get what would happen. Free." + MC_NEEDS,
     inputSchema: { campaignId: z.string(), action: z.enum(['unschedule', 'cancel']).optional(), confirm: z.boolean().optional() },
     outputSchema: { account: z.string().optional(), dryRun: z.boolean().optional(), campaign: z.any().optional(), note: z.string().optional() },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
   }, wrap(async (a) => { const { campaignId, ...rest } = a; const d = await apiPost(`/api/mailchimp/campaigns/${encodeURIComponent(String(campaignId || ''))}/cancel`, rest); return ok(d.note, d); }));
   server.registerTool('delete_mailchimp_campaign', {
     title: 'Delete a Mailchimp campaign',
@@ -19514,7 +19561,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     description: 'Pause or turn on an Outbrain campaign (level campaign, campaignId) or one promoted link (level promoted_link, promotedLinkId). status active starts spending, so it needs confirm:true (check in with the user first unless they’ve told you to act on your own); paused needs none. Read back. Free.',
     inputSchema: { level: z.enum(['campaign', 'promoted_link']).optional(), campaignId: z.string().optional(), promotedLinkId: z.string().optional(), status: z.enum(['active', 'paused']), confirm: z.boolean().optional() },
     outputSchema: obOut,
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
   }, wrap(async (a) => { const d = await apiPost('/api/outbrain-ads/status', a); return ok(d.note, d); }));
   server.registerTool('delete_outbrain_ads_object', {
     title: 'Archive an Outbrain campaign or delete an unused budget',
@@ -19946,7 +19993,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     description: "Assign a WATI conversation to a teammate (assignTo: their WATI login email) and/or set its status (open, solved, pending, block). Free. Needs WATI connected.",
     inputSchema: { target: z.string().describe('a phone number with its country code (14155552671) or a WATI conversation id (list_wati_conversations)'), assignTo: z.string().optional(), status: z.enum(['open', 'solved', 'pending', 'block']).optional() },
     outputSchema: { ok: z.boolean().optional(), target: z.string().optional(), assignedTo: z.string().optional(), status: z.string().optional() },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
   }, wrap(async (a) => {
     const d = await apiPost('/api/wati/conversation', a);
     return ok(`Done: ${[d.assignedTo ? `assigned to ${d.assignedTo}` : '', d.status ? `status ${d.status}` : ''].filter(Boolean).join(', ')}.`, d);
@@ -20295,7 +20342,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     description: "Switch the AUTOMATIC HubSpot lead sync on or off for this brand: enabled, everyMinutes (a whole number from 15 to 1440; default 60 — anything outside that is refused, not clamped), optional platforms (meta, linkedin, tiktok, x, snapchat, chatgpt, reddit; default every connected one). Each run is sync_leads_to_hubspot reading from the last successful run, so a new lead reaches the CRM within minutes and nothing is ever created twice. If HubSpot is disconnected a run records that and the schedule backs off to once a day — no emails. runNow:true runs the first one straight away. Answers with the stored setting and the armed run, read back. Free. Needs HubSpot connected to switch on.",
     inputSchema: { enabled: z.boolean().describe('true turns the automatic lead sync on; false turns it off'), everyMinutes: z.number().optional().describe('15–1440, default 60'), platforms: z.array(z.enum(['meta', 'linkedin', 'tiktok', 'x', 'snapchat', 'chatgpt', 'reddit'])).optional().describe('omit for every connected one'), runNow: z.boolean().optional().describe('true = run the first sync immediately') },
     outputSchema: { ok: z.boolean().optional(), enabled: z.boolean().optional(), everyMinutes: z.number().optional(), platforms: z.array(z.string()).optional(), nextRunAt: z.string().nullable().optional(), last: z.any().optional(), note: z.string().optional() },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
   }, wrap(async (a) => { const d = await apiPost('/api/hubspot/lead-sync/schedule', a); return ok(d.note, d); }));
   const SF_OBJ = z.enum(['contact', 'lead', 'account', 'opportunity']).describe('contact, lead, account or opportunity');
   const SF_FIELDS = { firstName: z.string().nullable().optional(), lastName: z.string().nullable().optional(), email: z.string().nullable().optional(), phone: z.string().nullable().optional(), title: z.string().nullable().optional(), company: z.string().nullable().optional().describe('lead only'), status: z.string().nullable().optional().describe('lead status'), name: z.string().nullable().optional().describe('account or opportunity name'), website: z.string().nullable().optional(), industry: z.string().nullable().optional(), stage: z.string().nullable().optional().describe('opportunity StageName'), amount: z.number().nullable().optional(), closeDate: z.string().nullable().optional().describe('YYYY-MM-DD'), salesforceAccountId: z.string().nullable().optional().describe('the account (001…) a contact or opportunity belongs to'), salesforceOwnerId: z.string().nullable().optional().describe('a user id from list_salesforce_owners'), leadSource: z.string().nullable().optional(), description: z.string().nullable().optional(), fields: z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()])).optional().describe('any other field by API name, e.g. Industry__c; null clears it on update') };
@@ -20409,7 +20456,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     description: "Emails waiting to be sent later (send_email with sendAt schedules one). action list (default; filter status scheduled, sending, sent, failed or cancelled; limit 1-200; cursor) in send order with counts | get (id: the whole email as it will be sent) | cancel (id: only while it is still scheduled). A sent one shows the id of the send; a failed one says why, and one whose send was interrupted says it is not known whether it went (it is never re-sent on its own). Free.",
     inputSchema: { action: z.enum(['list', 'get', 'cancel']).optional().describe('default list'), id: z.string().optional(), status: z.enum(['scheduled', 'sending', 'sent', 'failed', 'cancelled']).optional(), limit: z.number().optional().describe('1-200, default 50'), cursor: z.string().optional().describe('nextCursor from the last page') },
     outputSchema: { ok: z.boolean().optional(), items: z.array(z.any()).optional(), item: z.any().optional(), counts: z.any().optional(), nextCursor: z.string().optional(), note: z.string().optional() },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   }, wrap(async (a) => { const d = await apiPost('/api/email/scheduled/manage', a); return ok(Array.isArray(d.items) && d.items.length ? `${d.note}\n${d.items.map((x) => `• [${x.id}] ${x.status} ${x.sendAt}: "${x.subject}" to ${x.to.join(', ')}${x.error ? ` (${x.error})` : ''}`).join('\n')}${d.nextCursor ? `\n(more: cursor ${d.nextCursor})` : ''}` : d.note, d); }));
   server.registerTool('manage_email_signatures', {
     title: 'Email signatures',
@@ -20430,7 +20477,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     description: "The address book of the brand's connected Outlook / Microsoft 365 mailbox or Google Contacts account, read live (nothing stored unless imported). provider outlook | google when both are connected. action groups (default: folders; on Google its groups, Other contacts and the directory) | people (q: a name or address, limit 1-50, over contacts, coworkers and people mailed) | contacts (groupId, limit, cursor) | import (groupId, optional tag: saves that group's people with an email or phone into the brand's contacts, tagged). Outlook needs its extended grant, Google needs Google Contacts connected; the reply says how. Free.",
     inputSchema: { action: z.enum(['groups', 'people', 'contacts', 'import']).optional(), q: z.string().optional().describe('people: a name or address'), groupId: z.string().optional().describe('a folder id from action groups; default the main Contacts folder'), tag: z.string().optional().describe('import: the contacts tag (default the folder name)'), limit: z.number().optional(), cursor: z.string().optional(), mailbox: z.string().optional().describe('which Outlook mailbox, when several are connected'), provider: z.enum(['outlook', 'google']).optional() },
     outputSchema: { ok: z.boolean().optional(), mailbox: z.string().optional(), groups: z.array(z.any()).optional(), people: z.array(z.any()).optional(), contacts: z.array(z.any()).optional(), imported: z.number().optional(), nextCursor: z.string().optional(), note: z.string().optional() },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
   }, wrap(async (a) => { const d = await apiPost('/api/contacts/address-book', a); const rows = d.people || d.contacts || d.groups || []; return ok(rows.length && !d.imported ? `${d.note}\n${rows.slice(0, 50).map((x) => `• ${x.name}${x.id && d.groups ? ` [${x.id}]` : ''}${(x.emails || []).length ? ` ${x.emails.join(', ')}` : ''}${(x.phones || []).length ? ` ${x.phones.join(', ')}` : ''}${x.company ? `, ${x.company}` : ''}`).join('\n')}` : d.note, d); }));
   server.registerTool('add_email_leads', {
     title: 'Add leads to the email list',
@@ -20476,7 +20523,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       basisNote: z.string().optional().describe('a short note on that basis, e.g. where the address was published'),
       timeZone: z.string().optional().describe('the lead\'s own time zone, e.g. Europe/Berlin'),
     },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   }, wrap(async (a) => { const d = await apiPost('/api/email/leads/update', a); return ok(d.note, d); }));
   server.registerTool('remove_email_leads', {
     title: 'Remove email leads',
@@ -20597,7 +20644,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       onReply: z.union([z.object({ enroll: z.string().describe('the sequence a person moves to when they reply'), keywords: z.array(z.string()).optional().describe('only replies that mention one of these'), channel: z.enum(['email', 'sms', 'whatsapp', 'instagram', 'facebook', 'imessage']).optional().describe('only replies on this channel') }), z.array(z.object({ enroll: z.string(), keywords: z.array(z.string()).optional(), channel: z.enum(['email', 'sms', 'whatsapp', 'instagram', 'facebook', 'imessage']).optional() }))]).nullable().optional().describe('one rule or a list (first match wins); null removes it'),
       status: z.enum(['active', 'paused']).optional().describe('active (default) or paused'),
     },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
   }, wrap(async (a) => { const d = await apiPost('/api/email/sequences', a); return ok(d.note, d); }));
   server.registerTool('list_email_sequences', {
     title: 'List email sequences and their state',
@@ -20635,14 +20682,14 @@ function buildTools(rawServer, opts = {}, sink = null) {
     title: 'Pause or resume an email sequence',
     description: 'Pause or resume a sequence: id and status "paused" (nothing is sent; every lead keeps its place) or "active" (leads continue from where they were, inside the sending window). Free.',
     inputSchema: { id: z.string().describe('the sequence id'), status: z.enum(['active', 'paused']).describe('paused stops sending; active resumes it') },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
   }, wrap(async (a) => { const d = await apiPost('/api/email/sequences/status', a); return ok(d.note, d); }));
   server.registerTool('stop_email_lead', {
     title: 'Stop the emails to one lead',
    
     description: 'Stop the emails to one lead: lead (email or id) and reason. "replied" = the person answered (a reply noticed on the mailbox stops the lead on its own; use this for one that came another way); "unsubscribed" = they asked to be left alone, so every later send to them is refused; "bounced" = the address does not work; "stopped" = remove them from the sequence named by id (or from every sequence). The first three are written on the lead and end every sequence they are in. Free.',
     inputSchema: { lead: z.string().describe('the lead\'s email address or id'), reason: z.enum(['replied', 'unsubscribed', 'bounced', 'stopped']).describe('why the emails stop'), id: z.string().optional().describe('with reason "stopped": only this sequence') },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   }, wrap(async (a) => { const d = await apiPost('/api/email/sequences/stop-lead', a); return ok(d.note, d); }));
   server.registerTool('delete_email_sequence', {
     title: 'Delete an email sequence',
@@ -20698,7 +20745,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       status: z.enum(['paused', 'active']).optional().describe('paused stops every sequence and send from this address until it is resumed (replies still arrive); active resumes it'),
       autoPauseBounces: z.boolean().optional().describe('mailboxes connected with an app password or their own server details only: false = do not pause this mailbox automatically when too many emails bounce (true by default); refused for a Google or Microsoft sign-in'),
     },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
   }, wrap(async (a) => { const d = await apiPost('/api/email/mailboxes/settings', a); return ok(d.note, d); }));
   server.registerTool('detect_mailbox_settings', {
     title: 'Work out the email settings for an address',
@@ -20728,7 +20775,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       search: z.string().optional().describe('with list: part of an address or domain'),
       confirm: z.boolean().optional().describe('REQUIRED true to remove; without it nothing is removed'),
     },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   }, wrap(async (a) => {
     const d = await apiPost('/api/email/suppressions', a);
     return ok(`${d.note}${Array.isArray(d.entries) && d.entries.length ? `\n${d.entries.map((x) => `• ${x.entry} (${x.scope}): ${x.why}`).join('\n')}` : ''}`, d);
@@ -20754,7 +20801,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       body: z.string().optional().describe('with ONE draft and approve: the edited body'),
       html: z.string().optional().describe('with ONE draft and approve: the edited body as rich text'),
     },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
   }, wrap(async (a) => { const d = await apiPost('/api/email/drafts/review', a); return ok(d.note, d); }));
   server.registerTool('save_email_attachment', {
     title: 'Save a file someone emailed to the Library',
@@ -20775,7 +20822,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       label: z.string().describe('interested, not_interested, out_of_office, wrong_person, unsubscribe, auto_reply, other, or "auto"'),
       resumeAt: z.string().optional().describe('with out_of_office: when the next email may go (YYYY-MM-DD); default the day after the return date in the reply, else a week'),
     },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   }, wrap(async (a) => { const d = await apiPost('/api/email/replies/label', a); return ok(d.note, d); }));
   server.registerTool('email_pipeline', {
     title: 'Email pipeline by reply label',
@@ -20814,7 +20861,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       cc: z.array(z.string()).optional().describe('with send: addresses to copy'),
       bcc: z.array(z.string()).optional().describe('with send: addresses to blind-copy'),
     },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
   }, wrap(async (a) => { const d = await apiPost('/api/email/reply-drafts/review', a); return ok(d.note, d); }));
   server.registerTool('find_lead_facts', {
     title: 'Find a sourced fact for each lead',
@@ -20889,7 +20936,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       sequence: z.string().optional().describe('only replies to this sequence'),
       force: z.boolean().optional().describe('send again even if already in HubSpot'),
     },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
   }, wrap(async (a) => { const d = await apiPost('/api/email/hubspot/sync', a); return ok(d.note, d); }));
   server.registerTool('set_email_reply_settings', {
     title: 'Set what happens with email replies',
@@ -20901,7 +20948,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       hubspot: z.boolean().optional(),
       labelProperty: z.string().optional().describe('internal name of a HubSpot contact property, or ""'),
     },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
   }, wrap(async (a) => { const d = Object.keys(a || {}).length ? await apiPost('/api/email/reply-settings', a) : await apiGet('/api/email/reply-settings', {}); return ok(d.note, d); }));
   server.registerTool('list_email_folders', {
     title: "List the folders in a connected mailbox",
@@ -20968,7 +21015,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       copyTo: z.string().optional().describe("folder to copy into"),
       trash: z.boolean().optional().describe("true = move to the trash"),
     },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
   }, wrap(async (a) => { const d = await apiPost('/api/email/mailbox/update', a); return ok(mailboxToolText('update_email', d), d); }));
   server.registerTool('save_email_draft', {
     title: "Save a draft in the mailbox",
@@ -21110,7 +21157,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     title: 'Change a creator campaign, or set it live, paused, closed or reopened',
     description: 'Change a campaign\'s brief, money (budgetUsd: raise only once live; economics while a draft; an affiliate program\'s commission, recurringMonths, autoApprove and perk too), visibility, usage rights, dates, caps, requirements, hold or sign-up page (page, questions, slug), Everything stays editable while live: a change to pay, the hold or usage rights becomes a new terms version (the answer says who it applies to). Status: active (live: creators can join and submit), paused (no new posts; tracking continues), closed (the join link stops, no new posts or views count, approved earnings stay payable, a pool campaign splits its pool among approved posts by views; a budget is a limit, so nothing is refunded) or reopen (a closed campaign goes live again, or back to draft if it never went live; not possible once a pool share was paid). CLOSE AND REOPEN ARE CONFIRM-GATED: without confirm:true nothing changes and the answer lists exactly what the step does; show the user, then call again with confirm:true. A closed campaign\'s settings are read-only until it is reopened. The budget can go down only to what creators already earned.',
     inputSchema: { campaignId: z.string(), status: z.enum(['active', 'paused', 'closed', 'reopen']).optional(), confirm: z.boolean().optional().describe('required to close or reopen, after the user has seen what it does'), applyToExisting: z.enum(['none', 'offer', 'all']).optional().describe('a live change to pay, hold or usage rights is a new terms version for new joiners; creators who joined: none = keep theirs (default), offer = they may accept, all = move them (pay increases only)'), ...CC_FIELDS },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   }, wrap(async (a) => {
     const { status, campaignId, confirm, ...rest } = a; const notes = []; let d = null;
     if (Object.keys(rest).length) { d = await apiPost('/api/creator-campaigns/update', { campaignId, ...rest }); notes.push(d.note); }
@@ -21150,7 +21197,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     title: 'Get a creator campaign link',
     description: 'Without displayName: a fresh OPEN join link for the campaign (anyone with it can join; making a new one turns the old one off). With displayName (and optional email and accounts): invites ONE creator and returns their PERSONAL link, where they add accounts, submit posts and see earnings; a personal invite skips approval, and a creator with a Hermoso creator portal sees it there. With creators (up to 25, e.g. find_creators results as they come back): a personal link and a ready-to-send message for each; one already in the campaign is skipped by name. HEADLESS SIGN-UP (your own sign-up page): embed:true returns the widget script, an iframe and the public sign-up endpoint; signup { displayName, email, accounts, answers } returns a confirmUrl where the creator agrees and joins (agreements are always the creator\'s own clicks, never sent). Hermoso sends nothing itself (email_campaign_creator emails one when asked).',
     inputSchema: { campaignId: z.string(), creators: z.array(z.object({ displayName: z.string().optional(), name: z.string().optional(), platform: z.string().optional(), handle: z.string().optional(), email: z.string().optional() })).optional().describe('invite several at once, e.g. find_creators rows'), displayName: z.string().optional(), email: z.string().optional(), accounts: z.array(z.object({ platform: z.enum(['tiktok', 'instagram', 'youtube', 'facebook', 'x', 'threads']), handle: z.string() })).optional().describe('the accounts they post from, if you know them'), embed: z.boolean().optional().describe('the widget / iframe / endpoint to put the sign-up on your own site'), signup: z.object({ displayName: z.string(), email: z.string(), accounts: z.array(z.object({ platform: z.string(), handle: z.string() })).optional(), answers: z.record(z.string(), z.any()).optional() }).optional().describe('sign a creator up from your own form: returns the confirmUrl they finish on') },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
   }, wrap(async (a) => {
     if (a.embed) { const d = await apiGet('/api/creator-campaigns/embed', { campaignId: a.campaignId }); return ok(`${d.note}\nWidget: ${d.widget}\nIframe: ${d.iframe}\nEndpoint: POST ${d.endpoint.url} with ${JSON.stringify(d.endpoint.body)} → ${d.endpoint.answers}\nPage: ${d.pageUrl}`, d); }
     if (a.signup) { const d = await apiPost('/api/creator-campaigns/signup', { campaignId: a.campaignId, ...a.signup }); return ok(`${d.note}\nconfirmUrl: ${d.confirmUrl}`, d); }
@@ -21285,13 +21332,13 @@ function buildTools(rawServer, opts = {}, sink = null) {
     title: 'Email a campaign creator their invite or a fresh link',
     description: 'Email ONE campaign creator from Hermoso\'s address, only when the user asks: kind "invite" (the invite with their personal link) or "link" (a fresh personal link; the old one stops working). Needs their email (pass email to add one). At most 3 a day to one creator; one who unsubscribed is refused.',
     inputSchema: { participantId: z.string(), kind: z.enum(['invite', 'link']).optional(), email: z.string().optional() },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
   }, wrap(async (a) => { const d = await apiPost('/api/creator-campaigns/creators/email', a); return ok(d.note, d); }));
   server.registerTool('campaign_drafts', {
     title: 'Review creator drafts before they post',
     description: 'Drafts creators uploaded for approval before posting (a campaign with requireDraftApproval). No action: lists them with file links and comments. With draftId + action: approve, request_changes (comment required; atSecond points at a moment in the video), reject (reason) or comment. The creator sees comments on their link.',
     inputSchema: { campaignId: z.string().optional(), status: z.enum(['pending_review', 'changes_requested', 'approved', 'rejected']).optional(), draftId: z.string().optional(), action: z.enum(['approve', 'request_changes', 'reject', 'comment']).optional(), comment: z.string().optional(), atSecond: z.number().optional() },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
   }, wrap(async (a) => {
     const line = (x) => { const v = x.versions.at(-1); return `• [${x.id}] ${x.status.replace('_', ' ')} · ${x.creator} · version ${v?.n ?? 0}${v ? ` (${v.kind}, ${(v.bytes / 1048576).toFixed(1)} MB${v.deleted ? ', file deleted after 30 days' : v.url ? `, ${v.url}` : ''})` : ''}${x.comments.length ? ` · last comment (${x.comments.at(-1).by}): ${x.comments.at(-1).text.slice(0, 160)}` : ''}`; };
     if (a.action) { const d = await apiPost('/api/creator-campaigns/drafts/review', a); return ok(`${d.note}\n${line(d.draft)}`, d); }
@@ -21301,7 +21348,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     title: 'Review creator product sample requests',
     description: 'Free product samples creators asked for (a campaign offers products with sampleProducts on create_/update_creator_campaign). No action: the requests with each creator\'s shipping address and whether a post is owed (none since approval within sampleContentDueDays); status pending is the queue. With sampleId + action: approve (method ship = you send it yourself; method code = a single-use code on your Shopify store for that one product, previewed without confirm:true), decline (reason, shown to the creator) or ship (trackingUrl, carrier, shown to the creator). The creator is told on their page and by email.',
     inputSchema: { campaignId: z.string().optional(), status: z.enum(['pending', 'approved', 'shipped', 'declined']).optional(), participantId: z.string().optional(), sampleId: z.string().optional(), action: z.enum(['approve', 'decline', 'ship']).optional(), method: z.enum(['ship', 'code']).optional(), reason: z.string().optional(), trackingUrl: z.string().optional(), carrier: z.string().optional(), confirm: z.boolean().optional(), limit: z.number().optional(), offset: z.number().optional() },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
   }, wrap(async (a) => {
     const addr = (v) => [v.name, v.line1, v.line2, [v.city, v.region, v.postalCode].filter(Boolean).join(', '), v.country, v.phone].filter(Boolean).join(', ');
     const line = (x) => `• [${x.id}] ${x.status}${x.contentOwed ? ' · content owed' : ''} · ${x.creator} · ${x.productTitle}${x.variantTitle ? ` (${x.variantTitle})` : ''} · to ${addr(x.shippingAddress || {})}${x.discountCode ? ` · code ${x.discountCode}` : ''}${x.trackingUrl ? ` · tracking ${x.trackingUrl}` : ''}${x.declineReason ? ` · declined: ${x.declineReason}` : ''}`;
@@ -22576,7 +22623,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       confirm: z.boolean().optional().describe('the user said yes. Required for ProfileExpansionEnabled=true, AllowImageAutoRetrieve=true and any AIDetectedContentWatermarkPolicy value'),
     },
     outputSchema: { ok: z.boolean().optional(), accountId: z.string().optional(), changed: z.number().optional(), sent: z.record(z.string()).optional(), unchanged: z.array(z.string()).optional(), readBack: z.record(z.string().nullable()).nullable().optional(), rows: z.array(z.any()).optional(), verified: z.boolean().optional(), note: z.string().optional() },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
   }, wrap(async (a) => { const d = await apiPost('/api/microsoft-ads/account-properties/set', a); return ok(d.note, d); }));
   server.registerTool('list_apple_ads_campaigns', {
     title: 'List Apple Ads campaigns',
@@ -23522,7 +23569,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       clickWindow: z.number().optional(), viewThroughWindow: z.number().optional(), retargetingEnabled: z.boolean().optional(),
     },
     outputSchema: { accountId: z.string().optional(), events: z.array(z.any()).optional(), pixelIds: z.array(z.string()).optional(), event: z.record(z.any()).nullable().optional(), note: z.string().optional() },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
   }, wrap(async (a) => { const d = await apiPost('/api/x-ads/conversion-events', a); return ok(d.note, d); }));
   server.registerTool('send_x_ads_conversions', {
     title: 'Send conversions to X (Conversion API)',
@@ -23820,7 +23867,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
   }));
   server.registerTool('openai_ads_bulk', {
     title: 'ChatGPT Ads bulk create/update job',
-    description: 'Create or update up to 1,000 ChatGPT Ads campaigns, ad groups and ads in ONE asynchronous job — the only way to build a whole tree in one call. It builds CHAT-CARD campaigns only: its campaign.create has no product-feed mode, and OpenAI’s spreadsheet bulk creation of product-feed campaigns and ad groups with auto-generated ad templates is an Ads Manager feature with no API. Build a product-feed campaign with create_openai_ads_campaign (mode product_feed), create_openai_ads_ad_group and an ad whose creative type is the product-ad template instead. Each operation is {operation_id, type, idempotency_key|target_resource_id, input}. Types: campaign.create, campaign.update, ad_group.create, ad_group.update, ad.create, ad.update. FORWARD REFERENCES are the point: set input.campaign_idempotency_key / input.ad_group_idempotency_key to another CREATE operation’s idempotency_key and the child attaches to the parent made in the same job (a key no operation mints is refused here, for free, rather than failing the whole job at OpenAI). EVERYTHING CREATED IS PAUSED and spends nothing — status:"active" on a create is overridden, and an UPDATE that would set "active" is REFUSED BY NAME, because one job could otherwise arm a thousand objects in a single call that no confirmation ever saw; turn things on one at a time with set_openai_ads_status. Use validateOnly:true for a FREE dry run (not update-target existence, image fetching or entity limits, so a validated job can still fail). Returns a jobId — poll it with openai_ads_bulk_job; an operation’s result is only final once the job is completed, partially_failed or failed. LIMITS (OpenAI’s): 1–1000 operations, 16 MiB body, 512 KiB per operation, 10 job creates per 10 s per ad account, budget ≥ 1000000 micros, titles 3–50, bodies ≤100. THE BULK API IS IN LIMITED PREVIEW AND ENABLED PER AD ACCOUNT: a 404 means this account has not been granted it (not a wrong path), and the refusal says so and names the per-object tools that do the same work.',
+    description: 'Create or update up to 1,000 ChatGPT Ads campaigns, ad groups and ads in ONE asynchronous job — the only way to build a whole tree in one call. It builds CHAT-CARD campaigns only: its campaign.create has no product-feed mode, and OpenAI’s spreadsheet bulk creation of product-feed campaigns and ad groups with auto-generated ad templates is an Ads Manager feature with no API. Build a product-feed campaign with create_openai_ads_campaign (mode product_feed), create_openai_ads_ad_group and an ad whose creative type is the product-ad template instead. Each operation is {operation_id, type, idempotency_key|target_resource_id, input}. Types: campaign.create, campaign.update, ad_group.create, ad_group.update, ad.create, ad.update. FORWARD REFERENCES are the point: set input.campaign_idempotency_key / input.ad_group_idempotency_key to another CREATE operation’s idempotency_key and the child attaches to the parent made in the same job (a key no operation mints is refused here, for free, rather than failing the whole job at OpenAI). EVERYTHING CREATED IS PAUSED and spends nothing — status:"active" on a create is overridden, and an UPDATE that would set "active" is REFUSED BY NAME; turn things on one at a time with set_openai_ads_status. Use validateOnly:true for a FREE dry run (not update-target existence, image fetching or entity limits, so a validated job can still fail). Returns a jobId — poll it with openai_ads_bulk_job; an operation’s result is only final once the job is completed, partially_failed or failed. LIMITS (OpenAI’s): 1–1000 operations, 16 MiB body, 512 KiB per operation, 10 job creates per 10 s per ad account, budget ≥ 1000000 micros, titles 3–50, bodies ≤100. THE BULK API IS IN LIMITED PREVIEW AND ENABLED PER AD ACCOUNT: a 404 means this account has not been granted it (not a wrong path), and the refusal says so and names the per-object tools that do the same work.',
     inputSchema: {
       operations: z.array(z.record(z.any())).describe('1–1000 operations: {operation_id, type, idempotency_key (creates) or target_resource_id (updates), input:{…}}'),
       validateOnly: z.boolean().optional().describe('true = FREE dry run; nothing is created or changed'),
@@ -23936,7 +23983,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
   }, wrap(async (a) => { const d = await apiPost('/api/openai-ads/preview', a); return ok(d.note, d); }));
   server.registerTool('send_openai_ads_conversions', {
     title: 'Send server-side conversion events to ChatGPT Ads',
-    description: 'Send conversion events to ChatGPT Ads from a SERVER (the Conversions API). USER MATCHING: pass plaintext email / phone (with country code) / externalId / firstName / lastName and Hermoso hashes them locally, plus raw country / city / region / zip_code and gaid (Android advertising id); each becomes the API’s plural list (emails_sha256, phone_numbers_sha256, …), the first three unique values per list count, and more fields = better matching. This is the only way a conversion that did not happen in the browser — an offline sale, a webhook, a mobile backend, a CRM — is ever counted, and it is the half of the measurement loop that create_openai_ads_pixel and create_openai_ads_conversion_event exist to set up. TWO IDS LOOK ALIKE AND ONLY ONE WORKS: pass `pixelSnippetId`, which is OpenAI’s `pixel_id` and is what create_openai_ads_pixel returns under that name — NOT the `pixelId` (their `clidsrc_…` value), which is the conversion SOURCE id that an event setting takes as sourceIds. THE KEY IS ALSO NOT THE ONE YOU THINK: `apiKey` is the CONVERSIONS API key from create_openai_ads_conversion_api_key, not the Advertiser API key this workspace is connected with — OpenAI return it exactly once so Hermoso holds no copy and it must be passed in. Each event needs an `id` and a `type`, plus `source_url` for a web event; the data SHAPE is fixed by the event type and Hermoso fills it in, and MONEY IS AN INTEGER IN THE CURRENCY’S MINOR UNIT (4250 means $42.50 — sending 42.50 is refused, not rounded). Timestamps must be inside the last 7 days and no more than 10 minutes ahead. ONE BAD EVENT FAILS THE WHOLE BATCH of up to 1,000, so Hermoso validates locally first and names the offending event and field instead of letting OpenAI discard all of them. Use validateOnly:true for a free dry run that VALIDATES AND SAVES NOTHING — never tell a user a validate-only run was measured. If the browser pixel and the server both send the same conversion, give them the SAME id so OpenAI deduplicates it. Free — costs no credits.',
+    description: 'Send conversion events to ChatGPT Ads from a SERVER (the Conversions API). USER MATCHING: pass plaintext email / phone (with country code) / externalId / firstName / lastName and Hermoso hashes them locally, plus raw country / city / region / zip_code and gaid (Android advertising id); each becomes the API’s plural list (emails_sha256, phone_numbers_sha256, …), the first three unique values per list count, and more fields = better matching. This is the only way a conversion that did not happen in the browser — an offline sale, a webhook, a mobile backend, a CRM — is ever counted. TWO IDS LOOK ALIKE AND ONLY ONE WORKS: pass `pixelSnippetId`, which is OpenAI’s `pixel_id` and is what create_openai_ads_pixel returns under that name — NOT the `pixelId` (their `clidsrc_…` value), which is the conversion SOURCE id that an event setting takes as sourceIds. THE KEY IS ALSO NOT THE ONE YOU THINK: `apiKey` is the CONVERSIONS API key from create_openai_ads_conversion_api_key, not the Advertiser API key this workspace is connected with — OpenAI return it exactly once so Hermoso holds no copy and it must be passed in. Each event needs an `id` and a `type`, plus `source_url` for a web event; the data SHAPE is fixed by the event type and Hermoso fills it in, and MONEY IS AN INTEGER IN THE CURRENCY’S MINOR UNIT (4250 means $42.50 — sending 42.50 is refused, not rounded). Timestamps must be inside the last 7 days and no more than 10 minutes ahead. ONE BAD EVENT FAILS THE WHOLE BATCH of up to 1,000, so Hermoso validates locally first and names the offending event and field instead of letting OpenAI discard all of them. Use validateOnly:true for a free dry run that VALIDATES AND SAVES NOTHING — never tell a user a validate-only run was measured. If the browser pixel and the server both send the same conversion, give them the SAME id so OpenAI deduplicates it. Free — costs no credits.',
     inputSchema: {
       pixelSnippetId: z.string().describe('OpenAI’s pixel_id — create_openai_ads_pixel returns it as pixelSnippetId. NOT the clidsrc_… pixelId, which is the conversion source id.'),
       apiKey: z.string().describe('the Conversions API key (create_openai_ads_conversion_api_key) — NOT the Advertiser API key the connector stores'),
@@ -24148,7 +24195,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
   }, wrap(async (a) => oaiNote(await apiPost('/api/openai-ads/daily-spend-limit/delete', a))));
   server.registerTool('set_openai_ads_negative_keywords', {
     title: 'Set ChatGPT Ads account negative keywords', description: 'CURRENTLY UNAVAILABLE: OpenAI no longer serves account-level negative keywords. The API answers "Invalid URL" and the endpoint is no longer in the published ChatGPT Ads spec, so nothing can be set through Hermoso or any other API client. Tell the user that plainly instead of retrying. When it did work it REPLACED the whole account list, and the API never offered a way to read the current one.',
-    inputSchema: { keywords: z.array(z.string()).describe('negative keywords; currently unavailable because OpenAI no longer serves this endpoint') }, annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
+    inputSchema: { keywords: z.array(z.string()).describe('negative keywords; currently unavailable because OpenAI no longer serves this endpoint') }, annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
   }, wrap(async (a) => oaiNote(await apiPost('/api/openai-ads/negative-keywords', a))));
   server.registerTool('list_openai_ads_feeds', {
     title: 'List ChatGPT Ads product feeds', description: 'The PRODUCT FEEDS on this ChatGPT Ads account (id, name, countries, currencies, the count of ingested products eligible for ads, the item count, and campaign count). A product-feed campaign (mode product_feed) advertises products from one of these; products load by SFTP (set_openai_ads_feed_sftp). inventoryType "hotel" lists Hotel property feeds instead (an OpenAI pilot; other accounts are refused). Read-only, 0 credits.',
@@ -26053,7 +26100,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       username: z.string().optional().describe('normally resolved from the authorization itself'),
     },
     outputSchema: { action: z.string().optional(), username: z.string().optional(), requested: z.array(z.string()).optional(), enabled: z.array(z.any()).optional(), hashtag: z.string().optional(), verified: z.boolean().optional(), note: z.string().optional() },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
   }, wrap(async (a) => {
     const d = await apiPost('/api/tiktok-account/brand-hashtags', a);
     return ok(d.note || `${d.action} applied for @${d.username}.`, d);
@@ -26165,7 +26212,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
 
   server.registerTool('create_tiktok_smart_campaign', {
     title: 'Create a TikTok Smart+ campaign (forced paused)',
-    description: 'Create an UPGRADED SMART+ campaign — TikTok’s automated campaign type, where TikTok picks the audience, placements and creative combinations for you. It is what a customer means by "smart campaign", "automated campaign", "performance max" or "Smart+" on TikTok. CREATED PAUSED WITH NO OVERRIDE, exactly like the classic lane and for the same reason: TikTok creates ENABLED by default, so an omitted status would ship something that serves on the next auction. It spends nothing until set_tiktok_smart_status(confirm:true). SMART+ TAKES A SHORTER OBJECTIVE LIST THAN A CLASSIC CAMPAIGN — APP_PROMOTION, WEB_CONVERSIONS, LEAD_GENERATION and nothing else — and a value TikTok accepts on the classic endpoint can still be refused here, at the ad group, after the campaign exists; that is refused up front instead. CATALOG ADS: set catalogEnabled and catalogType (ECOMMERCE for a commerce catalog; GENERIC for itemized NON-commerce inventories; TRAVEL_ENTERTAINMENT for hotels, flights and destinations, on WEB_CONVERSIONS or, since TikTok added App Travel Catalog Ads on 2026-11-06, on APP_PROMOTION). There is no PRODUCT catalog type.',
+    description: 'Create an UPGRADED SMART+ campaign — TikTok’s automated campaign type, where TikTok picks the audience, placements and creative combinations for you. Also called "smart campaign", "automated campaign" or "performance max" on TikTok. CREATED PAUSED WITH NO OVERRIDE: it spends nothing until set_tiktok_smart_status(confirm:true). SMART+ TAKES A SHORTER OBJECTIVE LIST THAN A CLASSIC CAMPAIGN: APP_PROMOTION, WEB_CONVERSIONS, LEAD_GENERATION and nothing else. CATALOG ADS: set catalogEnabled and catalogType (ECOMMERCE for a commerce catalog; GENERIC for itemized NON-commerce inventories; TRAVEL_ENTERTAINMENT for hotels, flights and destinations, on WEB_CONVERSIONS or APP_PROMOTION). There is no PRODUCT catalog type.',
     inputSchema: {
       name: z.string().optional().describe('campaign name; omit to use the ad account naming pattern (get_ad_account_conventions)'),
       objective: z.enum(['APP_PROMOTION', 'WEB_CONVERSIONS', 'LEAD_GENERATION']).describe('Smart+ supports these three ONLY'),
@@ -26189,7 +26236,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
 
   server.registerTool('create_tiktok_smart_ad_group', {
     title: 'Create a TikTok Smart+ ad group (forced paused)',
-    description: 'Add an ad group to a Smart+ campaign — the level holding the targeting, budget, schedule and bidding. TikTok requires NINE fields together here and reports only the FIRST one it hits per request, so every absentee is named at once rather than one per round trip. Created PAUSED; it has no ads until you add one.',
+    description: 'Add an ad group to a Smart+ campaign — the level holding the targeting, budget, schedule and bidding. Missing required fields are all named at once. Created PAUSED; it has no ads until you add one.',
     inputSchema: {
       campaignId: z.string().describe('from create_tiktok_smart_campaign'),
       name: z.string().optional().describe('ad group name; omit to use the ad account naming pattern (get_ad_account_conventions)'),
@@ -26197,7 +26244,9 @@ function buildTools(rawServer, opts = {}, sink = null) {
       optimizationGoal: z.enum(['CLICK', 'INSTALL', 'IN_APP_EVENT', 'VALUE', 'CONVERT', 'TRAFFIC_LANDING_PAGE_VIEW', 'CONVERSATION', 'LEAD_GENERATION']).describe('what the ad group optimizes for, e.g. CLICK, CONVERT or VALUE; must fit promotionType'),
       bidType: z.enum(['BID_TYPE_NO_BID', 'BID_TYPE_CUSTOM']).describe('BID_TYPE_NO_BID (automatic bidding) or BID_TYPE_CUSTOM (cost cap, needs bid)'),
       billingEvent: z.enum(['OCPM', 'CPC']).describe('OCPM (optimized CPM) or CPC'),
-      targeting: z.record(z.any()).describe('targeting_spec object — what it accepts varies with TikTok’s targeting_optimization_mode'),
+      targeting: z.record(z.any()).describe('locationIds plus the fields update_tiktok_smart_ad_group takes (ageGroups, gender, audienceIds …), appTargetingType (PROSPECT | RETARGETING, catalog ads), appInstallStatus (NOT_INSTALLED = only people without the app, catalog app ads), or TikTok’s targeting_spec names'),
+      targetingOptimizationMode: z.enum(['AUTOMATIC', 'MANUAL']).optional().describe('AUTOMATIC (default) uses only location, language, minimum age, OS and exclusions; MANUAL uses them all'),
+      suggestionAudienceEnabled: z.boolean().optional().describe('AUTOMATIC: take the rest as suggestions'),
       scheduleType: z.enum(['SCHEDULE_FROM_NOW', 'SCHEDULE_START_END']).describe('SCHEDULE_FROM_NOW (starts now) or SCHEDULE_START_END (needs scheduleEndTime)'),
       scheduleStartTime: z.string().describe('YYYY-MM-DD HH:MM:SS in the advertiser timezone'),
       scheduleEndTime: z.string().optional().describe('YYYY-MM-DD HH:MM:SS end in the advertiser timezone; needed for SCHEDULE_START_END'),
@@ -26235,11 +26284,11 @@ function buildTools(rawServer, opts = {}, sink = null) {
 
   server.registerTool('create_tiktok_smart_ad', {
     title: 'Create a TikTok Smart+ ad (forced paused)',
-    description: 'Add the creative to a Smart+ ad group. Smart+ combines the materials you give it rather than running one fixed cut, so this is where the videos and copy go. Created PAUSED. If TikTok accepts the request but returns no ad id, the reply says nothing is confirmed to exist rather than claiming success — check Ads Manager before retrying, or a second call can create a twin.',
+    description: 'Add the creative to a Smart+ ad group. Smart+ combines the videos and copy you give it. Created PAUSED. If TikTok returns no ad id, the reply says so: check Ads Manager before retrying, or a second call can create a twin.',
     inputSchema: {
       adGroupId: z.string().describe('from create_tiktok_smart_ad_group'),
       name: z.string().optional().describe('ad name; "" lets TikTok name it after the ad id; omit to use the ad account naming pattern (get_ad_account_conventions)'),
-      creatives: z.array(z.record(z.any())).optional().describe('up to 50 TikTok creative_info objects: {ad_format: "SINGLE_VIDEO" | "CAROUSEL_ADS", video_info: {video_id}, image_info: [{web_uri}], tiktok_item_id, identity_type, identity_id}. Ids come from upload_tiktok_ads_creative and list_tiktok_ads_identities'),
+      creatives: z.array(z.record(z.any())).optional().describe('up to 50 TikTok creative_info objects: {ad_format: "SINGLE_VIDEO" | "CAROUSEL_ADS" | "CATALOG_CAROUSEL" | "CATALOG_VIDEO_CAROUSEL", video_info: {video_id}, image_info: [{web_uri}], tiktok_item_id, identity_type, identity_id, media_tag}. Ids come from upload_tiktok_ads_creative and list_tiktok_ads_identities'),
       adTexts: z.array(z.string()).optional().describe('up to 5 ad texts; required unless every creative is a tiktok_item_id Spark post'),
       landingPageUrl: z.string().optional().describe('the destination URL'),
       callToActions: z.array(z.string()).optional().describe('up to 3 TikTok call-to-action enums, e.g. LEARN_MORE, SHOP_NOW'),
@@ -26253,7 +26302,9 @@ function buildTools(rawServer, opts = {}, sink = null) {
       productSetId: z.string().optional().describe('with PRODUCT_SET'),
       productIds: z.array(z.string()).optional().describe('CUSTOMIZED_PRODUCTS, max 20, single-country catalog'),
       skuIds: z.array(z.string()).optional().describe('CUSTOMIZED_PRODUCTS, max 20, multi-country catalog'),
-      catalogCarouselSettings: z.array(z.enum(['IMAGE_CAROUSEL', 'COLLAGE_CAROUSEL', 'SINGLE_IMAGE'])).optional().describe('e-commerce catalog image format; COLLAGE_CAROUSEL needs 8+ products'),
+      catalogCarouselSettings: z.array(z.enum(['IMAGE_CAROUSEL', 'COLLAGE_CAROUSEL', 'SINGLE_IMAGE', 'VIDEO_CAROUSEL'])).optional().describe('COLLAGE_CAROUSEL needs 8+ products; VIDEO_CAROUSEL (Streaming Ads, allowlist-only) needs a CATALOG_VIDEO_CAROUSEL creative and 2+ products with video'),
+      autoAddNewAssets: z.boolean().optional().describe('may TikTok generate and add creatives while the ad runs (website Sales, lead form, Messenger, WhatsApp ads); omitted = the ad account’s default'),
+      autoAddRule: z.record(z.any()).optional().describe('app and lead campaigns, instead of autoAddNewAssets: {ownContent, creatorContent, aiGenerated: each add | review | off, excludeCreators: [{identityType, identityId}], excludePostTexts, excludeCreatedFrom, excludeCreatedTo}: what TikTok may add later; review = once approved there'),
       endCards: z.array(z.object({ imageId: z.string().optional(), htmlUrl: z.string().optional(), fileName: z.string().optional() })).optional().describe('end cards Hermoso creates and attaches (the screen after the ad, TikTok Ad Network ads; using them is allowlist-only): each {imageId} (9:16 image from upload_tiktok_ads_creative) or {htmlUrl} (self-contained .html, up to 5 MB). Not with interactiveAddOnCardId / travelCard'),
       endCardIds: z.array(z.string()).optional().describe('existing end cards (endCardIds from an earlier reply); 10 at most with endCards'),
       advertiserId: z.string().optional().describe('TikTok ad account id from list_tiktok_ads_accounts; omit when only one account is shared with this profile'),
@@ -26348,7 +26399,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       excludeCreators: z.array(z.object({ identityType: z.enum(['AUTH_CODE', 'TT_USER', 'BC_AUTH_TT']), identityId: z.string(), identityAuthorizedBcId: z.string().optional() })).optional().describe('creator accounts to leave out, up to 500'),
       excludePostTexts: z.array(z.string()).optional().describe('leave out posts containing these texts'),
       excludeCreatedFrom: z.string().optional().describe('ISO-8601; with excludeCreatedTo leaves out content created in between'),
-      excludeCreatedTo: z.string().optional().describe('ISO-8601'),
+      excludeCreatedTo: z.string().optional(),
       landingPageUrl: z.string().optional().describe('one landing page URL'),
       pageIds: z.array(z.string()).optional().describe('up to 3 TikTok page ids'),
       previews: z.boolean().optional().describe('true adds cover and play links when TikTok has them'),
@@ -26452,7 +26503,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
   const spScale = z.object({ targetCpa: z.number().describe('the cost per result to stay within (TikTok: greater than 0, below 1,500 USD, below budget + increaseBudget)'), increaseBudget: z.number().describe('how much the daily budget may rise above the budget') });
   server.registerTool('update_tiktok_smart_campaign', {
     title: 'Edit a Smart+ campaign',
-    description: 'Edit an existing TikTok Upgraded Smart+ campaign: name, budget, automatic budget increase (budgetAutoAdjustStrategy AUTO_BUDGET_INCREASE for goal-based increase, SCALE_BUDGET for safe budget increase with scaleBudgetSetting, or UNSET to switch it off; TikTok will not switch directly between the two increases, and the budget mode it requires is set for you), excludedAudienceIds on an ACQUIRE_NEW_CUSTOMERS campaign, isPromotionalCampaign (App Install campaigns) and poNumber. Both budget increases are allowlist-only at TikTok; a refusal says so in TikTok’s words. Anything that RAISES spend (a higher budget or bid cap, an automatic increase switched on or loosened, a lower ROAS floor, a value rule set) needs confirm:true even while the object is paused, and any edit to a switched-ON object needs it too: check in with the user first (show the change) unless they’ve told you to act on your own. Planned against TikTok’s own stored row, then READ BACK: the summary names any change TikTok does not yet show. Free.',
+    description: 'Edit an existing TikTok Upgraded Smart+ campaign: name, budget, automatic budget increase (budgetAutoAdjustStrategy AUTO_BUDGET_INCREASE goal-based, SCALE_BUDGET safe increase with scaleBudgetSetting, UNSET off; TikTok will not switch directly between the two), excludedAudienceIds on an ACQUIRE_NEW_CUSTOMERS campaign, isPromotionalCampaign (App Install campaigns) and poNumber. Both increases are allowlist-only at TikTok. Anything that RAISES spend (a higher budget or bid cap, an automatic increase, a lower ROAS floor, a value rule set) needs confirm:true even while paused, and so does any edit to a switched-ON object: check in with the user first (show the change) unless they’ve told you to act on your own. READ BACK from TikTok: the summary names any change TikTok does not yet show. Free.',
     inputSchema: {
       campaignId: z.string().describe('the Smart+ campaign id, from list_tiktok_smart_campaigns'),
       name: z.string().optional().describe('new campaign name, up to 512 characters, no emoji'),
@@ -26472,13 +26523,13 @@ function buildTools(rawServer, opts = {}, sink = null) {
 
   server.registerTool('update_tiktok_smart_ad_group', {
     title: 'Edit a Smart+ ad group',
-    description: 'Edit an existing TikTok Upgraded Smart+ ad group: name; targeting (targetingOptimizationMode AUTOMATIC or MANUAL, suggestionAudienceEnabled, and targeting with only the fields to change; everything else is kept from TikTok’s stored targeting, and a field the targeting mode would silently ignore is refused by name); bid (move an existing Cost Cap; TikTok applies it to every ad group in the campaign) and roasBid; valueRuleSetId; schedule and dayparting; comment, organic comment and sharing switches; search keywords on a Search Ads campaign; HFSS flags; and, when the campaign has budget optimisation OFF, budget and automatic budget increase (AUTO_BUDGET_INCREASE, SCALE_BUDGET safe budget increase, UNSET). Bid type, optimization goal, billing event and placements are fixed at creation. Anything that RAISES spend (a higher budget or bid cap, an automatic increase switched on or loosened, a lower ROAS floor, a value rule set) needs confirm:true even while the object is paused, and any edit to a switched-ON object needs it too: check in with the user first (show the change) unless they’ve told you to act on your own. Planned against TikTok’s own stored row, then READ BACK: the summary names any change TikTok does not yet show. Free.',
+    description: 'Edit an existing TikTok Upgraded Smart+ ad group: name; targeting (only the fields to change; the rest is kept, and a field the targeting mode would ignore is refused by name); bid (move an existing Cost Cap; TikTok applies it to every ad group in the campaign) and roasBid; valueRuleSetId; schedule and dayparting; comment and sharing switches; search keywords; HFSS flags; and, when the campaign has budget optimisation OFF, budget and automatic budget increase. Bid type, goal, billing event and placements are fixed at creation. Anything that RAISES spend (a higher budget or bid cap, an automatic increase, a lower ROAS floor, a value rule set) needs confirm:true even while paused, and so does any edit to a switched-ON object: check in with the user first (show the change) unless they’ve told you to act on your own. READ BACK from TikTok: the summary names any change TikTok does not yet show. Free.',
     inputSchema: {
       adGroupId: z.string().describe('the Smart+ ad group id, from list_tiktok_smart_campaigns with level adgroup'),
       name: z.string().optional().describe('new ad group name, up to 512 characters, no emoji'),
       targetingOptimizationMode: z.enum(['AUTOMATIC', 'MANUAL']).optional().describe('AUTOMATIC lets TikTok find the audience; MANUAL is custom targeting'),
       suggestionAudienceEnabled: z.boolean().optional().describe('AUTOMATIC only: age, gender, audiences, interests and behaviours become suggestions'),
-      targeting: z.record(z.any()).optional().describe('only the fields to change: locationIds, zipcodeIds, ageGroups (AGE_18_24 …), gender (GENDER_FEMALE | GENDER_MALE | GENDER_UNLIMITED), languages, spcAudienceAge (OVER_EIGHTEEN …), operatingSystems (one of ANDROID | IOS), audienceIds, excludedAudienceIds, interestCategoryIds, interestKeywordIds, purchaseIntentionKeywordIds, actions, smartInterestBehaviorEnabled, smartAudienceEnabled, spendingPower, householdIncome, minAndroidVersion, minIosVersion, deviceModelIds, networkTypes, carrierIds, ispIds, devicePriceRanges, savedAudienceId, blockedPangleAppIds; ids from search_tiktok_ads_targeting'),
+      targeting: z.record(z.any()).optional().describe('only the fields to change: locationIds, zipcodeIds, ageGroups (AGE_18_24 …), gender (GENDER_FEMALE | GENDER_MALE | GENDER_UNLIMITED), languages, spcAudienceAge (OVER_EIGHTEEN …), operatingSystems (one of ANDROID | IOS), audienceIds, excludedAudienceIds, interestCategoryIds, interestKeywordIds, purchaseIntentionKeywordIds, actions, smartInterestBehaviorEnabled, smartAudienceEnabled, spendingPower, householdIncome, minAndroidVersion, minIosVersion, deviceModelIds, networkTypes, carrierIds, ispIds, devicePriceRanges, savedAudienceId, blockedPangleAppIds, appInstallStatus (ALL | NOT_INSTALLED); ids from search_tiktok_ads_targeting'),
       bid: z.number().optional().describe('new Cost Cap amount (the ad group must already bid BID_TYPE_CUSTOM); below the budget'),
       roasBid: z.number().optional().describe('new minimum ROAS, 0.01 to 1000, on a VO_MIN_ROAS ad group'),
       valueRuleSetId: z.string().optional().describe('attach a value rule set (manage_tiktok_smart_value_rules); it can raise bids'),
@@ -26493,11 +26544,11 @@ function buildTools(rawServer, opts = {}, sink = null) {
       searchKeywords: z.array(z.object({ keyword: z.string(), matchType: z.enum(['PRECISE_WORD', 'PHRASE_WORD', 'BROAD_WORD']) })).optional().describe('Search Ads campaigns only: the keyword list, up to 1,000; changed keywords go back into review'),
       isHfss: z.boolean().optional().describe('MANUAL targeting: promotes a high fat, salt or sugar product'),
       isLhfCompliance: z.boolean().optional().describe('required true for a UK-targeted HFSS ad group'),
-      budget: z.number().optional().describe('new ad group budget; only when the campaign has budget optimisation OFF'),
-      budgetAutoAdjustStrategy: z.enum(['AUTO_BUDGET_INCREASE', 'SCALE_BUDGET', 'UNSET']).optional().describe('automatic budget increase; only when the campaign has budget optimisation OFF'),
+      budget: z.number().optional().describe('new ad group budget'),
+      budgetAutoAdjustStrategy: z.enum(['AUTO_BUDGET_INCREASE', 'SCALE_BUDGET', 'UNSET']).optional().describe('AUTO_BUDGET_INCREASE goal-based, SCALE_BUDGET safe increase, UNSET off'),
       scaleBudgetSetting: spScale.optional().describe('required to switch SCALE_BUDGET on'),
-      budgetMode: z.enum(['BUDGET_MODE_DYNAMIC_DAILY_BUDGET', 'BUDGET_MODE_DAY']).optional().describe('only together with budgetAutoAdjustStrategy; omit to have it set for you'),
-      confirm: z.boolean().optional().describe('required when the edit raises spend, or the ad group is switched on'),
+      budgetMode: z.enum(['BUDGET_MODE_DYNAMIC_DAILY_BUDGET', 'BUDGET_MODE_DAY']).optional().describe('with budgetAutoAdjustStrategy; omit to have it set for you'),
+      confirm: z.boolean().optional().describe('required when the edit raises spend, or the ad group is on'),
       advertiserId: z.string().optional().describe('TikTok ad account id from list_tiktok_ads_accounts; omit when only one account is shared with this profile'),
     },
     outputSchema: { summary: z.string().optional(), verified: z.boolean().optional(), raisesSpend: z.boolean().optional() },
@@ -26506,7 +26557,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
 
   server.registerTool('update_tiktok_smart_ad', {
     title: 'Edit a Smart+ ad',
-    description: 'Edit an existing TikTok Upgraded Smart+ ad: name, creatives, ad text, calls to action, landing page, disclaimer, interactive add-on card, end cards, playables, Instant Form pages, deeplink, custom product page, catalog product selection, catalog image format, URL parameters and other ad_configuration fields. TikTok replaces the creative list whole, so pass creatives as the full new list ({adMaterialId} keeps an existing one, a creative_info object adds one), or use addCreatives / removeAdMaterialIds; creatives you do not mention are kept by their material id, so their delivery history survives. Edited parts go back into TikTok review. An ad edit does not change spend, but any edit to a switched-ON ad needs confirm:true: check in with the user first unless they’ve told you to act on your own. Planned against TikTok’s own stored ad, then READ BACK: the summary names any change TikTok does not yet show. Free.',
+    description: 'Edit an existing TikTok Upgraded Smart+ ad: name, creatives, ad text, calls to action, links, disclaimer, cards, playables, Instant Form pages, catalog options, automatic creative additions, URL parameters and other ad_configuration fields. Pass creatives as the full new list ({adMaterialId} keeps an existing one, a creative_info object adds one), or use addCreatives / removeAdMaterialIds; creatives you do not mention are kept with their delivery history. Edited parts go back into TikTok review. An ad edit does not change spend, but any edit to a switched-ON ad needs confirm:true: check in with the user first unless they’ve told you to act on your own. READ BACK from TikTok: the summary names any change TikTok does not yet show. Free.',
     inputSchema: {
       smartPlusAdId: z.string().describe('the Smart+ ad id, from create_tiktok_smart_ad or list_tiktok_smart_ad_creatives'),
       name: z.string().optional().describe('new ad name, up to 512 characters, no emoji'),
@@ -26529,7 +26580,9 @@ function buildTools(rawServer, opts = {}, sink = null) {
       productSetId: z.string().optional().describe('with PRODUCT_SET'),
       productIds: z.array(z.string()).optional().describe('with CUSTOMIZED_PRODUCTS, single-country catalog, up to 20'),
       skuIds: z.array(z.string()).optional().describe('with CUSTOMIZED_PRODUCTS, multi-country catalog, up to 20'),
-      catalogCarouselSettings: z.array(z.enum(['IMAGE_CAROUSEL', 'COLLAGE_CAROUSEL', 'SINGLE_IMAGE'])).optional().describe('catalog image formats'),
+      catalogCarouselSettings: z.array(z.enum(['IMAGE_CAROUSEL', 'COLLAGE_CAROUSEL', 'SINGLE_IMAGE', 'VIDEO_CAROUSEL'])).optional().describe('as on create'),
+      autoAddNewAssets: z.boolean().optional().describe('may TikTok add new creatives while the ad runs'),
+      autoAddRule: z.record(z.any()).optional().describe('as on create; groups not named are kept'),
       utmParams: z.array(z.object({ key: z.string(), value: z.string() })).optional().describe('URL parameters, up to 14; WEB_CONVERSIONS campaigns'),
       adConfiguration: z.record(z.any()).optional().describe('other TikTok ad_configuration fields to change; the rest of the stored configuration is kept'),
       confirm: z.boolean().optional().describe('required when the ad is switched on'),
@@ -27755,7 +27808,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       confirmScope: z.string().optional().describe('required in the same case — the scopeToken from list_tiktok_ads_rules'),
     },
     outputSchema: { advertiserId: z.string().optional(), ruleId: z.string().optional(), bindType: z.string().optional(), dimension: z.string().optional(), dimensionIds: z.array(z.string()).optional(), rule: z.any().optional(), verified: z.boolean().optional(), note: z.string().optional() },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
   }, wrap(async (a) => {
     const d = await apiPost('/api/tiktok-ads/rule-bind', a);
     return ok(d.note, d);
@@ -29915,7 +29968,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       leadType: z.enum(['SPONSORED', 'COMPANY', 'EVENT', 'ORGANIZATION_PRODUCT']).optional().describe('defaults by owner: SPONSORED for an ad account, COMPANY for a Page'),
     },
     outputSchema: { ok: z.boolean().optional(), id: z.string().nullable().optional(), receiver: z.string().optional(), forwardTo: z.string().nullable().optional(), verified: z.boolean().optional(), note: z.string().optional() },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
   }, wrap(async (a) => { const d = await apiPost('/api/linkedin/lead-subscription', a); return ok(d.note, d); }));
 
   server.registerTool('list_linkedin_lead_events', {
@@ -31711,7 +31764,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     title: 'Compose an edit (timeline)',
     description: "Compose ANY edit or transition yourself; there is no preset list. Segments on an output timeline (later ones drawn on top; overlapping ones ARE the transition), each animated by keyframes (scale, x, y, rotate, opacity, blur, mblur, exposure, speed ramps, holds, reverse), plus your own HTML overlays and masks, compiled server-side into one render. Whip pan, zoom through, push, spin, slow motion, freeze frame, J-cut / L-cut, wipes, split screen, picture in picture: all composed from the fields. Local render at the flat post_edit price (~2 credits, overlays included); a `generate` segment (a paid generated transition shot) only when the user explicitly asks. "
       + "SOURCES: src is 'this' (videoUrl), a Library / render URL, a direct file or a PUBLIC TikTok / Reel / Facebook / X post link (a YouTube link is refused up front, free: YouTube does not let us download videos, so upload the file). in/out are SOURCE seconds, at is OUTPUT: [{in:1,out:3},{in:3,reframe:1.3}] punches in at output 2s; out:'payoff' cuts just before a hook's payoff. Every seam is matched automatically (grade, level, grain). Present the render as it came back: never review, critique or re-run it on your own. review:true (only when the user asks for a check of the transitions) adds a vision REVIEW of each seam (about 2 credits) plus the seam frames; share it and let the user decide on a re-run. video_frames shows exact frames free: look before you cut. Follow-ups ('cut earlier', 'whip pan instead') re-run with the same sources and the one change. Refusals are free and name the field. "
-      + "READ THE MANUAL FIRST: call get_skill('hermoso-edit-timeline') before composing. It holds the transition recipes with their exact keyframes (whip pan, zoom through, push, spin, speed ramp, freeze, wipes, split screen), how to link two unrelated clips with a match cut, the viral-hook-plus-product method, audio payoff and L/J-cut rules, and the pro-not-iMovie checklist.",
+      + "READ THE MANUAL FIRST: call get_skill('hermoso-edit-timeline') before composing. It holds the transition recipes with their exact keyframes, how to link two unrelated clips with a match cut, the viral-hook-plus-product method, audio payoff and L/J-cut rules, and the pro-not-iMovie checklist.",
     inputSchema: {
       videoUrl: z.string().optional().describe("the video 'this' refers to (optional when every segment names its own src)"),
       segments: z.array(z.object({
@@ -32262,7 +32315,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       speak: z.string().optional().describe('A PERSON SAYING THESE EXACT WORDS TO CAMERA — the default for any "make my photo talk" / spokesperson / talk-to-camera ask. Pass with `creator` or a portrait as `refImage`: the video model films them saying it in their own voice, matched to who they are, and the length follows the words (leave durationSeconds out). `prompt` is then the staging (e.g. "natural", "walking in a park"). Real footage, not an animated photo; generate_avatar is the animated-photo look, only when asked for by name'),
       creator: z.string().optional().describe('STAR A SAVED CREATOR in this clip — their id from list_creators, or the name you know them by, or a PRESET AI creator from list_creators presets (exact name or id; free, no generation). Their saved portrait rides first among the references as the on-camera person, with their saved consent, exactly as render_ad casts them; a real person saved from a photo keeps their real face on camera. An unknown name is refused by name, nothing charged.'),
       angles: z.boolean().optional().describe('OFF BY DEFAULT, only when asked: with `creator`, also send their saved extra views (pose plates, up to 2) beside the portrait. A test showed no visible gain, and each view adds ~25 s before the render starts. Skipped when the face library is busy; the render always goes ahead on the portrait.'),
-      refImages: z.array(z.string()).optional().describe('images (paths or URLs) that must all appear, up to `refs.max` (one-image models: the first); with `refs.promptAddressed`, name them Image 1, Image 2… in order. minimax-h3-max-ref takes 9 and keeps each as a reference, not a first frame.'),
+      refImages: z.array(z.string()).optional().describe('images (paths or URLs) that must all appear, up to `refs.max` (one-image models: the first); with `refs.promptAddressed`, name them Image 1, Image 2… in order. With `refImage` as well, that frame is Image 1 and these follow it: kling-4, kling-4-flash and minimax-h3-max-ref open exactly on the frame and keep the others as references; kling-3 keeps them as subjects.'),
       refVideo: z.string().optional().describe("URL of an existing video to EDIT rather than generate from scratch — the clip is transformed per your prompt, keeping the SOURCE clip’s aspect ratio and, on models hermoso_capabilities marks `sourceLength`, its LENGTH (their `durations` are the per-second price ladder; a durationSeconds sent is reported as unused). Trim the source to change the length. Omit `model` for the default editor, or name a model whose videoEdit is true in hermoso_capabilities (a named model that cannot edit is refused, nothing charged); refImage rides along as the look of what the edit adds. With extend:true this is instead the clip to EXTEND. Omit to generate a fresh clip."),
       endImage: z.string().optional().describe('local path or URL of the LAST frame: the clip travels from refImage (required with it) to this image. Only models with endFrame true in hermoso_capabilities take it; any other named model is refused by name, nothing charged.'),
       loop: z.boolean().optional().describe('true = a seamless loop whose last frame flows back into its first. Only models with loop true in hermoso_capabilities; needs refImage and cannot be combined with endImage.'),
@@ -33873,7 +33926,7 @@ function memoryNoteVerdict(text) {
     description: 'Rename an account group, replace its members, or both. Free.',
     inputSchema: { groupId: z.string().describe('its id or name'), name: z.string().optional(), members: z.array(z.object({ channel: z.string(), account: z.string().optional() })).optional() },
     outputSchema: { group: z.any().optional() },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   }, wrap(async (a) => { const { groupId, ...rest } = a; const d = await apiPut('/api/account-groups/' + encodeURIComponent(groupId), rest); return ok(d.note || 'Done.', d); }));
   server.registerTool('delete_account_group', {
     title: 'Delete an account group',
@@ -33949,7 +34002,7 @@ function memoryNoteVerdict(text) {
       delegate: z.boolean().optional().describe('ACCOUNT OWNER ONLY, sent without limit: true lets this brand’s admins and billing managers set its limits themselves; false takes that back'),
     },
     outputSchema: { applied: z.boolean().optional(), line: z.string().optional(), brands: z.array(z.any()).optional() },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   }, wrap(async (a) => {
     const d = await apiPut('/api/credit-limits', a.delegate != null ? { brand: a.brand, delegate: a.delegate } : { brand: a.brand, member: a.member, limit: a.limit ?? null });
     return ok(`${d.line || 'Done.'}\n${creditLimitLines(d)}`, d);
@@ -34015,7 +34068,7 @@ function memoryNoteVerdict(text) {
       confirm: z.boolean().optional().describe('separate: true only after the user agreed'),
     },
     outputSchema: { brands: z.array(z.any()).optional(), url: z.string().optional(), needsConfirm: z.boolean().optional(), billedSeparately: z.boolean().optional() },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   }, wrap(async (a) => {
     const act = a.action || 'list';
     const d = act === 'list' ? await apiGet('/api/brand-billing', a.brand ? { brandId: a.brand } : {})
@@ -34788,7 +34841,7 @@ function memoryNoteVerdict(text) {
       limit: z.number().optional().describe('run: rows to return'),
       dryRun: z.boolean().optional().describe('run: price only'),
     },
-    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true, idempotentHint: false },
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true, idempotentHint: false },
   }, wrap(async (a) => {
     const d = await apiPost('/api/leads/saved', a);
     if (d.searches) return ok(`${d.note}\n${d.searches.map((x) => `• "${x.name}" (${x.kind}, ${x.id}): ${x.runs} run${x.runs === 1 ? '' : 's'}, ${x.companiesSeen} returned so far${x.lastRunAt ? `, last ${x.lastRunAt.slice(0, 10)}` : ''}`).join('\n')}`, d);
@@ -36939,9 +36992,12 @@ function memoryNoteVerdict(text) {
   }, cloneStaticHandler = wrap(async ({ imageUrl, brandId, reviews, productImage, noProduct }) => {
     const brand = await activeBrand(brandId);
     if (!brand) throw Object.assign(new Error('No saved brand to clone for — onboard one with draft_brand, or pass a brandId from list_brands.'), { status: 400, _userInput: true });
-    const spec = await apiPost('/api/remix/spec', { imageUrl });
-    let d; try { d = await apiPost('/api/remix/render', { spec, imageUrl, brand, sourceAdvertiser: spec?.source_brand || '', ...(Array.isArray(reviews) && reviews.length ? { reviews } : {}), ...(productImage ? { productImage: await toRef(productImage) } : {}), ...(noProduct === true ? { noProduct: true } : {}) }); }
-    catch (e) { if (e?.apiCode !== 'needs_product_photo') throw e; return ok(`${e.message}\n\nAsk the user which, then call clone_static again with the same imageUrl and their answer: productImage (a photo or a screenshot) or noProduct: true. IF NOBODY CAN ANSWER (an automated run), call it again now with noProduct: true: it makes the ad with this brand's words and no product.`, { needsProductPhoto: true, answers: { productImage: 'a photo of the product, or a screenshot of the app', noProduct: true }, ifNobodyCanAnswer: { noProduct: true } }); }
+    const _prod = { ...(productImage ? { productImage: await toRef(productImage) } : {}), ...(noProduct === true ? { noProduct: true } : {}) };
+    let spec, d; try {
+      spec = await apiPost('/api/remix/spec', { imageUrl, brand, ..._prod });
+      d = await apiPost('/api/remix/render', { spec, imageUrl, brand, sourceAdvertiser: spec?.source_brand || '', ...(Array.isArray(reviews) && reviews.length ? { reviews } : {}), ..._prod });
+    }
+    catch (e) { if (e?.apiCode !== 'needs_product_photo') throw e; return ok(`${e.message}\n\nAsk the user which, then call clone_static again with the same imageUrl and their answer: productImage (a photo or a screenshot) or noProduct: true.${e.otherPhoto ? ` Another photo this brand has saved opens fine and can be the productImage: ${e.otherPhoto}.` : ''} IF NOBODY CAN ANSWER (an automated run), call it again now with noProduct: true: it makes the ad with this brand's words and no product.`, { needsProductPhoto: true, answers: { productImage: 'a photo of the product, or a screenshot of the app', noProduct: true }, ...(e.otherPhoto ? { otherSavedPhoto: e.otherPhoto } : {}), ifNobodyCanAnswer: { noProduct: true } }); }
     const url = abs(d.image);
     const img = await imageBlock(url);
     const resid = d.residual && d.residual.clean === false ? `\n⚠ Residual source branding may remain: ${d.residual.note}` : '';
@@ -37024,7 +37080,7 @@ function memoryNoteVerdict(text) {
     description: "Apply what generate_llms_txt_and_schema wrote (pass its filesId) where an API allows it: a Hermoso-hosted project gets llms.txt and every structured-data block as a new version (rollback stays one step away), then IndexNow and the Search Console sitemap; a linked WordPress site gets the site-wide structured data as a Custom HTML block in the footer (or a widget), read back and undone if WordPress strips it. Without confirm:true it only previews exactly what changes. Shopify, Webflow, Wix and other platforms give Hermoso no API for these files, so it answers the files and that platform's install steps. Free.",
     inputSchema: { filesId: z.string().optional().describe('from generate_llms_txt_and_schema'), url: z.string().optional().describe('the site, when not using filesId'), page: z.string().optional().describe('the hosted project name'), llmsTxt: z.string().optional().describe('your own llms.txt text instead of the generated one'), confirm: z.boolean().optional().describe('true applies the change the preview described') },
     outputSchema: { applied: z.boolean().optional(), needsConfirm: z.boolean().optional(), manual: z.boolean().optional(), where: z.string().optional(), changes: z.array(z.string()).optional(), install: z.any().optional(), note: z.string().optional() },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
   }, wrap(async (a) => { const d = await apiPost('/api/seo/site-files/apply', a); return ok(d.note, d); }));
 
   server.group('create');

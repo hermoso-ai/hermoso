@@ -9,6 +9,7 @@ import { curatedTokenOf } from './directory-curated.mjs';
 import { installAnswerStates } from './answer-states.mjs';
 import { mcpCtx, connectedProviders, zoneOfCall, getJob, apiPost } from './client.mjs';
 import * as E from './era-2026.mjs';
+import { settleCallArgs } from './arg-guard.mjs';
 import { claudeAppHost, claudeAppOn, claudeAppScopeBlocks } from './openai-extensions.mjs';
 import { isReadOnlyGrant, readOnlyToolServer } from './grant-scope.mjs';
 import { CONFIRM_ARG as DIR_CODE_ARG, CONFIRM_TTL_MS as DIR_CODE_TTL_MS, spendCode as spendDirCode } from './directory-confirm.mjs';
@@ -229,7 +230,7 @@ export function serveModernFactory(deps) {
 
   async function toolsCall(e, req, res, token, user, id, p, caps, ac, fail, done) {
     const name = String(p.name || '');
-    const args = p.arguments && typeof p.arguments === 'object' && !Array.isArray(p.arguments) ? p.arguments : {};
+    const args = settleCallArgs(name, p.arguments && typeof p.arguments === 'object' && !Array.isArray(p.arguments) ? p.arguments : {});
     const wantsTasks = E.declaresTasks(caps);
     const canElicit = E.declaresFormElicitation(caps) && E.elicitableTool(name, args);
     let confirmed = false;

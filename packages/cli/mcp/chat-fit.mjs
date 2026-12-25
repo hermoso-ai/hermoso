@@ -47,11 +47,25 @@ function connectors(text, d) {
     return { ...pick(c, ['provider', 'status', 'error', 'reason', 'note', 'connectUrl']), ...(c.connected === false ? { connected: false } : {}), ...(c.needsReconnect ? { needsReconnect: true } : {}), ...(permissionsOutOfDate(c) ? { permissionsOutOfDate: true, ...(Array.isArray(c.scopeDrift?.missing) && c.scopeDrift.missing.length ? { missingPermissions: c.scopeDrift.missing.slice(0, 20) } : {}) } : {}), ...(shown && !words.includes(shown) ? { agentLabel: cut(shown, 200) } : {}), ...(names.length ? { accounts: names } : {}) };
   }) } };
 }
+export function pageEnd(list, from, n) {
+  const last = new Map(); list.forEach((r, i) => { if (r?.id) last.set(r.id, i); });
+  let end = Math.min(list.length, from + Math.max(0, n));
+  for (let i = from; i < end; i++) end = Math.max(end, (last.get(list[i]?.id) ?? i) + 1);
+  return end;
+}
+export function pageSentence(tool, parts) {
+  const on = parts.filter((p) => p.total > 0); if (!on.some((p) => p.shown < p.total)) return '';
+  const next = on.filter((p) => p.left > 0 && p.after);
+  return ` Listed here: ${on.map((p) => `${p.shown} of ${p.total} ${p.word}${p.left > 0 ? ` (${p.left} ${p.leftWord})` : ''}`).join(', ')}.${next.length ? ` Next page: ${tool} with the same arguments plus ${next.map((p) => `after:"${p.after}" for ${p.leftWord} ${p.word}`).join(', or ')}.` : ''}`;
+}
+export const chatWeight = (tool, r) => replySize(fitForChat(tool, r, { props: [] })).all;
+export const PAGE_MAX = 7_200;
 function scheduled(text, d) {
   if (!Array.isArray(d.scheduled)) return null;
-  return { text: `${text}\nLeft out here: what each channel accepts (schedule_post checks a post against its channels before it is queued). A long post is cut in this list; list_scheduled with its id returns it whole.`, data: { ...without(d, ['metaFields', 'why', 'carousel', 'unsupported', 'limits', 'textMax', 'photoFormats', 'capabilities', 'idFields', 'optionalFields', 'multiAccount', 'mediaRequired', 'visibilities', 'scheduled', 'history', 'channelOrder', 'labels']),
-    scheduled: rows(d.scheduled).map((s) => ({ ...without(s, ['mediaUrl', 'message', 'messageChars']), message: cut(s.message, 110) })),
-    history: rows(d.history).map((h) => ({ ...without(h, ['mediaUrl', 'message', 'messageChars', 'results', 'media']), message: cut(h.message, 80), results: rows(h.results).map((x) => (x.ok ? pick(x, ['channel', 'ok', 'url']) : { channel: x.channel, ok: false, ...without(x, ['ok', 'id', 'channel']) })) })) } };
+  const slim = (r, drop, n) => { const told = !!r.id && text.includes(`(${r.id})`); return { ...without(r, ['mediaUrl', 'message', 'messageChars', ...drop, ...(told ? ['at', 'media'] : [])]), ...(told ? {} : { message: cut(r.message, n) }) }; };
+  return { text: `${text}\nLeft out here: what each channel accepts (schedule_post checks a post against its channels before it is queued). A long post is cut in this list; list_scheduled with its id returns it whole.`, data: { ...without(d, ['metaFields', 'why', 'carousel', 'unsupported', 'limits', 'textMax', 'photoFormats', 'capabilities', 'idFields', 'optionalFields', 'multiAccount', 'mediaRequired', 'visibilities', 'scheduled', 'history', 'drafts', 'channelOrder', 'labels']),
+    scheduled: rows(d.scheduled).map((s) => slim(s, [], 110)), ...(rows(d.drafts).length ? { drafts: rows(d.drafts).map((s) => slim(s, [], 80)) } : {}),
+    history: rows(d.history).map((h) => ({ ...slim(h, ['results', 'media'], 80), results: rows(h.results).map((x) => (x.ok ? pick(x, ['channel', 'ok', 'url']) : { channel: x.channel, ok: false, ...without(x, ['ok', 'id', 'channel']) })) })) } };
 }
 function published(text, d) {
   if (!Array.isArray(d.posts)) return null; const ps = rows(d.posts);

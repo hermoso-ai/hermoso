@@ -107,15 +107,15 @@ export const UNOFFERED_PROVIDERS = new Set(['reddit', 'snapchat']);
 export const ACCOUNT_PROVIDERS = Object.freeze(['shopify_blog']);
 export function toolUnoffered(name) { const p = toolProvider(name); return !!p && UNOFFERED_PROVIDERS.has(p); }
 
-export const MULTI_ACCOUNT_CHANNELS = Object.freeze(new Set(['tiktok', 'x', 'youtube', 'threads', 'bluesky', 'telegram', 'pinterest', 'instagram', 'gmail', 'outlook', 'smtp', 'google_calendar', 'outlook_calendar']));
+export const MULTI_ACCOUNT_CHANNELS = Object.freeze(new Set(['tiktok', 'x', 'youtube', 'threads', 'bluesky', 'telegram', 'pinterest', 'instagram', 'gmail', 'outlook', 'smtp', 'google_calendar', 'outlook_calendar', 'whatsapp']));
 const SINGLE_GRANT_TOOLS = new Set(['pinterest_targeting_analytics', 'pinterest_audience_insights']);
 export function accountScopedTool(name) {
   const p = String(toolProvider(name) || '');
-  if (!MULTI_ACCOUNT_CHANNELS.has(p)) return false;
+  if (!MULTI_ACCOUNT_CHANNELS.has(p) || p === 'whatsapp') return false;
   return !SINGLE_GRANT_TOOLS.has(String(name));
 }
 export const accountChannelOf = (name) => (accountScopedTool(name) ? String(toolProvider(name)) : null);
-export const ACCOUNT_ARG_TEXT = 'which connected account: its @handle or id from list_connector_accounts; needed only when several are connected';
+export const ACCOUNT_ARG_TEXT = 'connected account: @handle or id from list_connector_accounts; needed when several are connected';
 const _providerOf = new Map();
 const PROVIDER_MEMO_NAME_MAX = 128;
 export const toolProviderStats = { scans: 0 };

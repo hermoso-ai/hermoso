@@ -2,6 +2,7 @@ import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypt
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { callArgsKey } from './arg-guard.mjs';
 
 export const MODERN_VERSION = '2026-07-28';
 export const MODERN_VERSIONS = Object.freeze([MODERN_VERSION]);
@@ -213,12 +214,13 @@ export function confirmMessageOf(result) {
 }
 export function withConfirm(name, args) {
   const a = args && typeof args === 'object' ? { ...args } : {};
-  if (name === 'call_tool') { a.args = { ...(a.args && typeof a.args === 'object' ? a.args : {}), confirm: true }; return a; }
+  if (name === 'call_tool') { const k = callArgsKey(name, a); a[k] = { ...(a[k] && typeof a[k] === 'object' ? a[k] : {}), confirm: true }; return a; }
   a.confirm = true; return a;
 }
 export function stripConfirm(name, args) {
   const a = args && typeof args === 'object' ? { ...args } : {};
-  if (name === 'call_tool' && a.args && typeof a.args === 'object') { const inner = { ...a.args }; delete inner.confirm; a.args = inner; return a; }
+  const k = callArgsKey(name, a);
+  if (name === 'call_tool' && a[k] && typeof a[k] === 'object') { const inner = { ...a[k] }; delete inner.confirm; a[k] = inner; return a; }
   delete a.confirm; return a;
 }
 const innerToolName = (name, args) => (name === 'call_tool' ? String(args?.name || '') : String(name || ''));
@@ -249,7 +251,7 @@ export function dirPreviewText(result, code) {
 export const confirmStateNonce = (state) => { const s = verify('rs1', state); return s ? String(s.k || '') : ''; };
 export function withDirCode(name, args, arg, code) {
   const a = args && typeof args === 'object' ? { ...args } : {};
-  if (name === 'call_tool') { a.args = { ...(a.args && typeof a.args === 'object' ? a.args : {}), [arg]: code }; return a; }
+  if (name === 'call_tool') { const k = callArgsKey(name, a); a[k] = { ...(a[k] && typeof a[k] === 'object' ? a[k] : {}), [arg]: code }; return a; }
   a[arg] = code; return a;
 }
 export function dirNotDoneResult(dir, answer) {

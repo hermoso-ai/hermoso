@@ -15,7 +15,7 @@ export function voiceToolText(name, d = {}) {
     }
     case 'get_voice_agent': {
       const a = x.agent || {};
-      return [`${a.name || '(unnamed)'} (${a.id}, ${lab(a.provider)})`, a.firstMessage ? `First line: ${JSON.stringify(a.firstMessage)}` : 'Waits for the caller to speak first.', a.voice?.id ? `Voice: ${[a.voice.provider, a.voice.id].filter(Boolean).join(' ')}` : '', a.llm ? `Model: ${a.llm}` : '', a.language ? `Language: ${a.language}` : '', a.maxDurationSeconds ? `Longest call: ${a.maxDurationSeconds}s` : '', a.webhookUrl ? `Reports calls to: ${a.webhookUrl}` : '', a.prompt ? `Instructions:\n${s(a.prompt).slice(0, 4000)}` : ''].filter(Boolean).join('\n');
+      return [`${a.name || '(unnamed)'} (${a.id}, ${lab(a.provider)})`, a.firstMessage ? `First line: ${JSON.stringify(a.firstMessage)}` : 'Waits for the caller to speak first.', a.voice?.id ? `Voice: ${[a.voice.provider, a.voice.id].filter(Boolean).join(' ')}` : '', a.llm ? `Model: ${a.llm}` : '', a.language ? `Language: ${a.language}` : '', a.maxDurationSeconds ? `Longest call: ${a.maxDurationSeconds}s` : '', a.webhookUrl ? `Reports calls to: ${a.webhookUrl}` : '', note, a.prompt ? `Instructions:\n${s(a.prompt).slice(0, 4000)}` : ''].filter(Boolean).join('\n');
     }
     case 'draft_voice_agent': {
       const p = x.spec || {};
