@@ -36,6 +36,7 @@
     "get_email_conversation": true,
     "get_email_thread": true,
     "get_whop_post": true,
+    "hide_faces": true,
     "kit_report": true,
     "label_email_reply": true,
     "list_amazon_ads_campaigns": true,

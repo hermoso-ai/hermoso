@@ -3,7 +3,7 @@
   "name": "io.github.hermoso-ai/hermoso",
   "title": "Hermoso: Google Ads, Meta, Instagram, TikTok, YouTube and LinkedIn MCP server",
   "description": "Market what your AI built. 1,800+ tools, usable alone. Start free: 30 credits, up to 165. No markup.",
-  "version": "0.1.760",
+  "version": "0.1.761",
   "websiteUrl": "https://hermoso.ai/mcp/",
   "repository": {
     "url": "https://github.com/hermoso-ai/hermoso",
@@ -93,7 +93,7 @@
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "hermoso",
-      "version": "0.1.760",
+      "version": "0.1.761",
       "runtimeHint": "npx",
       "transport": {
         "type": "stdio"
@@ -108,7 +108,7 @@
       "environmentVariables": [
         {
           "name": "HERMOSO_TOKEN",
-          "description": "Hermoso agent key (hmk_…) from app.hermoso.ai, on the MCP & CLI tab under Terminal & API keys. Required against the hosted app.",
+          "description": "Hermoso agent key (hmk_…) from app.hermoso.ai, on the API, MCP & CLI tab under Terminal & API keys. Required against the hosted app.",
           "isSecret": true,
           "isRequired": false
         },

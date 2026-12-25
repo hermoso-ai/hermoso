@@ -109,7 +109,7 @@ async function main() {
     if (isLocal) { await saveConfig({ apiBase, token: '', profile }); return console.log(`✓ Local dev — no auth required. API: ${apiBase}`); }
     if (sub === 'login') {
       const key = await browserLogin(apiBase);
-      if (!key) return die(`Sign-in didn’t complete. Re-run "hermoso auth login". No browser on this machine? Run "hermoso auth login --device" to sign in with a link and a code on any device, or pipe a key in: hermoso auth login --token -  (create one at https://app.hermoso.ai/?tab=api-keys, the MCP & CLI tab under Terminal & API keys).`);
+      if (!key) return die(`Sign-in didn’t complete. Re-run "hermoso auth login". No browser on this machine? Run "hermoso auth login --device" to sign in with a link and a code on any device, or pipe a key in: hermoso auth login --token -  (create one at https://app.hermoso.ai/?tab=api-keys, the API, MCP & CLI tab under Terminal & API keys).`);
       await saveConfig({ apiBase, token: key, profile });
       return console.log(`✓ Signed in — key stored (~/.hermoso/config.json). API: ${apiBase}`);
     }

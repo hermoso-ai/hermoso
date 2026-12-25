@@ -129,7 +129,7 @@ const inflightNameOf = (body) => { const msgs = Array.isArray(body) ? body : [bo
       how_to_connect: {
         oauth: `Open ${BASE}/oauth/authorize through your client's own connector flow (a browser is required).`,
         no_browser_stdio: `Add Hermoso as a STDIO command instead of a URL: run \`npx -y ${CLI_PKG} mcp\` with the environment variable HERMOSO_TOKEN set to a key from ${BASE}/#developers (never the key on a command line). THE TOKEN IS NOT OPTIONAL HERE: a sandbox that could not open a browser for OAuth cannot open one for \`hermoso auth login\` either, so plain stdio with no token connects and then has no account to act on. (On your own machine, where a browser exists, \`npx -y ${CLI_PKG} auth login\` once replaces the token.)`,
-        no_browser_header: `Keep this URL and send an \`Authorization: Bearer <key>\` header. Create the key at ${BASE}/#developers (the MCP & CLI tab, under Terminal & API keys). A key in the URL query does NOT work and is not supported.`,
+        no_browser_header: `Keep this URL and send an \`Authorization: Bearer <key>\` header. Create the key at ${BASE}/#developers (the API, MCP & CLI tab, under Terminal & API keys). A key in the URL query does NOT work and is not supported.`,
       },
       retry_will_not_help: true,
     });
