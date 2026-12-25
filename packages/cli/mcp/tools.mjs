@@ -16,6 +16,7 @@ import { ResourceTemplate } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { wellFormedValue, wellFormedString } from './well-formed.mjs';
 import { makeRepeatMemo, repeatRefusalKey, repeatRefusalText, isMemoRefusal, makeFinalMemo, finalRefusalOf, finalRefusalText, finalRefusalNote, makeWaitMemo, waitRefusalOf, waitRefusalText, balanceStamp } from './repeat-refusal.mjs';
 import { BRAND_REPLACE_CODE, brandHost, brandLabel, brandReplaceRefusal, namesReplacedBrand, replacesDifferentBrand } from './brand-replace.mjs';
+import { settleActionWord } from './action-words.mjs';
 import { CALL_BRAND_TOOLS, CONTEXT_SYM, UNKNOWN_ARGS_SYM, UNKNOWN_ARGS_DETAIL_SYM, UNKNOWN_ARGS_REFUSED_SYM, argGuardMode, argGuardRefuses, productInstead, declaredArgKeys, didYouMean, unknownArgs, unknownArgsNote, unknownArgsDetail, argRenames, settleAccountsArg, settleCallArgs, CALL_ARGS_SHAPE, applyArgRenames, RENAMED_ARGS_SYM, renamedArgsNote, callBrandPlan, brandArgIsProfile, CALL_BRAND_SYM, askedOnly, unheardNotForReal, namedArgKeys, notForRealNote, notForRealData, asksPrice, priceOnlyMissing, priceOnlyArgs } from './arg-guard.mjs';
 import { MOTION_STYLE_IDS, motionStyleMenu } from './motion-styles.mjs';
 import { MULTI_ACCOUNT_CHANNELS, accountScopedTool, ACCOUNT_ARG_TEXT, EMAIL_DARK_TOOLS, FOOTAGE_TWIN_DARK_TOOLS } from './roster-scope.mjs';
@@ -36,7 +37,7 @@ function toolProvider(name) { return providerOf(canonicalToolName(name)); }
 function toolWithheldByServer(name, conn) { return withheldByServerOf(canonicalToolName(name), conn); }
 function metaAlternativeNote(name) { return metaAlternativeNoteOf(canonicalToolName(name)); }
 import { toolCostClass, priceDigestFrom, toolPriceText, PRICE_UNKNOWN } from './tool-cost.mjs';
-import { cardDataAside, cardDataOn, fitForChat, chatWeight, pageEnd, pageSentence, PAGE_MAX, chatReplyHost, sayWhereWhole, someoneToAsk, replySize } from './chat-fit.mjs';
+import { cardDataAside, cardDataOn, fitForChat, fitPage, pageEnd, pageSentence, PAGE_MAX, PAGE_MAX_WHOLE, SCHED_STEPS, perDay, perDaySentence, schedBlock, schedDataRow, wholePost, chatReplyHost, sayWhereWhole, someoneToAsk, replySize } from './chat-fit.mjs';
 import { asksOnEmptyProfile, skipsEmptyProfileAsk, chatOf, settledIn, settle, emptyProfileQuestion } from './empty-profile-ask.mjs';
 import { spendTool, SPEND_ARG_TEXT, CONTEXT_ARG_TEXT, takeSpendMeta, argsHash, jobKeyRoot, redactContext, contextHeaderValue, quoteFromLegs, quoteText as spendQuoteText } from './spend-guard.mjs';
 import { recordToolOutcome, toolHealth, healthLabel, healthPenalty } from './tool-health.mjs';
@@ -3222,8 +3223,17 @@ const askedOnlyOf = (h, input) => {
   if (!s || typeof s.safeParse !== 'function') return unheardNotForReal(input, {});
   const p = s.safeParse(input); return p.success ? askedOnly(s, input, p.data) : askedOnly(s, Object.fromEntries(Object.entries(input || {}).filter(([k]) => !namedArgKeys(s).includes(k))), {});
 };
+export function actionWordOf(ctx, name, args) {
+  const h = ctx?.handleOf?.[name]; if (!h) return null;
+  const s = settleActionWord({ tool: name, schema: h.inputSchema, args, free: (n) => toolCostClass(n, ctx.groupOf?.[n] ?? null, toolProvider(n)) === 'free',
+    find: (n) => { const t = ctx.handleOf[n]; return !t || ((ctx.widgetHost || ctx.curated) && t.enabled === false) ? null : { schema: t.inputSchema, readOnly: t.annotations?.readOnlyHint === true }; } });
+  if (s) { try { console.error(`[action-word] tool=${name} word=${String(args.action).replace(/[^\w-]/g, '').slice(0, 40)} -> ${s.answer ? 'answered' : s.tool || s.args.action || 'default read'}`); } catch {} }
+  return s;
+}
+const actionAnswer = (s) => ({ content: [{ type: 'text', text: s.answer }], isError: true });
+const withActionNote = (r, s) => (s?.note && r && Array.isArray(r.content) ? { ...r, content: [{ type: 'text', text: s.note }, ...r.content] } : r);
 export async function legacyToolAnswer(name, request, extra, ctx) {
-  const spec = LEGACY_TOOL_NAMES[name];
+  let spec = LEGACY_TOOL_NAMES[name];
   reportDeadEnd('stale_roster', name, `${name} no longer exists — the host's tool list is an older published snapshot`);
   if (spec.gone) {
     const text = spec.gone === 'reddit'
@@ -3233,6 +3243,9 @@ export async function legacyToolAnswer(name, request, extra, ctx) {
         : `${name} is no longer offered by Hermoso.`;
     return withStaleNote({ content: [{ type: 'text', text }], isError: false }, ctx);
   }
+  const _aw = actionWordOf(ctx, spec.to, request?.params?.arguments);
+  if (_aw?.answer) return withStaleNote(actionAnswer(_aw), ctx);
+  if (_aw) { spec = { to: _aw.tool || spec.to }; request = { params: { arguments: _aw.args } }; }
   const h = ctx.handleOf[spec.to];
   const fn = h && (h.handler || h.callback);
   if (typeof fn !== 'function') return withStaleNote({ content: [{ type: 'text', text: `${name} was renamed to ${spec.to}, which is not part of this session's roster.` }], isError: true }, ctx);
@@ -3250,7 +3263,7 @@ export async function legacyToolAnswer(name, request, extra, ctx) {
     input = parsed.data;
   }
   if (input && typeof input === 'object') markPreparedArgs(input, spec.to, _prep.renames, _prep.callBrand, _prep.fileTexts);
-  return withStaleNote(h.inputSchema ? await fn(input, extra) : await fn(extra), ctx);
+  return withStaleNote(withActionNote(h.inputSchema ? await fn(input, extra) : await fn(extra), _aw), ctx);
 }
 
 export const DIRECTORY_GROUPS = ['research', 'channels', 'channel_admin', 'ads', 'analytics', 'files', 'workspace'];
@@ -4464,6 +4477,11 @@ export function installHeldToolCalls(mcp, ctx) {
     const orig = map.get('tools/call');
     if (typeof orig !== 'function' || orig._hermosoHeldWrap) return false;
     const wrapped = async (request, extra) => {
+      const s = actionWordOf(ctx, String(request?.params?.name || ''), request?.params?.arguments);
+      if (s?.answer) return actionAnswer(s);
+      return s ? withActionNote(await run({ ...request, params: { ...request.params, name: s.tool || request.params.name, arguments: s.args } }, extra), s) : run(request, extra);
+    };
+    const run = async (request, extra) => {
       const name = String(request?.params?.name || '');
       const h = name && ctx.handleOf[name];
       if (!h && !ctx.curated && LEGACY_TOOL_NAMES[name]) return legacyToolAnswer(name, request, extra, ctx);
@@ -5532,7 +5550,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     const bare = raw.replace(/^mcp__[A-Za-z0-9_-]*?__(?=[a-z])/, '').replace(/^hermoso[:./]/i, '');
     return handleOf[bare] ? bare : raw;
   };
-  const makeCallToolHandler = (ctx) => async (a0 = {}, extra) => {
+  const makeCallToolHandler = (ctx) => { const run = async (a0 = {}, extra) => {
     let { name, args, revision, context } = a0 || {};
     const _outerBrand = a0 && typeof a0 === 'object' && typeof a0[CALL_BRAND_SYM] === 'string' ? a0[CALL_BRAND_SYM] : '';
     const n = bareToolName(String(name || '').trim(), ctx.handleOf);
@@ -5552,6 +5570,8 @@ function buildTools(rawServer, opts = {}, sink = null) {
       const closest = byTask.length ? ` Closest by task: ${byTask.map((r) => `${r.name} (${String(r.description || '').slice(0, 90).trim()}…)`).join('; ')}. Run one with call_tool({name, args}).` : '';
       return { content: [{ type: 'text', text: `No tool named "${n}".${near.length ? ` Did you mean: ${near.join(', ')}?` : ''}${closest} find_tools({query}) searches every tool by name or task.` }], isError: true };
     }
+    { const s = actionWordOf(ctx, n, args); if (s?.answer) return actionAnswer(s);
+      if (s) { const next = { name: s.tool || n, args: s.args, ...(s.tool || revision === undefined ? {} : { revision }), ...(_ctxText ? { context: _ctxText } : {}) }; if (_outerBrand) Object.defineProperty(next, CALL_BRAND_SYM, { value: _outerBrand, enumerable: false }); return withActionNote(await run(next, extra), s); } }
     if (n === 'call_tool' || n === 'find_tools' || n === 'enable_tools') return { content: [{ type: 'text', text: `${n} is a roster tool; call it directly.` }], isError: true };
     const why = await holdReasonRechecked(n, ctx, args);
     if (why === 'host_policy' && SHOPIFY_NO_SALE_TOOLS.includes(n)) { const _sl = await shopifyOriginLine(); if (_sl) return { content: [{ type: 'text', text: _sl }], isError: true }; }
@@ -5590,7 +5610,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     if (input && typeof input === 'object') markPreparedArgs(input, n, _prep.renames, _prep.callBrand, _prep.fileTexts);
     const _run = () => (h.inputSchema ? fn(input, extra) : fn(extra)), _cur = mcpCtx.getStore();
     return await (_cur ? mcpCtx.run({ ..._cur, viaCallTool: true }, _run) : _run());
-  };
+  }; return run; };
   server.registerTool('get_instructions', {
     title: 'Read Hermoso\'s full instructions',
     description: `Free. Hermoso's instructions on demand: a topic (${MCP_INSTRUCTION_TOPIC_NAMES.join(', ')}) for the rest, any tool's name for its FULL rules, or "paid-calls" for get_cost, expected_credits, idempotency_key, revision and context.`,
@@ -8979,7 +8999,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       const d = await apiGet('/api/schedule/drafts', queryBrand(a, {}));
       const r = (d.drafts || []).find((x) => x.id === String(id));
       if (!r) return { content: [{ type: 'text', text: `No draft with id ${id} in this brand.` }], isError: true };
-      return ok(`${r.id}: draft to ${(r.channels || []).join(', ') || 'no channel yet'}. The full draft is in the structured result.`, { draft: r });
+      return ok(`${r.id}: draft to ${(r.channels || []).join(', ') || 'no channel yet'}. The whole draft:${wholePost([r])}`, { draft: r });
     }
     if (action === 'delete') { const d = await apiDelete(`/api/schedule/drafts/${encodeURIComponent(id)}${namedBrand(a) ? `?brandId=${encodeURIComponent(namedBrand(a))}` : ''}`); return ok(d.note, d); }
     if (action === 'schedule') {
@@ -9041,7 +9061,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
   }));
   server.registerTool('list_scheduled', {
     title: 'List scheduled and past posts',
-    description: 'Use this when the user asks what is scheduled, what already posted, or whether a post went out. Each fired item reports PER-CHANNEL outcomes (Instagram published, TikTok failed). Past items are one row per channel, not job runs (list_jobs). ONE CALL with `from` and `to` covers a whole period; the reply names the brand and dates it covers. It lists the next 25 queued and the last 15 fired, or what fits, and says how many more there are. Pass `id` for ONE post in full (every caption and setting, needed before reschedule_post replaces a caption map). NEEDS A NEW TIME: a post held (reconnect, approval, paused brand) over 24 hours past its time is never sent late; it waits as a dr_nt_… draft under needsNewTime. Tell the user, then reschedule_post it with `at`, or cancel_scheduled it. Read-only, 0 credits.',
+    description: 'Use this when the user asks what is scheduled, what already posted, or whether a post went out. Each fired item reports PER-CHANNEL outcomes (Instagram published, TikTok failed). Past items are one row per channel, not job runs (list_jobs). ONE CALL with `from` and `to` lists every post in them with counts per day; without dates, the next 25 queued and last 15 fired. It names the brand and dates and says what is left. Pass `id` for ONE post in full (every caption and setting, needed before reschedule_post replaces a caption map). NEEDS A NEW TIME: a post held (reconnect, approval, paused brand) over 24 hours past its time is never sent late; it waits as a dr_nt_… draft under needsNewTime. Tell the user, then reschedule_post it with `at`, or cancel_scheduled it. Read-only, 0 credits.',
     inputSchema: {
       brand: z.string().optional().describe('the profile to list, for this call only (id or exact name from list_brands); needed when it is not the pinned one. A name matching no profile, or two, is refused.'),
       id: z.string().optional().describe('a post id from this list, or the job_ id schedule_post gave: that post in full'),
@@ -9074,7 +9094,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       const wantId = String(id).trim();
       const hitQ = (d.scheduled || []).filter(r => r && r.id === wantId), hitH = (d.history || []).filter(r => r && r.id === wantId);
       const hitD = (d.drafts || []).filter(r => r && r.id === wantId);
-      if (hitD.length) return ok(hitD[0].needsNewTime ? `${wantId}: needs a new time, to ${(hitD[0].channels || []).join(', ') || 'no channel'}. ${hitD[0].needsNewTime.note || ''} The full post is in the structured result.` : `${wantId}: draft (no time) to ${(hitD[0].channels || []).join(', ') || 'no channel yet'}. The full draft is in the structured result.`, { drafts: hitD });
+      if (hitD.length) return ok(hitD[0].needsNewTime ? `${wantId}: needs a new time, to ${(hitD[0].channels || []).join(', ') || 'no channel'}. ${hitD[0].needsNewTime.note || ''} The whole post:${wholePost(hitD)}` : `${wantId}: draft (no time) to ${(hitD[0].channels || []).join(', ') || 'no channel yet'}. The whole draft:${wholePost(hitD)}`, { drafts: hitD });
       if (!hitQ.length && !hitH.length && /^job_[a-z0-9]{9,40}$/i.test(wantId)) {
         const rz = await apiGet(`/api/schedule/job/${encodeURIComponent(wantId)}`, brand ? { brandId: brand } : {});
         const rows = Array.isArray(rz?.rows) ? rz.rows : [];
@@ -9087,7 +9107,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
           const where = rz.resolved === 'queue' ? `${r0.status || 'queued'} at ${r0.at || 'no time'} to ${chans.join(', ') || 'no channel'}`
             : rz.resolved === 'outcome' ? `${r0.status === 'error' ? 'ended in an error' : 'went out'}${r0.at ? ` on ${String(r0.at).slice(0, 10)}` : ''} (from the outcome recorded when it ended)${ok2.length ? `; published to ${ok2.join(', ')}` : ''}${bad2.length ? `; failed: ${bad2.join('; ')}` : ''}${r0.error && !bad2.length ? `: ${r0.error}` : ''}`
             : `went out${r0.at ? ` on ${String(r0.at).slice(0, 10)}` : ''} to ${chans.join(', ') || 'no channel'}, listed as ${h2.map((r) => r.id).join(', ')} (rebuilt from the published-post records, which exist only for channels that published: a channel that failed is not listed)`;
-          return ok(`${wantId} is the job this scheduled post was created under: it ${where}. The full post is in the structured result.`, { scheduled: q2, history: h2, resolvedFrom: wantId, resolved: rz.resolved });
+          return ok(`${wantId} is the job this scheduled post was created under: it ${where}. The whole post:${wholePost(rows)}`, { scheduled: q2, history: h2, resolvedFrom: wantId, resolved: rz.resolved });
         }
         const why = rz?.jobType && rz.jobType !== 'socialpost'
           ? `${wantId} is a ${rz.jobType} job, not a scheduled post, so it is never on the calendar: read it with get_job.`
@@ -9102,20 +9122,22 @@ function buildTools(rawServer, opts = {}, sink = null) {
       }
       const r0 = hitQ[0] || hitH[0];
       if (r0.needsNewTime) return ok(`${wantId}: not posted, needs a new time. ${r0.needsNewTime.note || ''}${r0.needsNewTime.draftId ? ` It is now ${r0.needsNewTime.draftId}: reschedule_post that id with \`at\`.` : ''}`, { scheduled: hitQ, history: hitH });
-      return ok(`${wantId}: ${r0.status || 'unknown'} at ${r0.at || 'no time'} to ${(r0.channels || []).join(', ') || 'no channel'}${hitH.length > 1 ? ` (${hitH.length} fired rows, one per channel)` : ''}. The full post is in the structured result.`, { scheduled: hitQ, history: hitH });
+      return ok(`${wantId}: ${r0.status || 'unknown'} at ${r0.at || 'no time'} to ${(r0.channels || []).join(', ') || 'no channel'}${hitH.length > 1 ? ` (${hitH.length} fired rows, one per channel)` : ''}. The whole post:${wholePost([...hitQ, ...hitH])}`, { scheduled: hitQ, history: hitH });
     }
     const want = String(channel || '').trim().toLowerCase();
     const hasCh = (r) => !want || (Array.isArray(r?.channels) && r.channels.some(c => String(c).toLowerCase() === want)) || (Array.isArray(r?.results) && r.results.some(x => x && String(x.channel || '').toLowerCase() === want));
     const clamp = (v, dflt) => { const k = Math.floor(Number(v)); return Number.isFinite(k) && k >= 0 ? Math.min(k, 200) : dflt; };
     const CAP = 160;
     const brief = (r) => {
-      const msg = typeof r.message === 'string' ? r.message.replace(/\s+/g, ' ').trim() : '';
+      const msg = String(r.message || r.title || Object.values(r.captions || {}).find((c) => typeof c === 'string' && c.trim()) || '').replace(/\s+/g, ' ').trim();
+      const accts = { ...Object.fromEntries(Object.entries(r.postsAs || {}).map(([c, n]) => [c, [n]])), ...(r.accounts && typeof r.accounts === 'object' ? r.accounts : {}) };
+      for (const x of Array.isArray(r.results) ? r.results : []) if (x?.channel && x.account && !accts[x.channel]) accts[x.channel] = [String(x.account)];
       const slides = Array.isArray(r.imageUrls) ? r.imageUrls.length : 0;
       return {
         id: r.id, at: r.at, status: r.status, channels: r.channels,
         ...(Array.isArray(r.labels) && r.labels.length ? { labels: r.labels } : {}), ...(r.externalId ? { externalId: r.externalId } : {}),
-        ...(r.accounts && typeof r.accounts === 'object' ? { accounts: r.accounts } : {}),
-        ...(msg ? { message: msg.length > CAP ? `${msg.slice(0, CAP)}…` : msg } : {}),
+        ...(Object.keys(accts).length ? { accounts: accts } : {}),
+        message: msg.length > CAP ? `${msg.slice(0, CAP)}…` : msg,
         ...(msg.length > CAP ? { messageChars: msg.length } : {}),
         ...(r.xArticle && r.xArticle.title ? { xArticle: { title: r.xArticle.title } } : {}),
         media: r.videoUrl ? 'video' : slides > 1 ? `carousel of ${slides}` : (r.imageUrl || slides) ? 'image' : 'none',
@@ -9136,9 +9158,10 @@ function buildTools(rawServer, opts = {}, sink = null) {
     const lists = { q: qAll, f: hNew, d: [...nntAll, ...dAll.filter((r) => !r.needsNewTime)] };
     const aft = String(after || '').trim(), letter = /^[qfd]:/.test(aft) ? aft[0] : ['q', 'f', 'd'].find((k) => lists[k].some((r) => r.id === aft)) || '', aftId = aft.replace(/^[qfd]:/, '');
     const start = letter ? lists[letter].findLastIndex((r) => r.id === aftId) + 1 : 0;
-    const aftLine = !aft || start ? '' : ` ${letter ? 'That post is no longer in this list' : `after:"${aft.slice(0, 60)}" is not a value from this list`}, so it starts from the beginning.`;
+    const aftLine = !aft || start ? '' : ` ${letter ? `That post is no longer in this list, so the ${{ q: 'queued', f: 'fired', d: 'drafts' }[letter]} list alone starts from the beginning; leave \`after\` out for the other lists.` : `after:"${aft.slice(0, 60)}" is not a value from this list, so it starts from the beginning.`}`;
     const only = (k, n) => (letter && letter !== k ? 0 : n), draftsOnly = Array.isArray(status) && status.length > 0 && status.every((x) => x === 'draft' || x === 'needs_new_time');
-    const nShow = { q: only('q', clamp(upcoming, 25)), f: only('f', clamp(fired, 15)), d: only('d', letter === 'd' || draftsOnly ? clamp(upcoming, 25) : 50) };
+    const dated = !!(from || to);
+    const nShow = { q: only('q', clamp(upcoming, dated ? 200 : 25)), f: only('f', clamp(fired, dated ? 200 : 15)), d: only('d', letter === 'd' || draftsOnly ? clamp(upcoming, 25) : 50) };
     const and = (all, k = 5) => (all.length > k ? ` and ${all.length - k} more` : '');
     const notOut = (x) => x && x.ok === false && x.held !== true;
     const bad = hNew.filter(r => r.status === 'error' || (Array.isArray(r.results) && r.results.some(notOut)));
@@ -9155,34 +9178,26 @@ function buildTools(rawServer, opts = {}, sink = null) {
     const planQ = qAll.filter((r) => r.planHold); const planLine = planQ.length ? ` ⚠ ${planQ.length} queued post${planQ.length === 1 ? ' is' : 's are'} on hold and will not go out at the time shown (${planQ.slice(0, 5).map((r) => r.id).join(', ')}${and(planQ)}): ${planQ[0].planHold.kind === 'plan_limit' ? 'the account is past what the plan covers' : 'the free period has ended and no plan is picked'}. billing_status has the way out.` : '';
     const askQ = qAll.filter((r) => r.needsAnswer); const askLine = askQ.length ? ` ⚠ ${askQ.length} queued post${askQ.length === 1 ? ' needs' : 's need'} an answer (${askQ.slice(0, 5).map((r) => r.id).join(', ')}${and(askQ)}): ${String(askQ[0].needsAnswer.question).slice(0, 500)} Ask the user, then reschedule_post the id with linkedinOrganizationId.` : '';
     const igHeldLine = Array.isArray(d.postingHolds) && d.postingHolds.length ? ` ⚠ Instagram posting is held for ${d.postingHolds.map((x) => x.who || x.account).join(', ')}: Meta restricted the account for suspected spam, so its scheduled Instagram posts wait. Resume with instagram_posting_hold once the account holder has checked Account Status in the Instagram app.` : '';
-    const rowLine = (r) => {
-      const msg = typeof r.message === 'string' ? r.message.replace(/\s+/g, ' ').trim() : '';
-      const title = r.xArticle && r.xArticle.title ? `X Article "${r.xArticle.title}"` : '';
-      const res = Array.isArray(r.results) && r.results.length ? ` [${r.results.map((x) => `${x?.channel}: ${x?.ok ? `posted${x.url ? ` ${x.url}` : ''}` : x?.held === true ? 'held, queued as its own post' : 'failed'}`).join(', ')}]` : '';
-      const body = title || (msg ? `"${msg.length > 90 ? `${msg.slice(0, 90)}…` : msg}"` : '');
-      return `• ${r.at || 'no time'} · ${(r.channels || []).join(', ') || 'no channel'}${body ? ` · ${body}` : ''}${res} (${r.id})`;
-    };
+    const tz = d.postingSchedule?.timezoneKnown !== false && d.postingSchedule?.timezone || 'UTC';
     const { line: scopeSaid = '', ...scope } = d.scope || {};
     const scopeLine = letter && start ? (scope.brand ? ` Brand: ${scope.brand.name} (${scope.brand.id}).` : '') : scopeSaid ? ` ${scopeSaid}` : '';
     const warnings = letter && start ? '' : `${nntLine}${askLine}${draftLine}${planLine}${waitLine}${igHeldLine}${d.posting?.line ? ` Posting: ${d.posting.line}` : ''}${badLine}${arts.length ? ` X Article${arts.length === 1 ? '' : 's'} queued: ${arts.slice(0, 5).map(r => `${r.id} "${r.xArticle.title}" at ${r.at}`).join('; ')}${and(arts)}.` : ''}`;
-    const page = (n) => {
+    const chat = chatReplyHost(mcpCtx.getStore(), isRemote()), first = !(letter && start), days = first ? perDay({ queued: qAll, ...(dated ? { fired: hAll } : {}) }, tz) : null;
+    const about = chat ? Object.fromEntries(Object.entries(rest).filter(([k]) => /Unreadable$|^postingHolds$/.test(k))) : rest;
+    const page = (n, step) => {
       const cutOf = (k) => { const from0 = letter === k ? start : 0, end = pageEnd(lists[k], from0, n[k]), rows = lists[k].slice(from0, end); return { rows, left: lists[k].length - end, after: rows.length ? `${k}:${rows[rows.length - 1].id}` : '' }; };
-      const Q = cutOf('q'), F = cutOf('f'), D = cutOf('d'), fRows = newestFirst ? F.rows : [...F.rows].reverse();
+      const Q = cutOf('q'), F = cutOf('f'), D = cutOf('d'), fRows = newestFirst ? F.rows : [...F.rows].reverse(), row = (r) => schedDataRow(brief(r), step);
       const part = (k, P, word, leftWord) => (letter && letter !== k ? null : { word, leftWord, shown: P.rows.length, total: lists[k].length, left: P.left, after: P.after });
       const parts = [part('q', Q, 'queued', 'more'), part('f', F, 'fired', 'older'), part('d', D, 'drafts', 'more')].filter(Boolean);
-      const block = (title, rows) => (rows.length ? `\n${title}:\n${rows.map(rowLine).join('\n')}` : '');
-      const rowsText = `${block(sort ? 'Queued' : 'Queued, soonest first', Q.rows)}${block('Recently fired', fRows)}${block('Drafts, not scheduled', D.rows)}`;
-      return ok(`${want ? `${want}: ` : ''}${q} post${q === 1 ? '' : 's'} queued, ${h} already fired.${unreadLine}${scopeLine}${aftLine}${warnings}${pageSentence('list_scheduled', parts)}${rowsText}`,
-        { ...rest, ...(d.scope ? { scope } : {}), scheduled: Q.rows.map(brief), history: fRows.map(brief), drafts: D.rows.map(brief), queuedTotal: q, firedTotal: h, draftsTotal: dAll.length, needsNewTimeTotal: nntAll.length,
+      const rowsText = `${schedBlock(sort ? 'Queued' : 'Queued, soonest first', Q.rows.map(brief), step, tz)}${schedBlock(dated ? 'Already fired' : 'Recently fired', fRows.map(brief), step, tz)}${schedBlock('Drafts, not scheduled', D.rows.map(brief), step, tz)}`;
+      const whole = first && parts.length === 3   && !unread.length && !parts.some((p) => p.left > 0) && (from || !d.historyMore);
+      const said = whole ? ` This is all of it: every post counted here is listed below${chat ? ' and in the data' : ''}, so no further call is needed.` : pageSentence('list_scheduled', parts);
+      const cutNote = step === SCHED_STEPS[0] || !(Q.rows.length + F.rows.length + D.rows.length) ? '' : `the rest of each text and its picture or video link${step.extras ? '' : ', labels and your own ids'}. list_scheduled with one post's id returns it whole.`;
+      return ok(`${want ? `${want}: ` : ''}${q} post${q === 1 ? '' : 's'} queued, ${h} already fired.${days ? perDaySentence(days, tz) : ''}${unreadLine}${scopeLine}${aftLine}${warnings}${said}${rowsText}${cutNote && `\nLeft out here: ${cutNote}`}`,
+        { queuedTotal: q, firedTotal: h, draftsTotal: dAll.length, needsNewTimeTotal: nntAll.length, ...(days ? { perDay: days, perDayTimezone: tz } : {}), complete: !!whole, ...(cutNote ? { leftOutHere: cutNote } : {}), ...about, ...(d.scope ? { scope } : {}), scheduled: Q.rows.map(row), history: fRows.map(row), drafts: D.rows.map(row),
           listed: Object.fromEntries(parts.map((p) => [p.word, { shown: p.shown, total: p.total, left: p.left, ...(p.left > 0 && p.after ? { nextAfter: p.after } : {}) }])) });
     };
-    let out = page(nShow);
-    if (chatReplyHost(mcpCtx.getStore(), isRemote())) for (let over = chatWeight('list_scheduled', out) - PAGE_MAX; over > 0; over = chatWeight('list_scheduled', out) - PAGE_MAX) {
-      const L = out.structuredContent, have = { d: L.drafts.length, f: L.history.length, q: L.scheduled.length };
-      const [k, floor] = [['d', 3], ['f', 5], ['q', 5], ['f', 3], ['q', 3]].find(([x, min]) => Math.min(nShow[x], have[x]) > min) || []; if (!k) break;
-      nShow[k] = Math.max(floor, Math.min(nShow[k], have[k]) - Math.max(1, Math.floor(over / 600))); out = page(nShow);
-    }
-    return out;
+    return fitPage(page, nShow, (r) => { const L = r.structuredContent; return { d: L.drafts.length, f: L.history.length, q: L.scheduled.length }; }, chat ? { limit: Number(mcpCtx.getStore()?.replyMax) || PAGE_MAX   } : { limit: PAGE_MAX_WHOLE, steps: SCHED_STEPS.slice(0, 1) });
   }));
   server.registerTool('reschedule_post', {
     title: 'Change a scheduled post',
@@ -32318,7 +32333,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       refImages: z.array(z.string()).optional().describe('images (paths or URLs) that must all appear, up to `refs.max` (one-image models: the first); with `refs.promptAddressed`, name them Image 1, Image 2… in order. With `refImage` as well, that frame is Image 1 and these follow it: kling-4, kling-4-flash and minimax-h3-max-ref open exactly on the frame and keep the others as references; kling-3 keeps them as subjects.'),
       refVideo: z.string().optional().describe("URL of an existing video to EDIT rather than generate from scratch — the clip is transformed per your prompt, keeping the SOURCE clip’s aspect ratio and, on models hermoso_capabilities marks `sourceLength`, its LENGTH (their `durations` are the per-second price ladder; a durationSeconds sent is reported as unused). Trim the source to change the length. Omit `model` for the default editor, or name a model whose videoEdit is true in hermoso_capabilities (a named model that cannot edit is refused, nothing charged); refImage rides along as the look of what the edit adds. With extend:true this is instead the clip to EXTEND. Omit to generate a fresh clip."),
       endImage: z.string().optional().describe('local path or URL of the LAST frame: the clip travels from refImage (required with it) to this image. Only models with endFrame true in hermoso_capabilities take it; any other named model is refused by name, nothing charged.'),
-      loop: z.boolean().optional().describe('true = a seamless loop whose last frame flows back into its first. Only models with loop true in hermoso_capabilities; needs refImage and cannot be combined with endImage.'),
+      loop: z.boolean().optional().describe('true = a seamless loop: its last frame flows back into its first. Only models with loop true in hermoso_capabilities; needs refImage unless it says loopFromText. No endImage.'),
       shots: z.array(z.object({ prompt: z.string().describe('what happens in this shot'), seconds: z.number().int().min(1).max(15).describe('this shot’s length in whole seconds') })).optional().describe('MULTI-SHOT: one clip cut into these shots, in order; the seconds add up to a length the model renders. Replaces `prompt`. Only models with multiShot true in hermoso_capabilities; a shot prompt over that model’s shotPromptMaxChars (Kling 3.0: 512) is refused free, never cut.'),
       extend: z.boolean().optional().describe('true = EXTEND refVideo by durationSeconds (default 5) with what your prompt says happens next, as ONE clip. By default it CUTS to a NEW SHOT: new angle, same scene, room sound carried, no music at the cut. A named model (any i2v) renders it.'),
       extendMode: z.enum(['cut', 'continue']).optional().describe("with extend: 'continue' = the SAME take past its last frame when asked (continue it, keep going; models in hermoso_capabilities)."),
@@ -32553,21 +32568,23 @@ function buildTools(rawServer, opts = {}, sink = null) {
     const wireText = `${text}${live ? '. The card in this reply updates itself and your words do not: say only that it is being made and will appear in the card. No status label, and never that it is not finished' : ''}\n${JSON.stringify({ id: j.id, type: j.type || null, status: j.status, ...(wt ? { timing: wt } : {}), ...(j.nothingCharged === true ? { nothingCharged: true } : {}), ...(j.finishing === true ? { finishing: true } : {}), progress: j.progress ?? null, url: url || null, error: j.error || null,
       model: j.model || rawJ.model || null, poster: abs(rawJ.poster) || null,
       deliveredWidth: rawJ.deliveredWidth ?? null, deliveredHeight: rawJ.deliveredHeight ?? null })}`;
+    const noteList = j.status === 'done' && Array.isArray(res?.notes) ? res.notes.filter((x) => typeof x === 'string' && x.trim() && !/^seams matched:/.test(x)) : [];
+    const noteLine = noteList.length ? `\nNOTE: ${noteList.join('; ')}` : '';
     if (j.type === 'weekplan' && j.status === 'done' && res?.text) {
       const line = hostRendersWidgets() ? `${text}\n${JSON.stringify({ id: j.id, type: j.type, status: j.status, posts: (res.posts || []).map((p) => ({ id: p.id, at: p.at, channels: p.channels, message: p.message, media: p.media, kind: p.kind })), ...(j.week ? { week: j.week } : {}) })}` : wireText;
       return ok(`${line}\n${res.text}`, { ...j, url });
     }
     if (j.status === 'done' && res?.video && res?.review) {
-      const out = await okVideo(`${wireText}${seamsText(res)}${timelineReviewText(res.review)}`, { ...j, url });
+      const out = await okVideo(`${wireText}${noteLine}${seamsText(res)}${timelineReviewText(res.review)}`, { ...j, url });
       const sheet = res.review?.seamSheets?.[0]?.url ? await imageBlock(abs(res.review.seamSheets[0].url)) : null;
       if (sheet && Array.isArray(out.content)) out.content.push({ type: 'text', text: `Seam 1 frames (${res.review.seamSheets[0].at}s${res.review.seamSheets[0].end > res.review.seamSheets[0].at ? `-${res.review.seamSheets[0].end}s` : ''}, ${res.review.seamSheets[0].fps || 15} fps, left to right):` }, sheet);
       return out;
     }
     const seamLine = seamsText(res);
     const insLine = res?.inserts?.laid ? `\nCut-ins: ${res.inserts.laid === 1 ? 'the user\'s picture is' : `${res.inserts.laid} of the user's pictures are`} laid in at ${(res.inserts.windows || []).map((x) => `${x.start}–${x.end}s${x.look === 'full' ? ' (full-screen)' : ''}`).join(', ')}.` : (res?.inserts?.failed && res.note ? `\nTELL THE USER: ${res.note}` : '');
-    if (j.status === 'done' && res?.video) return okVideo(wireText + seamLine + insLine, { ...j, url });
-    if (j.status === 'done' && res?.image) { const img = await imageBlock(url); return { content: [{ type: 'text', text: wireText }, ...(img ? [img] : [])], structuredContent: { ...j, url } }; }
-    return ok(wireText, { ...j, url });
+    if (j.status === 'done' && res?.video) return okVideo(wireText + noteLine + seamLine + insLine, { ...j, url });
+    if (j.status === 'done' && res?.image) { const img = await imageBlock(url); return { content: [{ type: 'text', text: wireText + noteLine }, ...(img ? [img] : [])], structuredContent: { ...j, url } }; }
+    return ok(wireText + noteLine, { ...j, url });
     })(jobId);
     return hold ? { ...answer, structuredContent: { ...(answer.structuredContent || {}), compact: true } } : answer;
   }));
