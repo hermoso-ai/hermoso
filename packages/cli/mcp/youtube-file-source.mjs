@@ -30,8 +30,8 @@ export function youtubeSourceIn(input) {
   return '';
 }
 
-export function youtubeFileJobInput(type, input, { downloadable = false } = {}) {
-  return !downloadable && YOUTUBE_FILE_JOBS.has(String(type || '')) && !!youtubeSourceIn(input);
+export function youtubeFileJobInput(type, input) {
+  return YOUTUBE_FILE_JOBS.has(String(type || '')) && !!youtubeSourceIn(input);
 }
 
 export const YOUTUBE_FILE_TOOLS = new Map([
@@ -52,8 +52,8 @@ export function youtubeRefusalText({ transcript = false, forAgent = false } = {}
     : `${YOUTUBE_NO_DOWNLOAD_TEXT} From the link alone we can still read what is said in the video, from its captions (the words, not the picture): ask for that if it helps.`;
 }
 
-export function studioYoutubeRefusal(name, input, { downloadable = false } = {}) {
+export function studioYoutubeRefusal(name, input) {
   const t = YOUTUBE_FILE_TOOLS.get(String(name || ''));
-  if (downloadable || !t || !youtubeSourceIn(input)) return '';
+  if (!t || !youtubeSourceIn(input)) return '';
   return `NOT STARTED. ${youtubeRefusalText({ transcript: !!t.transcript, forAgent: true })} Tell the user exactly that in their own language, never say it has started, and do not call this tool again with the YouTube link.`;
 }

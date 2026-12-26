@@ -32,7 +32,7 @@ const flat = (r) => {
   const o = {}; let n = 0;
   for (const [k, v] of Object.entries(r)) {
     if (n >= 14 || v == null || v === '' || k.startsWith('_') || SECRET.test(k)) continue;
-    if (typeof v === 'string') { if (/^data:/i.test(v)) continue; o[k] = line(v, /url|link|href|image|video/i.test(k) ? 400 : 160); n++; } else if (typeof v !== 'object') { o[k] = v; n++; } else if (isRow(v)) { const e = Object.entries(v).filter(([a, x]) => x != null && x !== '' && typeof x !== 'object' && !SECRET.test(a)).slice(0, 5); if (e.length) { o[k] = Object.fromEntries(e.map(([a, x]) => [a, typeof x === 'string' ? line(x, 120) : x])); n++; } } else if (v.length && v.every((x) => typeof x !== 'object')) { o[k] = v.slice(0, 6).map((x) => line(x, 80)); n++; }
+    if (typeof v === 'string') { if (/^data:/i.test(v)) continue; o[k] = line(v, /url|link|href|image|video/i.test(k) ? 400 : 160); n++; } else if (typeof v !== 'object') { o[k] = v; n++; } else if (isRow(v)) { const e = Object.entries(v).filter(([a, x]) => x != null && x !== '' && typeof x !== 'object' && !SECRET.test(a)).slice(0, 12); if (e.length) { o[k] = Object.fromEntries(e.map(([a, x]) => [a, typeof x === 'string' ? line(x, 120) : x])); n++; } } else if (v.length && v.every((x) => typeof x !== 'object')) { o[k] = v.slice(0, 12).map((x) => line(x, 80)).concat(v.length > 12 ? [`+${v.length - 12} more`] : []); n++; }
   }
   return o;
 };
@@ -49,6 +49,16 @@ function asLines(rows) {
   const cols = [...n.keys()], filled = [...n.values()].reduce((a, b) => a + b, 0);
   if (rows.length < 3 || cols.length < 2 || cols.length > 14 || filled < cols.length * rows.length * 0.6) return { head: '', lines: f.map((o) => (Object.keys(o).length ? `• ${JSON.stringify(o)}` : '')) };
   return { head: cols.join(' | '), lines: f.map((o) => `• ${cols.map((k) => cell(o[k])).join(' | ')}`) };
+}
+export function rowsWhole(v, max = 4000) {
+  const s = JSON.stringify(v ?? null); if (s.length <= max) return s;
+  if (!Array.isArray(v)) return `${s.slice(0, max)}\n(cut here: ${s.length - max} more characters are only in this tool's data)`;
+  const leaf = (o, pre = '') => Object.entries(o).flatMap(([k, x]) => (SECRET.test(k) || x == null || x === '' ? [] : isRow(x) ? leaf(x, `${pre}${k}.`) : [[pre + k, Array.isArray(x) ? (x.some((y) => y && typeof y === 'object') ? JSON.stringify(x) : x.join(', ')) : String(x)]]));
+  const rows = v.map((r) => (isRow(r) ? new Map(leaf(r)) : null)), cols = [...new Set(rows.flatMap((m) => (m ? [...m.keys()] : [])))], one = rows.length > 2 && rows.every(Boolean) && cols.length > 1 && rows.reduce((n, m) => n + m.size, 0) >= cols.length * rows.length * 0.6;
+  const head = one ? cols.join(' | ') : '', lines = one ? rows.map((m) => `• ${cols.map((k) => (m.get(k) || '').replace(/\s+\|\s+/g, ' / ').replace(/\s*\n\s*/g, ' ')).join(' | ')}`) : v.map((r) => `• ${JSON.stringify(r)}`), take = []; let left = Math.max(max, 7000) - head.length;
+  for (const l of lines) { if (l.length + 1 > left) break; take.push(l); left -= l.length + 1; }
+  if (!take.length) return `${s.slice(0, max)}\n(cut here, in the first of ${v.length}: the rest is only in this tool's data)`;
+  return `${head ? head + '\n' : ''}${take.join('\n')}${take.length < v.length ? `\nShown here: the first ${take.length} of ${v.length}. For the others, ask for less at a time (a filter, a shorter period or a smaller limit).` : ''}`;
 }
 const LINK_KEYS = ['permalink', 'url', 'link', 'watchUrl', 'shareUrl', 'postUrl', 'permalinkUrl', 'webViewLink'], LIST_LINE = /^\s*(?:[•*-]|\d+[.)])\s/;
 const KEYED_LINK = /[?&#][^=&]*(?:token|key|sig|signature|secret|password|auth|code)=|^https?:\/\/hooks\.|\/webhooks?\//i;

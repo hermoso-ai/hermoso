@@ -72,7 +72,7 @@ import { PARTNER_ROSTERS, PARTNER_TITLES, PARTNER_TOOL_CAPS, PARTNER_CALL_DEADLI
 export { PARTNER_ROSTERS, PARTNER_TITLES, PARTNER_TOOL_CAPS, PARTNER_CALL_DEADLINE_MS, PARTNER_RENDER_WAIT_MS, PARTNER_DEFERRED_PREFIX, MCP_INSTRUCTIONS_PARTNER, partnerTokenOf };
 import { metaGenderArg } from './meta-gender.mjs';
 import { chargeTruth, replyChargeTruth } from './charge-truth.mjs';
-import { planScript, planHandle, planEditLine, dataInText, linkRows } from './plan-text.mjs';
+import { planScript, planHandle, planEditLine, dataInText, linkRows, rowsWhole } from './plan-text.mjs';
 import { CONFIRM_ARG, CONFIRM_DESC, CONFIRM_PARAM_DESC, CONFIRM_GATED, isConfirmGated, makeConfirmGate } from './directory-confirm.mjs';
 export { CONFIRM_ARG, CONFIRM_GATED, isConfirmGated };
 export { DIRECTORY_CURATED, DIRECTORY_CURATED_DEFS, DIRECTORY_CURATED_TITLES, MCP_INSTRUCTIONS_CURATED, curatedTokenOf, curatedAllowOf, CURATED_SPLITS };
@@ -186,7 +186,7 @@ const seamsText = (d) => {
 const productLead = (r) => renderPayload(r)?.qa?.productMismatch ? '⚠ THE PRODUCT IN THIS VIDEO DOES NOT MATCH YOUR PRODUCT PHOTO — tell the user and do not present it as finished (what differs and how to fix it is below).\n' : '';
 const castLine = (r) => { const d = renderPayload(r); return d?.castNote ? `\nCAST: ${d.castNote}${d.cast?.portrait ? ` Portrait: ${d.cast.portrait}` : ''}` : ''; };
 const draftLine = (r) => { const d = renderPayload(r)?.draft; return d && d.id ? `\nDRAFT: this 480p take can be finished in 1080p as the SAME take with finish_draft (reach it with call_tool when it is not in your list; draft "${d.id}"${d.finishCredits != null ? `, ${d.finishCredits} credits` : ''}) until ${new Date(Number(d.expiresAt) || 0).toISOString().slice(0, 10)}. Offer it; never run it unasked.` : ''; };
-const elementsLine = (r) => (r && typeof r.elementsNote === 'string' && r.elementsNote ? `\n${r.elementsNote}` : '');
+const elementsLine = (r) => (r && typeof r.elementsNote === 'string' && r.elementsNote ? `\n${r.elementsNote}` : '') + (r && typeof r.picturesNote === 'string' && r.picturesNote ? `\n⚠ ${r.picturesNote}` : '');
 const unfinishedLead = (text, r) => (renderPayload(r)?.unfinished === true ? `One step of this could not be done; the ℹ line below says which.\n${String(text).replace(/^(?!Job job_)[^\n]*?(?=https?:\/\/)/, 'The video that came back: ')}` : text);
 const okVideo = async (text, r) => {
   text = unfinishedLead(text, r);
@@ -1064,7 +1064,7 @@ const ADS_PROOF_LINE = "When you make an ad inspired by these, leave out the rev
 const PRICE_ESTIMATE_LINE = 'The final charge is the actual cost of the run, usually within a few percent of this estimate.';
 async function quoteJob(type, input) {
   const d = await apiPost('/api/jobs', { type, input, dryRun: true });
-  return d && d.quote ? d.quote : null;
+  return d && d.quote ? { ...d.quote, ...(d.picturesNote ? { picturesNote: d.picturesNote } : {}) } : null;
 }
 function quoteText(q, what) {
   if (q && q.priceCredits > 0) return `DRY RUN (nothing rendered, nothing charged): ${what} costs about ${q.priceCredits} credits. State this one number. It is what this job usually bills; the final charge is its actual cost, which can differ from it. Call again without dryRun to run it.`;
@@ -1088,7 +1088,7 @@ async function awaitRenderJob(job) {
   const _spent = Number.isFinite(_t0) && _t0 > 0 ? Math.max(0, Date.now() - _t0) : 0;
   const _full = Math.max(0, jobWaitMs(ctx?.waitMs, remote ? HOSTED_RENDER_WAIT_MS : JOB_TIMEOUT) - _spent);
   const waitMs = cardAnswersFirst() ? Math.min(_full, CARD_FIRST_WAIT_MS) : _full;
-  const _el = job && typeof job.elementsNote === 'string' && job.elementsNote ? { elementsNote: job.elementsNote } : {};
+  const _el = { ...(typeof job?.elementsNote === 'string' && job.elementsNote ? { elementsNote: job.elementsNote } : {}), ...(typeof job?.picturesNote === 'string' && job.picturesNote ? { picturesNote: job.picturesNote } : {}) };
   if (job && job.alreadyRunning) return { jobId: job.id, url: null, stillRendering: true, raw: null, alreadyRunning: true, ..._el };
   if (waitMs <= 0) return { jobId: job.id, url: null, stillRendering: true, raw: null, ..._el };
   try {
@@ -9092,9 +9092,11 @@ function buildTools(rawServer, opts = {}, sink = null) {
       history: z.array(z.object({ id: z.string().optional(), at: z.string().nullable().optional(), channels: z.array(z.string()).optional(), status: z.string().optional(), results: z.array(z.object({ channel: z.string().optional(), ok: z.boolean().optional(), id: z.string().nullable().optional(), url: z.string().nullable().optional(), error: z.string().optional() })).nullable().optional(), error: z.string().nullable().optional() })).optional(),
     },
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
-  }, wrap(async ({ id, channel, upcoming, fired, after, brand, status, search, labels, externalId, createdBy, from, to, sort } = {}) => {
+  }, wrap(async function listScheduled({ id, channel, upcoming, fired, after, brand, status, search, labels, externalId, createdBy, from, to, sort } = {}, _extra, readWhole = false) {
     const _flt = { ...(status?.length ? { status: status.join(',') } : {}), ...(search ? { search } : {}), ...(labels?.length ? { labels: labels.join(',') } : {}), ...(externalId ? { externalId } : {}), ...(createdBy ? { createdBy } : {}), ...(from ? { from } : {}), ...(to ? { to } : {}), ...(sort ? { sort } : {}) };
-    const d = await apiGet('/api/schedule', { ...(brand ? { brandId: brand } : {}), ..._flt });
+    const clamp = (v, dflt) => { const k = Math.floor(Number(v)); return Number.isFinite(k) && k >= 0 ? Math.min(k, 200) : dflt; };
+    const dated = !!(from || to), firedShown = clamp(fired, dated ? 200 : 15);
+    const d = await apiGet('/api/schedule', { ...(brand ? { brandId: brand } : {}), ..._flt, ...(id || readWhole ? {} : { pageFired: firedShown, ...(after ? { pageAfter: after } : {}), ...(channel ? { pageChannel: channel } : {}) }) });
     if (d != null && !(Array.isArray(d.scheduled) && Array.isArray(d.history))) throw new Error('Hermoso answered without the list of posts, so this does not mean nothing is scheduled. Nothing was changed. Call list_scheduled again; if it repeats, tell the user their calendar could not be read just now.');
     const unread = [d.queueUnreadable && 'some queued posts', (d.historyUnreadable || d.receiptsUnreadable) && 'some posts that already went out', d.draftsUnreadable && 'the drafts'].filter(Boolean);
     const unreadLine = unread.length ? ` ⚠ Could not read ${unread.join(' and ')} just now, so this list may be missing posts, and an empty list does not mean nothing is there. Nothing was changed; call list_scheduled again in a minute.` : '';
@@ -9134,7 +9136,6 @@ function buildTools(rawServer, opts = {}, sink = null) {
     }
     const want = String(channel || '').trim().toLowerCase();
     const hasCh = (r) => !want || (Array.isArray(r?.channels) && r.channels.some(c => String(c).toLowerCase() === want)) || (Array.isArray(r?.results) && r.results.some(x => x && String(x.channel || '').toLowerCase() === want));
-    const clamp = (v, dflt) => { const k = Math.floor(Number(v)); return Number.isFinite(k) && k >= 0 ? Math.min(k, 200) : dflt; };
     const CAP = 160;
     const brief = (r) => {
       const msg = String(r.message || r.title || Object.values(r.captions || {}).find((c) => typeof c === 'string' && c.trim()) || '').replace(/\s+/g, ' ').trim();
@@ -9168,8 +9169,8 @@ function buildTools(rawServer, opts = {}, sink = null) {
     const start = letter ? lists[letter].findLastIndex((r) => r.id === aftId) + 1 : 0;
     const aftLine = !aft || start ? '' : ` ${letter ? `That post is no longer in this list, so the ${{ q: 'queued', f: 'fired', d: 'drafts' }[letter]} list alone starts from the beginning; leave \`after\` out for the other lists.` : `after:"${aft.slice(0, 60)}" is not a value from this list, so it starts from the beginning.`}`;
     const only = (k, n) => (letter && letter !== k ? 0 : n), draftsOnly = Array.isArray(status) && status.length > 0 && status.every((x) => x === 'draft' || x === 'needs_new_time');
-    const dated = !!(from || to);
-    const nShow = { q: only('q', clamp(upcoming, dated ? 200 : 25)), f: only('f', clamp(fired, dated ? 200 : 15)), d: only('d', letter === 'd' || draftsOnly ? clamp(upcoming, 25) : 50) };
+    const nShow = { q: only('q', clamp(upcoming, dated ? 200 : 25)), f: only('f', firedShown), d: only('d', letter === 'd' || draftsOnly ? clamp(upcoming, 25) : 50) };
+    if (!readWhole && hNew.slice(letter === 'f' ? start : 0, pageEnd(hNew, letter === 'f' ? start : 0, nShow.f)).some((r) => r.lean)) return listScheduled({ id, channel, upcoming, fired, after, brand, status, search, labels, externalId, createdBy, from, to, sort }, _extra, true);
     const and = (all, k = 5) => (all.length > k ? ` and ${all.length - k} more` : '');
     const notOut = (x) => x && x.ok === false && x.held !== true;
     const bad = hNew.filter(r => r.status === 'error' || (Array.isArray(r.results) && r.results.some(notOut)));
@@ -9997,7 +9998,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
   }, wrap(async (a) => {
     const d = await apiGet('/api/pinterest/analytics', { scope: a.scope, pinId: a.pinId, video: a.video ? 'true' : undefined, metricTypes: (a.metricTypes || []).join(','), sortBy: a.sortBy, since: a.since, until: a.until, limit: a.limit, appTypes: a.appTypes, splitField: a.splitField });
-    return ok(`${d.note}\n${JSON.stringify(d.data ?? null).slice(0, 4000)}`, d);
+    return ok(`${d.note}\n${rowsWhole(d.data ?? null)}`, d);
   }));
   server.registerTool('pinterest_trends', {
     title: 'Pinterest Trends',
@@ -10023,7 +10024,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
   }, wrap(async (a) => {
     const j = (v) => (Array.isArray(v) ? v.join(',') : v);
     const d = await apiGet('/api/pinterest/trends', { kind: a.kind, region: a.region, trendType: a.trendType, interests: j(a.interests), interest: a.interest, ages: j(a.ages), genders: j(a.genders), includeKeywords: j(a.includeKeywords), limit: a.limit, includeDemographics: a.includeDemographics, verticals: j(a.verticals), engagementType: a.engagementType, productCategories: j(a.productCategories), lookbackWindow: a.lookbackWindow });
-    return ok(`${d.note}\n${JSON.stringify(d.trends || d.topics || d.data || []).slice(0, 5000)}`, d);
+    return ok(`${d.note}\n${rowsWhole(d.trends || d.topics || d.data || [], 5000)}`, d);
   }));
   const pinBizAcct = z.string().optional().describe('optional — act as this ad account’s owner via Pinterest Business Access (must be shared with this profile)');
   server.registerTool('list_pinterest_catalogs', {
@@ -10034,7 +10035,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
   }, wrap(async (a) => {
     const d = await apiGet('/api/pinterest/catalogs', a);
-    return ok(`${d.note}\n${JSON.stringify(d.catalogs || d.feeds || d.results || d.issues || d.productGroups || d.data || d.batch || []).slice(0, 5000)}`, d);
+    return ok(`${d.note}\n${rowsWhole(d.catalogs || d.feeds || d.results || d.issues || d.productGroups || d.data || d.batch || [], 5000)}`, d);
   }));
   server.registerTool('create_pinterest_catalog', {
     title: 'Create a Pinterest catalog',
@@ -10078,7 +10079,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     inputSchema: { boardId: z.string().describe('from list_pinterest_boards'), sectionId: z.string().optional().describe('read the Pins in this section'), bookmark: z.string().optional().describe('the next page, from the last reply') },
     outputSchema: { ok: z.boolean().optional(), count: z.number().optional(), sections: z.array(z.any()).optional(), pins: z.array(z.any()).optional(), bookmark: z.string().nullable().optional(), note: z.string().optional() },
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
-  }, wrap(async (a) => { const d = await apiGet('/api/pinterest/board-sections', a); return ok(`${d.note}\n${JSON.stringify(d.sections || d.pins || []).slice(0, 5000)}`, d); }));
+  }, wrap(async (a) => { const d = await apiGet('/api/pinterest/board-sections', a); return ok(`${d.note}\n${rowsWhole(d.sections || d.pins || [], 5000)}`, d); }));
   server.registerTool('manage_pinterest_board_section', {
     title: 'Create, rename or delete a Pinterest board section',
     description: 'Create, rename or delete a section of a Pinterest board. action:"create" needs name; "rename" needs sectionId and name; "delete" needs sectionId and confirm:true (without confirm it reports what would go). Read back from Pinterest. 0 credits.',
@@ -10092,7 +10093,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     inputSchema: { what: z.enum(['followers', 'following', 'following_boards', 'websites', 'website_verification']).describe('which list'), limit: z.number().optional().describe('up to 250 per page'), bookmark: z.string().optional().describe('the next page, from the last reply') },
     outputSchema: { ok: z.boolean().optional(), what: z.string().optional(), count: z.number().optional(), rows: z.array(z.any()).optional(), verification: z.any().optional(), bookmark: z.string().nullable().optional(), note: z.string().optional() },
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
-  }, wrap(async (a) => { const d = await apiGet('/api/pinterest/account-lists', a); return ok(`${d.note}${d.rows ? `\n${JSON.stringify(d.rows ?? null).slice(0, 5000)}` : ''}`, d); }));
+  }, wrap(async (a) => { const d = await apiGet('/api/pinterest/account-lists', a); return ok(`${d.note}${d.rows ? `\n${rowsWhole(d.rows ?? null, 5000)}` : ''}`, d); }));
   server.registerTool('create_pinterest_board', {
     title: 'Create a Pinterest board',
     description: "Create a board on the connected Pinterest account. Needed because a Pin cannot exist without a board, and a NEW Pinterest business account has none — if list_pinterest_boards comes back empty, make one here rather than telling the user you can't pin. Boards are PUBLIC unless you pass privacy 'SECRET'; a Pin on a secret board is invisible to everyone, so only choose that if the user asked for it.",
@@ -10237,7 +10238,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
   }, wrap(async (a) => {
     const d = await apiPost('/api/pinterest/ads-async-report', a);
-    return ok(d.pending ? d.note : `${d.note}\n${JSON.stringify(d.rows || []).slice(0, 4000)}`, d);
+    return ok(d.pending ? d.note : `${d.note}\n${rowsWhole(d.rows || [])}`, d);
   }));
   server.registerTool('pinterest_targeting_analytics', {
     title: 'Pinterest ads by audience segment',
@@ -10258,7 +10259,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
   }, wrap(async (a) => {
     const d = await apiGet('/api/pinterest/targeting-analytics', { adAccountId: a.adAccountId, scope: a.scope, targetingTypes: (a.targetingTypes || []).join(','), campaignIds: (a.campaignIds || []).join(','), adGroupIds: (a.adGroupIds || []).join(','), adIds: (a.adIds || []).join(','), since: a.since, until: a.until, granularity: a.granularity, columns: (a.columns || []).join(','), clickWindowDays: a.clickWindowDays, viewWindowDays: a.viewWindowDays });
-    return ok(`${d.note}\n${JSON.stringify(d.rows || []).slice(0, 4000)}`, d);
+    return ok(`${d.note}\n${rowsWhole(d.rows || [])}`, d);
   }));
   server.registerTool('pinterest_audience_insights', {
     title: 'Pinterest audience insights',
@@ -10268,7 +10269,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
   }, wrap(async (a) => {
     const d = await apiGet('/api/pinterest/audience-insights', { adAccountId: a.adAccountId, insightType: a.insightType });
-    return ok(`${d.note}\n${JSON.stringify(d.data ?? null).slice(0, 4000)}`, d);
+    return ok(`${d.note}\n${rowsWhole(d.data ?? null)}`, d);
   }));
   server.registerTool('search_pinterest_ads_targeting', {
     title: 'Find Pinterest ad targeting options',
@@ -13639,7 +13640,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
   }, wrap(async (a) => {
     const d = await apiGet('/api/merchant/products', { merchantCenterId: a.merchantCenterId, limit: a.limit });
-    return ok(`Merchant Center ${d.merchantCenterId}: ${d.count} product(s).\n${JSON.stringify(d.products || []).slice(0, 4000)}`, d);
+    return ok(`Merchant Center ${d.merchantCenterId}: ${d.count} product(s).\n${rowsWhole(d.products || [])}`, d);
   }));
   server.group('channel_admin');
   server.registerTool('connect_shopify_store', {
@@ -14249,7 +14250,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
   }, wrap(async (a) => {
     const d = await apiPost('/api/merchant/report', { merchantCenterId: a.merchantCenterId, query: a.query, pageSize: a.pageSize, pageToken: a.pageToken });
-    return ok(`${d.note}\n${JSON.stringify(d.rows || []).slice(0, 4000)}`, d);
+    return ok(`${d.note}\n${rowsWhole(d.rows || [])}`, d);
   }));
   server.registerTool('list_merchant_issues', {
     title: 'List Merchant Center account issues',
@@ -14259,7 +14260,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
   }, wrap(async (a) => {
     const d = await apiGet('/api/merchant/issues', { merchantCenterId: a.merchantCenterId });
-    return ok(`${d.note}\n${JSON.stringify(d.issues || []).slice(0, 4000)}`, d);
+    return ok(`${d.note}\n${rowsWhole(d.issues || [])}`, d);
   }));
   server.registerTool('list_merchant_promotions', {
     title: 'List Merchant Center promotions',
@@ -14686,7 +14687,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
   }, wrap(async (a) => {
     const d = await apiGet('/api/google-ads/change-history', { customerId: a.customerId, source: a.source, since: a.since, until: a.until, limit: a.limit, detail: a.detail === true ? 'true' : undefined, loginCustomerId: a.loginCustomerId });
-    return ok(`${d.note}\n${JSON.stringify(d.rows || []).slice(0, 4000)}`, d);
+    return ok(`${d.note}\n${rowsWhole(d.rows || [])}`, d);
   }));
   server.registerTool('create_google_ads_campaign', {
     title: 'Build a Google Ads campaign (paused)',
@@ -15394,7 +15395,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
   }, wrap(async (a) => {
     const d = await apiPost('/api/google-ads/recommendations', a);
-    return ok(`${d.note}\n${JSON.stringify(d.recommendations || []).slice(0, 4000)}`, d);
+    return ok(`${d.note}\n${rowsWhole(d.recommendations || [])}`, d);
   }));
   server.registerTool('manage_google_ads_recommendations', {
     title: 'Apply / dismiss Google Ads recommendations, or set auto-apply',
@@ -15777,7 +15778,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
   }, wrap(async (a) => { const d = await apiPost('/api/meta/ad-studies', a); return ok(d.note || 'Done.', d); }));
   server.registerTool('create_meta_creative_test', {
     title: "Create a Meta creative test (2-5 creatives)",
-    description: "Test 2 to 5 creatives against each other on Meta (Meta's Creative Testing): each creative gets its own ad, the audience is split evenly between them, the test runs on its OWN budget from startTime to endTime, and Meta names the high performers. Pass creativeIds + adSetId (one new ad per creative is made in that ad set, born PAUSED so nothing spends) or adIds (existing ads on the account; if any already run, confirm:true after the user agrees, because the test budget starts spending at startTime). Exactly one of dailyBudget (ad account currency) or lifetimeBudgetPercentage (share of the ad set's lifetime budget). The ad account must belong to a Meta business portfolio. Meta cannot delete a test once it accepts it. validateOnly:true asks Meta to check it without creating anything. Switch the ads on with set_meta_creative_test_status ACTIVE; read the outcome with get_meta_creative_test. Read back from Meta. Free.",
+    description: "Test 2 to 5 creatives against each other on Meta (Meta's Creative Testing): each creative gets its own ad, the audience is split evenly between them, the test runs on its OWN budget from startTime to endTime, and Meta names the high performers. Pass creativeIds + adSetId (one new ad per creative is made in that ad set, born PAUSED so nothing spends) or adIds (existing ads on the account; if any already run, confirm:true after the user agrees, because the test budget starts spending at startTime). Exactly one of dailyBudget (ad account currency) or lifetimeBudgetPercentage (share of the ad set's lifetime budget). The ad account must belong to a Meta business portfolio. Meta cannot delete a test once it accepts it. validateOnly:true creates nothing: with creativeIds Meta checks the ads; the test itself has no check mode at Meta, so Hermoso checks its rules. Switch the ads on with set_meta_creative_test_status ACTIVE; read the outcome with get_meta_creative_test. Read back from Meta. Free.",
     inputSchema: {
       adAccountId: z.string().describe("Meta ad account id (act_123 or the bare number); it must be one this brand has shared"),
       name: z.string().describe("what to call the test"),
@@ -15789,7 +15790,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       lifetimeBudgetPercentage: z.number().optional().describe("OR a percent of the ad set's lifetime budget"),
       startTime: z.string().describe("ISO date-time"),
       endTime: z.string().describe("ISO date-time"),
-      validateOnly: z.boolean().optional().describe("true: Meta checks it, nothing is created"),
+      validateOnly: z.boolean().optional().describe("true: check only, nothing is created"),
       confirm: z.boolean().optional().describe("true after the user agreed (only when adIds already run)"),
     },
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
@@ -17593,7 +17594,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
   }, wrap(async (a) => {
     const d = await apiGet('/api/posthog/insights', a);
-    if (d.insight) return ok(`Insight "${d.insight.name}" (${d.insight.kind || 'unknown kind'}): ${JSON.stringify(d.insight.result ?? null).slice(0, 3000)}\n${d.insight.url}`, d);
+    if (d.insight) return ok(`Insight "${d.insight.name}" (${d.insight.kind || 'unknown kind'}): ${rowsWhole(d.insight.result ?? null, 3000)}\n${d.insight.url}`, d);
     return ok(d.count ? `${d.count} saved PostHog insight(s):\n${d.insights.map(i => `• ${i.name || '(unnamed)'} — id ${i.id}${i.kind ? ` · ${i.kind}` : ''}`).join('\n')}` : d.note, d);
   }));
   server.registerTool('list_posthog_session_recordings', {
@@ -17639,7 +17640,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
   }, wrap(async (a) => {
     const d = await apiPost('/api/mixpanel/insights', a);
-    return ok(`Mixpanel saved report ${d.bookmarkId} (project ${d.project}):\n${JSON.stringify(d.series ?? d.raw ?? null).slice(0, 3000)}${d.note ? `\n${d.note}` : ''}`, d);
+    return ok(`Mixpanel saved report ${d.bookmarkId} (project ${d.project}):\n${rowsWhole(d.series ?? d.raw ?? null, 3000)}${d.note ? `\n${d.note}` : ''}`, d);
   }));
   server.registerTool('mixpanel_retention', {
     title: 'Mixpanel retention cohorts',
@@ -17683,7 +17684,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
   }, wrap(async (a) => {
     const d = await apiPost('/api/mixpanel/segmentation', a);
-    return ok(`Mixpanel "${d.event}" (project ${d.project}):\n${JSON.stringify(d.values ?? null).slice(0, 2500)}\n⚠ ${d.maintenance}${d.note ? `\n${d.note}` : ''}`, d);
+    return ok(`Mixpanel "${d.event}" (project ${d.project}):\n${rowsWhole(d.values ?? null, 2500)}\n⚠ ${d.maintenance}${d.note ? `\n${d.note}` : ''}`, d);
   }));
   server.registerTool('mixpanel_funnel', {
     title: 'Read a saved Mixpanel funnel (maintenance mode)',
@@ -17706,7 +17707,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     const d = await apiPost('/api/mixpanel/funnels', a);
     const head = d.funnels
       ? (d.count ? `${d.count} saved Mixpanel funnel(s):\n${d.funnels.map(f => `• ${f.name} — id ${f.funnelId}`).join('\n')}` : d.note)
-      : `Mixpanel funnel ${d.funnelId}:\n${JSON.stringify(d.data ?? null).slice(0, 2500)}${d.note ? `\n${d.note}` : ''}`;
+      : `Mixpanel funnel ${d.funnelId}:\n${rowsWhole(d.data ?? null, 2500)}${d.note ? `\n${d.note}` : ''}`;
     return ok(`${head}\n⚠ ${d.maintenance}`, d);
   }));
   server.registerTool('list_mixpanel_events', {
@@ -17745,7 +17746,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
   }, wrap(async (a) => {
     const d = await apiPost('/api/amplitude/segmentation', a);
-    return ok(`Amplitude segmentation:\nlabels ${JSON.stringify(d.seriesLabels)}\nx ${JSON.stringify(d.xValues)}\nseries ${JSON.stringify(d.series ?? null).slice(0, 2500)}${d.note ? `\n${d.note}` : ''}`, d);
+    return ok(`Amplitude segmentation:\nlabels ${JSON.stringify(d.seriesLabels)}\nx ${JSON.stringify(d.xValues)}\nseries ${rowsWhole(d.series ?? null, 2500)}${d.note ? `\n${d.note}` : ''}`, d);
   }));
   server.registerTool('amplitude_funnel', {
     title: 'Amplitude funnel (conversion + drop-off)',
@@ -17764,7 +17765,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
   }, wrap(async (a) => {
     const d = await apiPost('/api/amplitude/funnel', a);
-    return ok(`Amplitude funnel ${(d.steps || []).join(' → ')} (mode ${d.mode}, conversion window ${d.conversionWindowSeconds}s):\n${JSON.stringify(d.rows ?? null).slice(0, 3000)}${d.note2 ? `\n${d.note2}` : ''}${d.note ? `\n${d.note}` : ''}`, d);
+    return ok(`Amplitude funnel ${(d.steps || []).join(' → ')} (mode ${d.mode}, conversion window ${d.conversionWindowSeconds}s):\n${rowsWhole(d.rows ?? null, 3000)}${d.note2 ? `\n${d.note2}` : ''}${d.note ? `\n${d.note}` : ''}`, d);
   }));
   server.registerTool('amplitude_retention', {
     title: 'Amplitude retention',
@@ -17784,7 +17785,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
   }, wrap(async (a) => {
     const d = await apiPost('/api/amplitude/retention', a);
-    return ok(`Amplitude retention:\n${JSON.stringify(d.retention ?? null).slice(0, 3000)}${d.note ? `\n${d.note}` : ''}`, d);
+    return ok(`Amplitude retention:\n${rowsWhole(d.retention ?? null, 3000)}${d.note ? `\n${d.note}` : ''}`, d);
   }));
   server.registerTool('amplitude_active_users', {
     title: 'Amplitude active / new users',
@@ -17801,7 +17802,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
   }, wrap(async (a) => {
     const d = await apiPost('/api/amplitude/users', a);
-    return ok(`Amplitude users:\nx ${JSON.stringify(d.xValues)}\nseries ${JSON.stringify(d.series ?? null).slice(0, 2000)}${d.note ? `\n${d.note}` : ''}`, d);
+    return ok(`Amplitude users:\nx ${JSON.stringify(d.xValues)}\nseries ${rowsWhole(d.series ?? null, 2000)}${d.note ? `\n${d.note}` : ''}`, d);
   }));
   server.registerTool('amplitude_user_activity', {
     title: 'One person’s Amplitude activity stream',
@@ -17837,7 +17838,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
   }, wrap(async (a) => {
     const d = await apiGet('/api/amplitude/chart', a);
-    const body = d.format === 'text' ? String(d.text || '').slice(0, 3000) : JSON.stringify(d.data ?? null).slice(0, 3000);
+    const body = d.format === 'text' ? String(d.text || '').slice(0, 3000) : rowsWhole(d.data ?? null, 3000);
     return ok(`Amplitude chart ${d.chartId} (${d.format}):\n${body}${d.note ? `\n${d.note}` : ''}`, d);
   }));
   server.registerTool('list_amplitude_annotations', {
@@ -21587,7 +21588,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
   }, wrap(async (a) => {
     const d = await apiPost('/api/microsoft-ads/keyword-ideas', a);
-    return ok(`${d.note}\n${JSON.stringify(d.ideas || []).slice(0, 4000)}`, d);
+    return ok(`${d.note}\n${rowsWhole(d.ideas || [])}`, d);
   }));
   server.registerTool('microsoft_ads_traffic_estimates', {
     title: 'Microsoft Advertising traffic estimates',
@@ -21604,7 +21605,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
   }, wrap(async (a) => {
     const d = await apiPost('/api/microsoft-ads/traffic-estimates', a);
-    return ok(`${d.note}\n${JSON.stringify(d.estimates || []).slice(0, 4000)}`, d);
+    return ok(`${d.note}\n${rowsWhole(d.estimates || [])}`, d);
   }));
   server.registerTool('microsoft_ads_budget_opportunities', {
     title: 'Where Microsoft says budget is capping delivery',
@@ -21614,7 +21615,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
   }, wrap(async (a) => {
     const d = await apiGet('/api/microsoft-ads/budget-opportunities', { adAccountId: (a.adAccountId || a.accountId), campaignId: a.campaignId });
-    return ok(`${d.note}\n${JSON.stringify(d.opportunities || []).slice(0, 4000)}`, d);
+    return ok(`${d.note}\n${rowsWhole(d.opportunities || [])}`, d);
   }));
   server.registerTool('microsoft_ads_geo_search', {
     title: 'Find Microsoft Advertising location ids',
@@ -22487,7 +22488,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
   }, wrap(async (a) => {
     const d = await apiPost('/api/microsoft-ads/bulk/download', a);
-    return ok(`${d.note}\n${JSON.stringify(d.rows || []).slice(0, 4000)}`, d);
+    return ok(`${d.note}\n${rowsWhole(d.rows || [])}`, d);
   }));
   server.registerTool('microsoft_ads_bulk_upload', {
     title: 'Apply a Microsoft Advertising bulk file (spend-gated)',
@@ -22523,7 +22524,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
   }, wrap(async (a) => {
     const d = await apiPost('/api/microsoft-ads/conversion-goals', a);
-    return ok(`${d.note}\n${JSON.stringify(d.goals || []).slice(0, 4000)}`, d);
+    return ok(`${d.note}\n${rowsWhole(d.goals || [])}`, d);
   }));
   server.registerTool('send_microsoft_ads_offline_conversions', {
     title: 'Send offline + enhanced conversions to Microsoft',
@@ -22564,7 +22565,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
   }, wrap(async (a) => {
     const d = await apiPost('/api/microsoft-ads/auction-insights', a);
-    return ok(`${d.note}\n${JSON.stringify(d.entries || []).slice(0, 4000)}`, d);
+    return ok(`${d.note}\n${rowsWhole(d.entries || [])}`, d);
   }));
   server.registerTool('microsoft_ads_recommendations', {
     title: 'What Microsoft suggests changing on the account',
@@ -22579,7 +22580,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
   }, wrap(async (a) => {
     const d = await apiPost('/api/microsoft-ads/recommendations', a);
-    return ok(`${d.note}\n${JSON.stringify(d.recommendations || []).slice(0, 4000)}`, d);
+    return ok(`${d.note}\n${rowsWhole(d.recommendations || [])}`, d);
   }));
   server.registerTool('apply_microsoft_ads_recommendations', {
     title: 'Apply Microsoft recommendations (spend-gated)',
@@ -24504,7 +24505,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
   }, wrap(async (a) => {
     const d = await apiGet('/api/pinterest/conversion-tags', { adAccountId: a.adAccountId, conversionTagId: a.conversionTagId, view: a.view, includeDeleted: a.includeDeleted });
-    return ok(`${d.note}\n${JSON.stringify(d.tags || d.eligible || d.pageVisit || []).slice(0, 6000)}`, d);
+    return ok(`${d.note}\n${rowsWhole(d.tags || d.eligible || d.pageVisit || [], 6000)}`, d);
   }));
   server.registerTool('create_pinterest_ads_conversion_tag', {
     title: 'Create a Pinterest conversion tag',
@@ -24540,7 +24541,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
   }, wrap(async (a) => {
     const d = await apiGet('/api/pinterest/audiences', { adAccountId: a.adAccountId, what: a.what, audienceId: a.audienceId, customerListId: a.customerListId, ownership: a.ownership });
-    return ok(`${d.note}\n${JSON.stringify(d.audiences || d.customerLists || []).slice(0, 5000)}`, d);
+    return ok(`${d.note}\n${rowsWhole(d.audiences || d.customerLists || [], 5000)}`, d);
   }));
   server.registerTool('create_pinterest_ads_audience', {
     title: 'Create a Pinterest audience',
@@ -24597,7 +24598,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     inputSchema: { adAccountId: pinAcct, adGroupId: z.string().optional().describe('the ad group'), campaignId: z.string().optional().describe('the campaign'), matchTypes: z.array(z.enum(['BROAD', 'PHRASE', 'EXACT', 'EXACT_NEGATIVE', 'PHRASE_NEGATIVE', 'BROAD_NEGATIVE'])).optional().describe('only these match types'), bookmark: z.string().optional().describe('the next page, from the last reply') },
     outputSchema: { ok: z.boolean().optional(), count: z.number().optional(), keywords: z.array(z.any()).optional(), bookmark: z.string().nullable().optional(), note: z.string().optional() },
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
-  }, wrap(async (a) => { const d = await apiGet('/api/pinterest/ads-keywords', { adAccountId: a.adAccountId, adGroupId: a.adGroupId, campaignId: a.campaignId, matchTypes: (a.matchTypes || []).join(',') || undefined, bookmark: a.bookmark }); return ok(`${d.note}\n${JSON.stringify(d.keywords || []).slice(0, 5000)}`, d); }));
+  }, wrap(async (a) => { const d = await apiGet('/api/pinterest/ads-keywords', { adAccountId: a.adAccountId, adGroupId: a.adGroupId, campaignId: a.campaignId, matchTypes: (a.matchTypes || []).join(',') || undefined, bookmark: a.bookmark }); return ok(`${d.note}\n${rowsWhole(d.keywords || [], 5000)}`, d); }));
   server.registerTool('manage_pinterest_ads_keywords', {
     title: 'Add or archive Pinterest ad keywords',
     description: 'Add keywords to a Pinterest ad group, or archive them. action:"add" needs parentId (an ad group; a campaign takes only the _NEGATIVE match types) and keywords; Pinterest’s per-keyword refusals are reported. action:"archive" needs keywordIds; archiving is how Pinterest deletes a keyword. Read back from Pinterest. pinterest_ads_keyword_ideas finds candidates. 0 credits.',
@@ -24629,7 +24630,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     inputSchema: { adAccountId: pinAcct, what: z.enum(['conversion_eqs', 'metrics_ready_state', 'report_templates', 'promotions', 'targeting_templates']).describe('which data'), lookback: z.enum(['1d', '14d']).optional().describe('conversion_eqs: default 14d'), sourcePlatform: z.string().optional().describe('conversion_eqs: e.g. WEB'), ingestionSource: z.string().optional().describe('conversion_eqs: e.g. TAG, CONVERSIONS_API'), date: z.string().optional().describe('metrics_ready_state: YYYY-MM-DD'), searchQuery: z.string().optional().describe('targeting_templates: by name'), includeSizing: z.boolean().optional().describe('targeting_templates: add the audience size'), bookmark: z.string().optional().describe('the next page, from the last reply') },
     outputSchema: { ok: z.boolean().optional(), what: z.string().optional(), count: z.number().optional(), rows: z.array(z.any()).optional(), state: z.any().optional(), score: z.any().optional(), bookmark: z.string().nullable().optional(), note: z.string().optional() },
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
-  }, wrap(async (a) => { const d = await apiGet('/api/pinterest/ads-account-data', a); return ok(`${d.note}${d.rows ? `\n${JSON.stringify(d.rows ?? null).slice(0, 5000)}` : ''}`, d); }));
+  }, wrap(async (a) => { const d = await apiGet('/api/pinterest/ads-account-data', a); return ok(`${d.note}${d.rows ? `\n${rowsWhole(d.rows ?? null, 5000)}` : ''}`, d); }));
   server.registerTool('manage_pinterest_ads_targeting_template', {
     title: 'Manage Pinterest targeting templates',
     description: 'Save a Pinterest targeting set to reuse across ad groups, or remove one. action:"create" needs name and targetingSpec; "remove" needs templateId. Pinterest does not let an ordinary account edit a saved one, so a changed set is a new template. Read back from Pinterest. 0 credits.',
@@ -24659,7 +24660,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
   }, wrap(async (a) => {
     const d = await apiGet('/api/pinterest/keyword-ideas', { adAccountId: a.adAccountId, mode: a.mode, terms: (a.terms || []).join(','), limit: a.limit, countryCode: a.countryCode });
-    return ok(`${d.note}\n${JSON.stringify(d.groups || d.terms || d.keywords || []).slice(0, 5000)}`, d);
+    return ok(`${d.note}\n${rowsWhole(d.groups || d.terms || d.keywords || [], 5000)}`, d);
   }));
   server.registerTool('list_pinterest_ads_product_group_promotions', {
     title: 'List Pinterest product-group promotions',
@@ -24667,7 +24668,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     inputSchema: { adAccountId: pinAcct, adGroupId: z.string().describe('Shopping ad group whose product-group promotions to list') },
     outputSchema: { ok: z.boolean().optional(), count: z.number().optional(), promotions: z.array(z.any()).optional(), note: z.string().optional() },
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
-  }, wrap(async (a) => { const d = await apiGet('/api/pinterest/product-group-promotions', { adAccountId: a.adAccountId, adGroupId: a.adGroupId }); return ok(`${d.note}\n${JSON.stringify(d.promotions || []).slice(0, 4000)}`, d); }));
+  }, wrap(async (a) => { const d = await apiGet('/api/pinterest/product-group-promotions', { adAccountId: a.adAccountId, adGroupId: a.adGroupId }); return ok(`${d.note}\n${rowsWhole(d.promotions || [])}`, d); }));
   server.registerTool('create_pinterest_ads_product_group_promotion', {
     title: 'Promote catalog product groups in a Pinterest ad group',
     description: 'Attach catalog PRODUCT GROUPS to a Pinterest Shopping (CATALOG_SALES) ad group — this is what makes a Shopping ad group serve products. Created PAUSED by default; creating them ACTIVE under a LIVE campaign and ad group starts real spend, so that needs confirm:true (check in with the user first unless they’ve told you to act on your own). Optional bid (ad account currency), included:false to exclude a group, creativeType, cta, trackingUrl. Read back from Pinterest. 0 credits.',
@@ -26271,8 +26272,8 @@ function buildTools(rawServer, opts = {}, sink = null) {
       targetingOptimizationMode: z.enum(['AUTOMATIC', 'MANUAL']).optional().describe('AUTOMATIC (default) uses only location, language, minimum age, OS and exclusions; MANUAL uses them all'),
       suggestionAudienceEnabled: z.boolean().optional().describe('AUTOMATIC: take the rest as suggestions'),
       scheduleType: z.enum(['SCHEDULE_FROM_NOW', 'SCHEDULE_START_END']).describe('SCHEDULE_FROM_NOW (starts now) or SCHEDULE_START_END (needs scheduleEndTime)'),
-      scheduleStartTime: z.string().describe('YYYY-MM-DD HH:MM:SS in the advertiser timezone'),
-      scheduleEndTime: z.string().optional().describe('YYYY-MM-DD HH:MM:SS end in the advertiser timezone; needed for SCHEDULE_START_END'),
+      scheduleStartTime: z.string().describe('UTC "YYYY-MM-DD HH:MM:SS", at most 12 hours in the past'),
+      scheduleEndTime: z.string().optional().describe('UTC "YYYY-MM-DD HH:MM:SS"; needed for SCHEDULE_START_END'),
       advertiserId: z.string().optional().describe('TikTok advertiser id from list_tiktok_ads_accounts; omit when only one is connected'),
       budget: z.number().optional().describe('ad group budget in the advertiser currency. Required when the campaign has budgetOptimizeOn false, ignored when CBO is on'),
       budgetMode: z.enum(['BUDGET_MODE_TOTAL', 'BUDGET_MODE_DYNAMIC_DAILY_BUDGET', 'BUDGET_MODE_DAY']).optional().describe('required with budget when the campaign has CBO off; TOTAL (lifetime) needs scheduleType SCHEDULE_START_END'),
@@ -26647,7 +26648,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
   }));
   server.registerTool('create_tiktok_ads_ad_group', {
     title: 'Create a TikTok ad group (targeting, budget, bidding, schedule)',
-    description: 'Create an ad group under an existing TikTok campaign — the tier that holds the budget, the bid, the placements, the schedule and ALL the targeting. CREATED PAUSED with no override (TikTok would otherwise create it ENABLED, and a live ad group under a paused campaign is exactly how spend escapes a one-level pause); it spends nothing until set_tiktok_ads_status(confirm:true). TIKTOK REQUIRES THIRTEEN FIELDS TOGETHER and its error names only the FIRST missing one per round trip, so the server checks the whole set locally and refuses with EVERY absentee at once — which matters here because QPS is 1 and each round trip costs a second. Sensible defaults are supplied for placement, pacing, promotion type, schedule type, optimization goal, billing event, bid type and budget mode, so the ONE thing you must resolve yourself is LOCATION: locationIds is effectively mandatory (TikTok: "‘location_ids’ or ‘zipcode_ids’ must be specified") and comes from search_tiktok_ads_targeting(kind:"location"). Resolve interest and language ids the same way — a guessed id either fails the create or targets the wrong people, silently. CONVERSION CAMPAIGNS (WEB_CONVERSIONS / CONVERSIONS / PRODUCT_SALES / LEAD_GENERATION) NEED A PIXEL: set optimizationGoal CONVERT, pass pixelId AND optimizationEvent, and billingEvent OCPM — TikTok pairs a billing event with every goal MANUALLY and derives nothing, so the server supplies the right one if you leave it out. Without a pixel TikTok refuses with "Please select a pixel." The result is READ BACK from TikTok, and the pixel and event it reports are the STORED ones.',
+    description: 'Create an ad group under an existing TikTok campaign — the tier that holds the budget, the bid, the placements, the schedule and ALL the targeting. CREATED PAUSED with no override (TikTok would otherwise create it ENABLED, and a live ad group under a paused campaign is exactly how spend escapes a one-level pause); it spends nothing until set_tiktok_ads_status(confirm:true). TIKTOK REQUIRES THIRTEEN FIELDS TOGETHER and its error names only the FIRST missing one per round trip, so the server checks the whole set locally and refuses with EVERY absentee at once — which matters here because QPS is 1 and each round trip costs a second. Sensible defaults are supplied for placement, pacing, promotion type, schedule type, optimization goal, billing event, bid type and budget mode, and the start time defaults to now, so what you must supply is budget and LOCATION: locationIds is effectively mandatory (TikTok: "‘location_ids’ or ‘zipcode_ids’ must be specified") and comes from search_tiktok_ads_targeting(kind:"location"). Resolve interest and language ids the same way — a guessed id either fails the create or targets the wrong people, silently. CONVERSION CAMPAIGNS (WEB_CONVERSIONS / CONVERSIONS / PRODUCT_SALES / LEAD_GENERATION) NEED A PIXEL: set optimizationGoal CONVERT, pass pixelId AND optimizationEvent, and billingEvent OCPM — TikTok pairs a billing event with every goal MANUALLY and derives nothing, so the server supplies the right one if you leave it out. Without a pixel TikTok refuses with "Please select a pixel." The result is READ BACK from TikTok, and the pixel and event it reports are the STORED ones.',
     inputSchema: {
       advertiserId: z.string().optional().describe('TikTok ad account id from list_tiktok_ads_accounts; omit when only one account is shared with this profile'),
       campaignId: z.string().describe('the campaign this ad group belongs to'),
@@ -26661,13 +26662,15 @@ function buildTools(rawServer, opts = {}, sink = null) {
       bid: z.number().optional().describe('bid price in the advertiser’s own currency — required by the manual bid types'),
       pacing: z.string().optional().describe('default PACING_MODE_SMOOTH, which spends the budget evenly across the day. PACING_MODE_FAST spends as fast as delivery allows — a real money decision, so it is never chosen for you.'),
       budgetMode: z.string().optional().describe('default BUDGET_MODE_DAY'),
-      budget: z.number().optional().describe('ad-group budget in the advertiser’s own currency'),
-      scheduleType: z.string().optional().describe('default SCHEDULE_FROM_NOW'),
-      scheduleStartTime: z.string().optional().describe('"YYYY-MM-DD HH:MM:SS" in the advertiser’s timezone'),
-      scheduleEndTime: z.string().optional().describe('only needed when the schedule type is a fixed window'),
+      budget: z.number().optional().describe('ad-group budget in the advertiser’s own currency; TikTok requires it'),
+      scheduleType: z.string().optional().describe('default SCHEDULE_FROM_NOW, or SCHEDULE_START_END when scheduleEndTime is given'),
+      scheduleStartTime: z.string().optional().describe('UTC "YYYY-MM-DD HH:MM:SS", at most 12 hours in the past; omit to start now'),
+      scheduleEndTime: z.string().optional().describe('UTC "YYYY-MM-DD HH:MM:SS"; only for a fixed window'),
       promotionType: z.string().optional().describe('what is being promoted — default WEBSITE'),
       ageGroups: z.array(z.string()).optional().describe('TikTok age band values — omit to reach every age'),
-      genders: z.array(z.string()).optional().describe('omit to reach everyone'),
+      genders: z.array(z.string()).optional().describe('male, female or both; omit to reach everyone'),
+      frequency: z.number().optional().describe('optimizationGoal REACH only, required there: most times one person sees the ad per frequencySchedule'),
+      frequencySchedule: z.number().optional().describe('REACH only: the days frequency counts over, 1-30'),
       languages: z.array(z.string()).optional().describe('language codes from search_tiktok_ads_targeting(kind:"language")'),
       interestCategoryIds: z.array(z.string()).optional().describe('ids from search_tiktok_ads_targeting(kind:"interest")'),
       interestKeywordIds: z.array(z.string()).optional().describe('ids from search_tiktok_ads_targeting(kind:"interest_keyword") — TikTok pairs this with interestCategoryIds under Interests'),
@@ -32436,10 +32439,15 @@ function buildTools(rawServer, opts = {}, sink = null) {
         else { a = { ...a, refImages: [...(a.refImages || []), ...photos] }; _prodUsed = got.products; _prodNote = adForText(_prodUsed[0], _prodUsed); }
       } else if (_ask) _prodNote = '\n⚠ The product\'s photo was not used: refVideo edits the clip you gave it. The clip was made without it.';
     }
-    if (a.model && (a.refImages || []).length > 1) { let pick = null; try { const st = await apiGet('/api/generate/status'); pick = (st?.options?.video?.models || []).find((m) => m.id === a.model); } catch {}
+    const _k4 = /^kling-4(?:-hdr|-flash)?$/.test(a.model || '');
+    if (!_k4 && a.model && (a.refImages || []).length > 1) { let pick = null; try { const st = await apiGet('/api/generate/status'); pick = (st?.options?.video?.models || []).find((m) => m.id === a.model); } catch {}
       const max = Number(pick?.refs?.max) || 0; if (max && a.refImages.length > max) _prodNote += `\n⚠ ${pick.label || a.model} takes ${max} picture${max === 1 ? '' : 's'}: only the first ${max === 1 ? 'one' : max} of the ${a.refImages.length} sent ${max === 1 ? 'is' : 'are'} used.`; }
     if (a.endImage) a = { ...a, endImage: await toRef(a.endImage) };
-    if (a.dryRun) { const { dryRun: _dr, ...rest } = a; const q = await quoteJob('video', { ...rest, refImage, modelExplicit: !!a.model }); return ok(quoteText(q, 'This video clip') + _prodNote, { raw: q }); }
+    if (a.dryRun) { const { dryRun: _dr, ...rest } = a; const q = await quoteJob('video', { ...rest, refImage, modelExplicit: !!a.model }); return ok(quoteText(q, 'This video clip') + (q?.picturesNote ? `\n⚠ ${q.picturesNote}` : '') + _prodNote, { raw: q }); }
+    if (_k4 && (a.refImages || []).length > 1 && chatReplyHost(mcpCtx.getStore(), isRemote())) {
+      const _left = (await quoteJob('video', { ...a, refImage, modelExplicit: true }).catch(() => null))?.picturesNote;
+      if (_left) return ok(`NOTHING WAS RENDERED and nothing was charged. ${_left}\n\nTell the user, then call again with only the pictures to use.`, { refused: 'pictures_left_out' });
+    }
     const r = await renderJob('video', { ...a, refImage, modelExplicit: !!a.model, ...(a.cameraTrajectory ? { cameraTrajectory: a.cameraTrajectory } : a.cameraMove ? { cameraTrajectory: a.cameraMove } : {}) }, 'MCP video');
     const _iid = renderPayload(r)?.interactionId;
     return okVideo(`Video ready: ${r.url}${r.model ? `  (${r.model})` : ''}  [job ${r.jobId}]${_iid ? `\ninteractionId: ${_iid} (pass it with extend:true on the same model to continue this clip)` : ''}${switchNote(r)}${_srcLenNote}${_prodNote}`, r);
@@ -33350,7 +33358,7 @@ function memoryNoteVerdict(text) {
     if (Array.isArray(value)) value = value.slice(0, Math.min(500, Math.max(1, +a.limit || 50)));
     else if (value && typeof value === 'object' && ('_fieldBy' in value || '_fieldAt' in value)) { const { _fieldBy, _fieldAt, ...rest } = value; value = rest; }
     const n = Array.isArray(value) ? `${value.length} item(s)` : (value == null ? 'empty' : 'object');
-    return ok(`${key}: ${n}.\n${JSON.stringify(value ?? null).slice(0, 8000)}`, { key, value });
+    return ok(`${key}: ${n}.\n${rowsWhole(value ?? null, 8000)}`, { key, value });
   }));
   server.registerTool('get_settings', {
     title: 'Read app settings',

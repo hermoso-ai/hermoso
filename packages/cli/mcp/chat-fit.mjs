@@ -53,6 +53,14 @@ export function pageEnd(list, from, n) {
   for (let i = from; i < end; i++) end = Math.max(end, (last.get(list[i]?.id) ?? i) + 1);
   return end;
 }
+export function firedPage(history, { fired = 15, after = '', channel = '', sort = '' } = {}) {
+  const ch = String(channel || '').trim().toLowerCase(), on = (c) => String(c || '').toLowerCase() === ch;
+  const of = (history || []).filter((r) => (!ch || (r?.channels || []).some(on) || (r?.results || []).some((x) => on(x?.channel))) && !r?.needsNewTime);
+  const list = /-desc$/.test(String(sort || '')) ? of : of.reverse(), aft = String(after || '').trim();
+  if (/^[qd]:/.test(aft)) return { list, rows: [] };
+  const id = aft.replace(/^f:/, ''), start = id ? list.findLastIndex((r) => r?.id === id) + 1 : 0, n = Math.min(200, Math.max(0, Math.floor(Number(fired)) || 0));
+  return { list, rows: list.slice(start, pageEnd(list, start, n)) };
+}
 export function pageSentence(tool, parts) {
   const on = parts.filter((p) => p.total > 0); if (!on.some((p) => p.shown < p.total)) return '';
   const next = on.filter((p) => p.left > 0 && p.after);
