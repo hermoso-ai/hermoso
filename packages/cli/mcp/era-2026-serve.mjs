@@ -53,7 +53,8 @@ export function serveModernFactory(deps) {
   const rememberedOf = (req, name) => { const ua = String(req.headers['user-agent'] || '').slice(0, 64); if (name && WIDGET_HOST_RE.test(name)) return name; if (WIDGET_HOST_RE.test(ua)) return ua; return name || ua; };
 
   async function ctxFor(req, res, token, user, c) {
-    const ci = E.clientInfoOfMeta(c.meta);
+    const ci = { ...E.clientInfoOfMeta(c.meta) };
+    if (c.msg?.method === 'tasks/get') { const n = E.readTaskId(c.msg.params?.taskId, user)?.client; if (n) ci.name = n; }
     const scope0 = scopeFor(req, res);
     if (scope0 === false) return null;
     const host = isWidgetHost(ci.name, req);
@@ -133,7 +134,8 @@ export function serveModernFactory(deps) {
     const c = E.classifyModern(req);
     if (!c) return false;
     if (!c.batch && !E.isModernVersion(c.headerVersion)) return false;
-    return E.eraAllowed(ERA, req, c.batch ? '' : E.clientInfoOfMeta(c.meta).name);
+    if (E.eraAllowed(ERA, req, c.batch ? '' : E.clientInfoOfMeta(c.meta).name)) return true;
+    return !c.batch && !E.eraOptedOut(req) && c.msg?.method === 'tasks/get' && E.isOurTicket(c.msg.params?.taskId);
   };
 
   async function serve(req, res, token, user) {
@@ -153,6 +155,7 @@ export function serveModernFactory(deps) {
       if (id === undefined || id === null) return res.status(202).end();
       const caps = E.clientCapsOfMeta(c.meta);
       if (trace) console.error(`[mcp-era] ${method} declares ${JSON.stringify(caps).slice(0, 300)}`);
+      if (method === 'tasks/get' && !E.readTaskId(p.taskId, user)) return fail(id, { code: E.ERR.INVALID_PARAMS, message: 'Unknown task.' });
       const e = await ctxFor(req, res, token, user, c);
       if (!e) return;
       const ac = new AbortController();
@@ -231,7 +234,8 @@ export function serveModernFactory(deps) {
   async function toolsCall(e, req, res, token, user, id, p, caps, ac, fail, done) {
     const name = String(p.name || '');
     const args = settleCallArgs(name, p.arguments && typeof p.arguments === 'object' && !Array.isArray(p.arguments) ? p.arguments : {});
-    const wantsTasks = E.declaresTasks(caps);
+    const drawsCard = E.declaresTasks(caps) && !!e.claudeApp && !!(await toolIndex(e, req, token)).get(name)?._meta?.ui?.resourceUri;
+    const wantsTasks = E.declaresTasks(caps) && !drawsCard;
     const canElicit = E.declaresFormElicitation(caps) && E.elicitableTool(name, args);
     let confirmed = false;
     let dirCode = null;
@@ -271,13 +275,13 @@ export function serveModernFactory(deps) {
       if (hasConfirm) return done(id, 'tools/call', E.inputRequiredResult({ toolName: name, message: E.confirmMessageOf(result), state: E.mintConfirmState({ user, name, args }) }));
     }
     {
-      const ids = E.taskJobIdsFor(caps, result);
+      const ids = drawsCard ? [] : E.taskJobIdsFor(caps, result);
       if (ids.length) {
         const now = Date.now();
         const rows = await mcpCtx.run(store(e, req, token), () => Promise.all(ids.map((j) => getJob(j).catch(() => null))));
         const live = ids.filter((j, i) => rows[i] && (rows[i].status === 'queued' || rows[i].status === 'running') && !(Number(rows[i].runAt) > now + 120_000));
         if (live.length) {
-          const taskId = E.mintTaskId({ user, tool: name, jobIds: live, now });
+          const taskId = E.mintTaskId({ user, tool: name, jobIds: live, client: E.clientInfoOfMeta(p._meta || {}).name, now });
           const liveRows = live.map((j) => rows[ids.indexOf(j)]);
           const st = E.taskStatusOf(liveRows);
           return done(id, 'tools/call', { resultType: 'task', ...E.taskObject({ taskId, createdAt: now, jobs: liveRows, status: 'working', message: `${name}: ${st.message.replace(/\.$/, '')} (job ${live.join(', ')}). The finished result arrives on tasks/get.` }) });

@@ -210,6 +210,35 @@ function shortTexts(v, words, max, key = '', inList = false, d = 0) {
   return max && inList ? cut(v, max) : v;
 }
 const size = (text, d) => text.length + JSON.stringify(d).length;
+const MEDIA_KEY = /^(?:media|thumb|thumbnail|image|images|cover|video|videos|poster|avatar|preview|icon)(?:_?url)?$|(?:_|[a-z])(?:thumbnail|image|video|cover|avatar|picture|profile_pic)_?(?:url|uri)$/i, HIDDEN = /secret|password|passphrase|api_?key|private_?key|access_?(?:key|token)|credential|authorization|cookie/i;
+const WHO = ['advertiser', 'page_name', 'advertiserName', 'author', 'handle', 'channel', 'username', 'subreddit', 'name'], SAID = ['title', 'headline', 'body', 'copy', 'desc', 'description', 'caption', 'text'], WHERE = ['url', 'permalink', 'link', 'adUrl'];
+const web = (v) => typeof v === 'string' && /^https?:\/\/\S+$/.test(v);
+export function leadingJson(text) {
+  const t = String(text || '').trim(); if (!/^(?:\{\s*["}]|\[\s*[[{"\d\]-])/.test(t)) return null;
+  let deep = 0, str = false;
+  for (let i = 0; i < t.length; i++) { const c = t[i]; if (str) { if (c === '\\') i++; else if (c === '"') str = false; } else if (c === '"') str = true; else if (c === '{' || c === '[') deep++; else if ((c === '}' || c === ']') && !--deep) { try { return { value: JSON.parse(t.slice(0, i + 1)), rest: t.slice(i + 1).trim() }; } catch { return null; } } }
+  return { value: undefined, rest: '' };
+}
+const scalar = (v) => typeof v === 'number' || typeof v === 'boolean' || (typeof v === 'string' && v.trim() && !/^data:/i.test(v));
+function rowLine(r, i) {
+  const has = (ks) => ks.find((k) => scalar(r[k])), who = has(WHO), where = WHERE.find((k) => web(r[k])), told = SAID.filter((k) => scalar(r[k]) && k !== who), used = new Set([who, where, 'dates', ...told]);
+  const more = Object.entries(r).filter(([k, v]) => !used.has(k) && !k.startsWith('_') && !HIDDEN.test(k) && scalar(v) && !(MEDIA_KEY.test(k) && where) && v !== r[who] && !(k.includes('_') && Object.keys(r).some((q) => q !== k && r[q] === v && !q.includes('_')))).slice(0, 12).map(([k, v]) => `${k}: ${web(v) ? v : /^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(v) ? v.slice(0, 10) : cut(flat(v), 120)}`);
+  const quote = [...new Set(told.map((k) => cut(flat(r[k]).trim(), 200)))].map((x) => `"${x}"`);
+  return `${i + 1}. ${[who && cut(flat(r[who]), 80), scalar(r.dates) && r.dates, ...more, ...quote, where && r[where]].filter(Boolean).join(' · ')}`;
+}
+export function jsonWords(v, max = 9000) {
+  const thin = (x, n, d = 0) => { if (Array.isArray(x)) return d > 8 ? [] : x.slice(0, n).map((y) => thin(y, n, d + 1)).filter((y) => !blank(y)); if (isObj(x)) return d > 8 ? {} : Object.fromEntries(Object.entries(x).filter(([k, y]) => !k.startsWith('_') && !HIDDEN.test(k) && !(MEDIA_KEY.test(k) && !isObj(y))).map(([k, y]) => [k, thin(y, n, d + 1)]).filter(([, y]) => !blank(y))); return typeof x === 'string' ? (/^data:/i.test(x) ? '' : web(x) ? (x.length > 400 ? '' : x) : cut(flat(x), 240)) : x; };
+  if (isObj(v)) {
+    const list = Object.entries(v).find(([, x]) => Array.isArray(x) && x.length && x.every(isObj) && x.every((r) => WHO.concat(SAID, WHERE).some((k) => scalar(r[k]))));
+    if (list && !Object.entries(v).some(([k, x]) => k !== list[0] && Array.isArray(x) && x.some(isObj))) {
+      const [name, all] = list, head = thin(Object.fromEntries(Object.entries(v).filter(([k]) => k !== name)), 5), top = Object.entries(head).map(([k, x]) => `${k}: ${typeof x === 'object' ? JSON.stringify(x) : x}`).join(' · '), out = []; let left = max - top.length;
+      for (const [i, r] of all.entries()) { const l = rowLine(r, i); if (out.length >= 3 && l.length > left) break; out.push(l); left -= l.length + 1; }
+      return `${top ? top + '\n' : ''}${name}:\n${out.join('\n')}${out.length < all.length ? `\nShown here: the first ${out.length} of ${all.length} ${name}.` : ''}`;
+    }
+  }
+  for (const n of [1000, 50, 25, 12, 6, 3, 1]) { const s = JSON.stringify(thin(v, n)) || ''; if (s.length <= max) return s && n < 1000 ? `${s}\nShown here: the first ${n} of every longer list. Ask for less at a time for the rest.` : s; }
+  return `${JSON.stringify(thin(v, 1)).slice(0, max)}\n(cut here: ask for less at a time for the rest)`;
+}
 function biggestList(d) {
   let best = null; const walk = (o, depth) => { if (depth > 4 || !isObj(o)) return; for (const [k, v] of Object.entries(o)) { if (k === 'hermosoCards') continue; if (Array.isArray(v) && v.length > 3) { const n = JSON.stringify(v).length; if (!best || n > best.n) best = { n, o, k, items: v }; } else walk(v, depth + 1); } };
   walk(d, 0); return best;
@@ -227,20 +256,26 @@ const SELF_PAGED = new Set(['list_scheduled']);
 function fitAny(tool, text, d, meta) {
   if (SELF_PAGED.has(tool)) return null;
   const start = size(text, d); if (start < ONCE_OVER) return null;
-  let words = text; const dump = /^[[{]/.test(text.trim()) && (() => { try { JSON.parse(text); return false; } catch { return true; } })();
-  if (dump) words = '';
+  let words = text; const lead = leadingJson(text), dump = !!lead && !(lead.value !== undefined && !lead.rest);
+  if (dump) {
+    const v = lead.value ?? (isObj(d) && typeof d.text === 'string' && d.text.length > 1000 ? undefined : d);
+    const linked = isObj(v) && Object.values(v).some((x) => Array.isArray(x) && x.length && x.every((r) => isObj(r) && WHERE.some((k) => web(r[k]))));
+    const rest = linked ? lead.rest.replace(/(?:^|\n)(?:Top creative|Creative) URLs [^\n]*:\n(?:ad \d+[^\n]*(?:\n|$))+/, '\n').trim() : lead.rest;
+    words = [v === undefined ? `${text.slice(0, 9000)}\n(cut here: ask for less at a time for the rest)` : jsonWords(v), rest].filter(Boolean).join('\n\n');
+  }
   const cards = isObj(d) && d.hermosoCards; let data = meta.card && !cards ? d : words ? shortTexts(d, flat(words), 0) : d;
   if (meta.readOnly === true && size(words, data) > CHAT_MAX) {
     const left = [], cuts = new Map();
     const room = () => CHAT_MAX - 400 - size(words, data);
     if (!(meta.card && !cards)) for (const max of [400, 200, 100]) { if (room() >= 0) break; const t = shortTexts(data, '', max); if (size('', t) < size('', data)) { data = t; if (!left.length) left.push('the end of long texts (they stop in "…")'); } }
     const cutData = (last) => { if (!(meta.card && !cards)) for (let pass = 0; pass < 6 && room() < 0; pass++) {
-      const b = biggestList(data), w = wordList(words), lists = toldLists(words), told = !!b && lists.some((t) => t.key === b.k); if (!b || (!last && !lists.length && w && w.chars > b.n)) break;
+      const b = biggestList(data), w = wordList(words), lists = toldLists(words), told = !!b && (dump || lists.some((t) => t.key === b.k));
+      if (!b || (!last && !lists.length && w && w.chars > b.n)) break;
       const all = b.items.length, per = b.n / all, want = Math.max(3, Math.floor((b.n + room()) / per)); if (want >= all) break;
       data = structuredClone(data); const c = biggestList(data); c.o[c.k] = c.items.slice(0, want); cuts.set(c.k, { shown: want, total: cuts.get(c.k)?.total || all, told });
     } };
     cutData(false);
-    for (let pass = 0; pass < 4 && room() < 0 && !WHOLE_WORDS.has(tool); pass++) {
+    for (let pass = 0; pass < 4 && room() < 0 && !WHOLE_WORDS.has(tool) && !(dump && words.length < CHAT_MAX * 0.7); pass++) {
       const w = wordList(words); if (!w) break; let over = -room(), gone = 0; const drop = new Set();
       for (let i = w.items.length - 1; i >= 3 && over > 0; i--) { const s = w.items[i].map((n) => w.lines[n]).join('\n'); if (WARN_LINE.test(s)) continue; for (const n of w.items[i]) drop.add(n); over -= s.length + 1; gone++; }
       if (!gone) break; const t = toldLists(words).find((x) => x.i === w.start - 1 || x.i === w.start - 2);
@@ -261,8 +296,7 @@ function fitAny(tool, text, d, meta) {
       words = `${words}${words ? '\n' : ''}Left out here, to fit in this chat: ${left.join('; ')}. ${get}`;
     }
   }
-  if (dump) words = words || 'The answer is in the data.';
-  return size(words, data) < start ? { text: words, data } : null;
+  return dump || size(words, data) < start ? { text: words, data } : null;
 }
 export function fitForChat(tool, result, meta = null, opts = {}) {
   try {

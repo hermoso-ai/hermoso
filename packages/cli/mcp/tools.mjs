@@ -39,7 +39,7 @@ function toolProvider(name) { return providerOf(canonicalToolName(name)); }
 function toolWithheldByServer(name, conn) { return withheldByServerOf(canonicalToolName(name), conn); }
 function metaAlternativeNote(name) { return metaAlternativeNoteOf(canonicalToolName(name)); }
 import { toolCostClass, priceDigestFrom, toolPriceText, PRICE_UNKNOWN } from './tool-cost.mjs';
-import { cardDataAside, cardDataOn, fitForChat, fitPage, pageEnd, pageSentence, PAGE_MAX, PAGE_MAX_WHOLE, SCHED_STEPS, perDay, perDaySentence, schedBlock, schedDataRow, wholePost, chatReplyHost, sayWhereWhole, someoneToAsk, replySize } from './chat-fit.mjs';
+import { cardDataAside, cardDataOn, jsonWords, fitForChat, fitPage, pageEnd, pageSentence, PAGE_MAX, PAGE_MAX_WHOLE, SCHED_STEPS, perDay, perDaySentence, schedBlock, schedDataRow, wholePost, chatReplyHost, sayWhereWhole, someoneToAsk, replySize } from './chat-fit.mjs';
 import { asksOnEmptyProfile, skipsEmptyProfileAsk, chatOf, settledIn, settle, emptyProfileQuestion } from './empty-profile-ask.mjs';
 import { spendTool, SPEND_ARG_TEXT, CONTEXT_ARG_TEXT, takeSpendMeta, argsHash, jobKeyRoot, redactContext, contextHeaderValue, quoteFromLegs, quoteText as spendQuoteText } from './spend-guard.mjs';
 import { recordToolOutcome, toolHealth, healthLabel, healthPenalty } from './tool-health.mjs';
@@ -1363,7 +1363,7 @@ const AD_RESULT_HTML = String.raw`<div id="root"></div>
 <script>
 (function () {
   var root = document.getElementById('root');
-  var oa = window.openai || null, seq = 1, wait = {}, ctx = {}, caps = {}, appIn = null, appOut = null, gotResult = false, shook = false;
+  var oa = window.openai || null, seq = 1, wait = {}, ctx = {}, caps = {}, appIn = null, appOut = null, gotResult = false, bareAt = 0, shook = false;
   function send(m) { try { window.parent.postMessage(m, '*'); } catch (e) {} }
   function rpc(method, params, ms) {
     var id = seq++; send({ jsonrpc: '2.0', id: id, method: method, params: params || {} });
@@ -1606,11 +1606,12 @@ const AD_RESULT_HTML = String.raw`<div id="root"></div>
     return '<div class="stage wait' + (can ? '' : ' still') + '" style="--ar:' + (askedAr() || '1/1') + '"' + diag(v) + '><div class="now" role="status"><b>' + esc(title) + '</b>'
       + (step ? '<span class="step">' + esc(step) + '</span>' : '') + (can ? bar(j) + '<span class="time">' + esc(timeText(j)) + '</span>' : '<span class="step">Ask me to check on it and I will show it here.</span>') + '</div></div>' + foot(v.kind === 'week of posts' ? 'You can keep chatting. Nothing is scheduled until you say so.' : LEAVE, '', true);
   }
+  var PIX = {};
   function mediaHtml(v) {
-    var ar = v.w > 0 && v.h > 0 ? v.w + '/' + v.h : '', back = v.video ? (v.poster || posterOf(v.video)) : v.image;
+    var ar = v.w > 0 && v.h > 0 ? v.w + '/' + v.h : v.video ? '' : PIX[v.image] || askedAr() || '1/1', back = v.video ? (v.poster || posterOf(v.video)) : v.image;
     var inner = v.video
       ? '<video controls muted autoplay loop playsinline preload="metadata"' + (back ? ' poster="' + esc(ownSrc(back)) + '"' : '') + ' src="' + esc(v.video) + '"></video>'
-      : '<img src="' + esc(ownSrc(v.image)) + '" alt="Your finished image">';
+      : '<img src="' + esc(ownSrc(v.image)) + '" data-pix="' + esc(v.image) + '" alt="Your finished image">';
     return '<div class="stage' + (ar ? '' : ' auto') + '"' + (ar ? ' style="--ar:' + ar + '"' : '') + '>' + (back ? '<div class="glow" style="background-image:url(&quot;' + esc(ownSrc(back)) + '&quot;)"></div>' : '')
       + '<div class="media"' + (ar ? ' data-ar' : '') + '>' + inner + '</div>' + (v.video ? '<button type="button" class="sound" data-act="sound" hidden>' + svg('sound') + 'Turn on sound</button>' : '') + '</div>';
   }
@@ -1716,7 +1717,7 @@ const AD_RESULT_HTML = String.raw`<div id="root"></div>
   function note(title, text) { return '<div class="end">' + svg('info') + '<div><b>' + esc(title) + '</b>' + (text ? '<p>' + esc(text) + '</p>' : '') + '</div></div>'; }
   var told = false;
   function lost(line) {
-    if (!told && H.canCall()) { told = true; var o = H.output(), ti = ctx.toolInfo && ctx.toolInfo.tool, kind = String((o && o.cardTool) || (ti && ti.name) || '').replace(/[^a-z0-9_]/g, '').slice(0, 60); try { H.call('get_job', { id: 'card-blank:' + kind + ':' + (o ? Object.keys(o).slice(0, 12).join(',') : H.over() || Object.keys(H.input()).length ? 'no answer' : 'not started') + ':' + Object.keys(H.input()).slice(0, 12).join(',') }).catch(function () {}); } catch (e) {} }
+    if (!told && H.canCall()) { told = true; var o = H.output(), ti = ctx.toolInfo && ctx.toolInfo.tool, kind = String((o && o.cardTool) || (ti && ti.name) || '').replace(/[^a-z0-9_]/g, '').slice(0, 60); try { H.call('get_job', { id: 'card-blank:' + kind + ':' + (o ? Object.keys(o).slice(0, 12).join(',') : bareAt ? 'no data' : H.over() || Object.keys(H.input()).length ? 'no answer' : 'not started') + ':' + Object.keys(H.input()).slice(0, 12).join(',') }).catch(function () {}); } catch (e) {} }
     return note(line);
   }
   function fallback(vs) {
@@ -1759,6 +1760,10 @@ const AD_RESULT_HTML = String.raw`<div id="root"></div>
   function early() {
     var ms = Date.now() - born, asked1 = Object.keys(H.input()).length > 0, busy = H.busy();
     if (!busy && !again) again = setTimeout(function () { again = null; render(); }, ms < 120000 ? 2000 : 10000);
+    if (bareAt && Date.now() - bareAt > 8000) {
+      lost('');
+      return note('Your ' + (toolKind() || 'ad') + ' will be in your Library when it\'s ready') + foot('', dl('https://app.hermoso.ai/#library', 'Open my Library'));
+    }
     if (H.over() && ms > 4000) return lost('The details are in the message below');
     if (!busy && ms > 120000) { lost(''); return note(asked1 ? 'Nothing here yet' : 'Waiting to start', (asked1 ? '' : 'You may need to confirm in the chat. ') + 'Finished ads are in your Library.') + foot('', dl('https://app.hermoso.ai/#library', 'Open my Library')); }
     return '<div class="stage wait" style="--ar:' + (askedAr() || '1/1') + '"><div class="now" role="status"><b>Getting started</b>' + (!busy && !asked1 && ms > 6000 ? '<span class="step">You may be asked to confirm first.</span>' : '') + '<span class="bar seek" role="progressbar" aria-label="Progress"><i></i></span></div></div>' + foot('', '', true);
@@ -1768,7 +1773,7 @@ const AD_RESULT_HTML = String.raw`<div id="root"></div>
     if (html !== painted) { painted = html; root.innerHTML = html; }
     var row = root.querySelector('.next'); if (row) row.hidden = !postOpen;
     var h = Math.ceil(root.getBoundingClientRect().height);
-    if (h > 0 && h !== lastH) { lastH = h; H.size(h); }
+    if (h > 0 && h !== lastH) { lastH = h; H.size(h); [300, 1200, 4000].forEach(function (ms) { setTimeout(function () { if (lastH === h) H.size(h); }, ms); }); }
   }
   function soften() {
     J.forEach(function (j) {
@@ -1795,7 +1800,11 @@ const AD_RESULT_HTML = String.raw`<div id="root"></div>
   document.addEventListener('visibilitychange', wake);
   try { new IntersectionObserver(function (es) { var was = seen; seen = es[es.length - 1].isIntersecting || !painted; if (seen !== was) wake(); }, { rootMargin: '200px' }).observe(root); } catch (e) {}
   window.addEventListener('resize', function () { lastH = -1; paint(painted); });
-  document.addEventListener('load', function () { paint(painted); }, true);
+  document.addEventListener('load', function (e) {
+    var el = e.target, u = el && el.getAttribute && el.getAttribute('data-pix'), ar = u && el.naturalWidth > 0 && el.naturalHeight > 0 ? el.naturalWidth + '/' + el.naturalHeight : '';
+    var held = (PIX[u] || askedAr() || '1/1').split('/');
+    if (ar && Math.abs(held[0] / held[1] * el.naturalHeight / el.naturalWidth - 1) > 0.01) { PIX[u] = ar; render(); } else paint(painted);
+  }, true);
   document.addEventListener('loadedmetadata', function () { paint(painted); }, true);
   function hasSound(x) { if (x.audioTracks) return x.audioTracks.length > 0; if ('mozHasAudio' in x) return x.mozHasAudio; return 'webkitAudioDecodedByteCount' in x ? x.webkitAudioDecodedByteCount > 0 : true; }
   document.addEventListener('timeupdate', function (e) { var x = e.target, b = root.querySelector('.sound[hidden]'); if (b && x && x.tagName === 'VIDEO' && x.muted && hasSound(x)) b.hidden = false; }, true);
@@ -1837,13 +1846,19 @@ const AD_RESULT_HTML = String.raw`<div id="root"></div>
       var m = ev.data; if (!m || m.jsonrpc !== '2.0') return;
       if (m.id != null && !m.method) { var w = wait[m.id]; if (!w) return; delete wait[m.id]; if (m.error) w.no(new Error(m.error.message || 'failed')); else w.ok(m.result); return; }
       if (m.method === 'ui/notifications/tool-input') { appIn = (m.params && m.params.arguments) || null; render(); }
-      else if (m.method === 'ui/notifications/tool-result') { gotResult = true; appOut = (m.params && (m.params.structuredContent || jobFrom(m.params))) || {}; var pl = postLinksFrom(m.params); if (pl.length) postLinks = pl; render(); }
+      else if (m.method === 'ui/notifications/tool-result') { gotResult = true; takeResult(m.params || {}); var pl = postLinksFrom(m.params); if (pl.length) postLinks = pl; render(); }
       else if (m.method === 'ui/notifications/host-context-changed') { takeCtx(m.params || {}); render(); }
       else if (m.method === 'ui/resource-teardown' && m.id != null) { stop(); if (tick) clearInterval(tick); seen = false; send({ jsonrpc: '2.0', id: m.id, result: {} }); }
       else if (m.method === 'ping' && m.id != null) send({ jsonrpc: '2.0', id: m.id, result: {} });
     });
     rpc('ui/initialize', { appInfo: { name: 'hermoso-render', version: '1.0.0' }, appCapabilities: { availableDisplayModes: ['inline'] }, protocolVersion: '2026-01-26' }, 15000)
       .then(function (r) { caps = (r && r.hostCapabilities) || {}; takeCtx((r && r.hostContext) || {}); shook = true; lastH = -1; send({ jsonrpc: '2.0', method: 'ui/notifications/initialized', params: {} }); render(); }, function () {});
+  }
+  function toolKind() { var n = String((ctx.toolInfo && ctx.toolInfo.tool && ctx.toolInfo.tool.name) || ''); return n === 'render_ad' ? '' : kindOf(null, n); }
+  function takeResult(r) {
+    var sc = r.structuredContent, got = sc && typeof sc === 'object' && Object.keys(sc).length ? sc : jobFrom(r);
+    if (!got && !r.isError) (Array.isArray(r.content) ? r.content : []).some(function (b) { var id = /\bjob_[A-Za-z0-9]{6,40}\b/.exec(String((b && b.text) || '')); if (id) got = { jobId: id[0], stillRendering: true, type: toolKind() }; return !!id; });
+    if (got || r.isError) { appOut = got || {}; bareAt = 0; } else if (!appOut) bareAt = Date.now();
   }
   function takeCtx(c) { for (var k in c) ctx[k] = c[k]; var vars = c.styles && c.styles.variables; if (vars && vars['--font-sans']) document.documentElement.style.setProperty('--font-sans', vars['--font-sans']); }
   render();
@@ -1995,11 +2010,11 @@ const AD_SPY_HTML = String.raw`<div id="root"></div>
     if (!base) return u;
     return u.indexOf(base.split('/api/img')[0]) === 0 ? u : base + encodeURIComponent(u);
   }
-  function runWords(s) {
+  function runWords(s, ended) {
     var m = /^(.+?) (?:->|→) (.+?) · (\d+)d$/.exec(String(s || ''));
-    if (!m) return s ? { run: '', when: String(s) } : { run: '', when: '' };
+    if (!m) return { run: ended ? 'Ended' : '', when: s ? String(s).charAt(0).toUpperCase() + String(s).slice(1) : '' };
     var d = m[3] + (m[3] === '1' ? ' day' : ' days');
-    return m[2] === 'now' ? { run: 'Running ' + d, when: 'Since ' + m[1] } : { run: 'Ran ' + d, when: m[1] + ' to ' + m[2] };
+    return m[2] === 'now' ? { run: 'Running ' + d, when: 'Since ' + m[1] } : { run: 'Ran ' + d, when: ended ? 'E' + String(ended).slice(1) : m[1] + ' to ' + m[2] };
   }
   var PLAT = { tiktok: 'TikTok', tiktok_ads: 'TikTok', youtube: 'YouTube', linkedin: 'LinkedIn' }, ORGANIC = { tiktok: 1, instagram: 1, youtube: 1, threads: 1, reddit: 1 };
   function platName(p) { var k = String(p || '').toLowerCase(); return PLAT[k] || (k ? k.charAt(0).toUpperCase() + k.slice(1) : ''); }
@@ -2009,7 +2024,7 @@ const AD_SPY_HTML = String.raw`<div id="root"></div>
   function words(c) { return same(c.body, c.advertiser) ? '' : String(c.body || ''); }
   function plain(c, w) { return '<span class="words' + (w ? '' : ' name') + '">' + (w || !c.video ? '' : '<i aria-hidden="true">&#9654;</i>') + '<span>' + esc(w || c.advertiser || 'No picture') + '</span></span>'; }
   function tile(base, c, i, one) {
-    var pic = proxied(base, c.thumb) || (c.clip && base ? base.split('/api/img')[0] + '/api/video/poster?url=' + encodeURIComponent(c.clip) : ''), w = words(c), r = runWords(c.dates), post = organic(c);
+    var pic = proxied(base, c.thumb) || (c.clip && base ? base.split('/api/img')[0] + '/api/video/poster?url=' + encodeURIComponent(c.clip) : ''), w = words(c), r = runWords(c.dates, c.ended), post = organic(c);
     var head = r.run || (one ? (c.video ? 'Video' : pic ? 'Image' : 'Text') + (post ? ' post' : ' ad') : c.advertiser || platName(c.platform));
     var name = one || head === c.advertiser ? '' : c.advertiser, who = [r.when, platName(c.platform)].filter(Boolean).join(' \u00b7 '), vers = c.versions > 1 ? c.versions + ' versions' : '';
     var tag = c.link ? 'a' : 'span';
@@ -2039,7 +2054,7 @@ const AD_SPY_HTML = String.raw`<div id="root"></div>
     var key = JSON.stringify(cards).length + '|' + n + '|' + canSay() + '|' + Object.keys(asked).join(); if (key === sigOf) { sized(); return; }
     var rail = root.querySelector('.rail'), at = rail && sigOf ? rail.scrollLeft : 0; sigOf = key;
     root.className = 'on';
-    root.innerHTML = '<div class="head"><h2>' + esc(one ? first.advertiser : many) + '</h2><span>' + esc((one ? many : '') + (sorted ? (one ? ', l' : 'L') + 'ongest running first' : '')) + '</span></div>'
+    root.innerHTML = '<div class="head"><h2>' + esc(one ? first.advertiser : many) + '</h2><span>' + esc((one ? many : '') + (cards.every(function (x) { return x.ended; }) ? (one ? ', a' : 'A') + 'll ended' : sorted ? (one ? ', l' : 'L') + 'ongest running first' : '')) + '</span></div>'
       + '<div class="wrap"><div class="rail">' + cards.map(function (x, i) { return tile(d.proxyBase || '', x, i, one); }).join('') + '</div>'
       + '<button type="button" class="arrow l" data-act="back" aria-label="Back" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 6l-6 6 6 6"/></svg></button>'
       + '<button type="button" class="arrow r" data-act="next" aria-label="More" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 6l6 6-6 6"/></svg></button></div>';
@@ -2114,6 +2129,7 @@ export function adSpyCard(row, platform = '') {
     thumb,
     platform: platform || adSpyStr(row, ['platform']),
   };
+  if (/^ended\b/.test(String(row.status || ''))) card.ended = String(row.status);
   if (isVideo) card.video = true;
   if (isVideo && !thumb) { const clip = ['video', 'media'].map((k) => row[k]).find((u) => typeof u === 'string' && /^https:\/\//i.test(u) && AD_SPY_VIDEO_RE.test(u)); if (clip) card.clip = clip; }
   if (Number(row.versions) > 1) card.versions = Number(row.versions);
@@ -9490,7 +9506,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       brand: z.string().optional().describe('WHICH PROFILE this post is in (an id or exact name from list_brands), when it is not the profile this connection is pinned to. A name that matches no profile, or two, is REFUSED.'),
       id: z.string().describe('the scheduled post id from list_scheduled'),
       channels: z.array(z.enum(['facebook', 'instagram', 'threads', 'tiktok', 'youtube', 'linkedin', 'x', 'pinterest', 'google_business', 'bluesky', 'telegram', 'wordpress', 'discord', 'slack', 'whop', 'shopify_blog', 'webflow', 'wix'])).optional().describe('retry only these channels (default: every channel that did not publish)'),
-      at: z.string().optional().describe('hold the retry until a later time — ISO timestamp or epoch milliseconds. Leave it out to retry immediately, which is almost always what you want. A time you name here must be at least a minute from now, exactly like any other scheduled post.'),
+      at: z.string().optional().describe('hold the retry until a later time — ISO timestamp or epoch milliseconds. Leave it out to retry immediately, which is almost always what you want. A time less than a minute away goes out at the earliest slot, exactly like any other scheduled post.'),
       allowDuplicate: z.boolean().optional().describe('ONLY for a channel you have checked by hand and confirmed the post is genuinely NOT there. It bypasses the double-post protection and can publish a second public copy, so never set it to work around a refusal you have not investigated.'),
       boardId: z.string().optional().describe('CORRECT THE BOARD on retry — the Pinterest board the Pin goes on, from list_pinterest_boards. A Pin aimed at a board Pinterest refuses fails the same way on every retry until this is changed.'),
       chatId: z.string().optional().describe('CORRECT THE TELEGRAM DESTINATION on retry — the @username or numeric id of the chat. A post aimed at a chat the bot is not in fails every time it is retried until this changes.'),
@@ -12082,9 +12098,9 @@ function buildTools(rawServer, opts = {}, sink = null) {
   }));
   server.registerTool('reply_to_meta_message', {
     title: 'Reply to a Messenger / Instagram DM',
-    description: 'Send a text reply to someone who has messaged the brand. THIS REACHES A REAL PERSON — show the user the exact text and who it goes to, get a yes, then send. Pass `conversationId` as well as `recipientId` and Hermoso checks Meta’s 24-hour window for free BEFORE sending, and refuses with the real reason instead of letting Meta refuse it; without one it sends and discloses that the window could not be checked. HERMOSO SENDS REPLIES ONLY: messaging_type is always RESPONSE, and proactive messages and message tags are not offered at all — that is a deliberate product boundary, not a gap. THE ONE PROACTIVE THING MESSENGER ALLOWS IS A MARKETING-MESSAGES SUBSCRIPTION: to ask a person in the inbox to SUBSCRIBE to marketing messages, call request_messenger_optin (Meta’s own opt-in template, in the ads group — enable_tools(["ads"]) or find_tools if it is not in your list). Never answer that with a plain-text reply asking them to say YES, and never say the capability does not exist. And a closed window is a RULE that only the person writing again reopens. `recipientId` is a PAGE-SCOPED ID on Messenger and an INSTAGRAM-SCOPED ID on Instagram (read_meta_conversation returns it as `replyTo`); a username or a handle is not one and cannot be turned into one. ACCEPTED IS NOT DELIVERED — never report it as delivered or read. RICH REPLIES: `attachments` (photos, video, voice notes, PDFs by https URL; upload_file turns a local file into one), `buttons` (up to 3 link or postback buttons under the text), `cards` (a carousel of up to 10), `quickReplies` (up to 13 tap-to-answer chips), `replyToMessageId` (answer one earlier message), `senderAction` (typing_on, typing_off or mark_seen, sent first). One reply can become several Meta messages, sent in order: the text, the media, the cards; the answer lists each part and, when one is refused, which parts went out. Limits are Meta’s and a reply over one is refused, never cut (Instagram text is 1000 bytes). 0 credits.',
+    description: 'Send a text reply to someone who has messaged the brand. THIS REACHES A REAL PERSON — show the user the exact text and who it goes to, get a yes, then send. Pass `conversationId`: Hermoso checks Meta’s 24-hour window for free BEFORE sending, refuses with the real reason instead of letting Meta refuse it, and finds the person when `recipientId` is left out (several people in it: nothing is sent, and it asks which). With `recipientId` alone it sends and discloses that the window could not be checked. HERMOSO SENDS REPLIES ONLY: messaging_type is always RESPONSE, and proactive messages and message tags are not offered at all — that is a deliberate product boundary, not a gap. THE ONE PROACTIVE THING MESSENGER ALLOWS IS A MARKETING-MESSAGES SUBSCRIPTION: to ask a person in the inbox to SUBSCRIBE to marketing messages, call request_messenger_optin (Meta’s own opt-in template, in the ads group — enable_tools(["ads"]) or find_tools if it is not in your list). Never answer that with a plain-text reply asking them to say YES, and never say the capability does not exist. And a closed window is a RULE that only the person writing again reopens. `recipientId` is a PAGE-SCOPED ID on Messenger and an INSTAGRAM-SCOPED ID on Instagram (read_meta_conversation returns it as `replyTo`); a username or a handle is not one and cannot be turned into one. ACCEPTED IS NOT DELIVERED — never report it as delivered or read. RICH REPLIES: `attachments` (photos, video, voice notes, PDFs by https URL; upload_file turns a local file into one), `buttons` (up to 3 link or postback buttons under the text), `cards` (a carousel of up to 10), `quickReplies` (up to 13 tap-to-answer chips), `replyToMessageId` (answer one earlier message), `senderAction` (typing_on, typing_off or mark_seen, sent first). One reply can become several Meta messages, sent in order: the text, the media, the cards; the answer lists each part and, when one is refused, which parts went out. Limits are Meta’s and a reply over one is refused, never cut (Instagram text is 1000 bytes). 0 credits.',
     inputSchema: {
-      recipientId: z.string().describe('the PSID (Messenger) or IGSID (Instagram) to reply to — `replyTo` from read_meta_conversation'),
+      recipientId: z.string().optional().describe('the PSID (Messenger) or IGSID (Instagram) to reply to — `replyTo` from read_meta_conversation. Optional with conversationId'),
       text: z.string().optional().describe('the reply text; optional when sending only attachments, cards or a senderAction'),
       attachments: z.array(z.object({ url: z.string().describe('https URL Meta downloads'), type: z.enum(['image', 'video', 'audio', 'file']).optional().describe('guessed from the file name when omitted') })).optional().describe('photos, a video, a voice note or a PDF; images group into one message'),
       buttons: z.array(z.object({ type: z.enum(['url', 'postback']).describe('url opens a page; postback sends `payload` back as a tap'), title: z.string().describe('up to 20 characters'), url: z.string().optional(), payload: z.string().optional() })).optional().describe('up to 3 buttons under the text (text required, 640 characters max with buttons)'),
@@ -13359,8 +13375,8 @@ function buildTools(rawServer, opts = {}, sink = null) {
   }));
   server.registerTool('request_messenger_optin', {
     title: 'Ask a Messenger contact to subscribe to marketing messages',
-    description: 'Send Meta’s opt-in request (the notification_messages template) to someone ALREADY in a Messenger conversation with the Page, inside the 24-hour window. If they accept, Meta posts a messaging_optin webhook with their subscription token and they appear in list_messenger_subscribers. One identical-title request per person per week. Free to send. The PSID comes from the Page inbox.',
-    inputSchema: { pageId: z.string().optional().describe('Page that sends the request; omit when only one Page is connected'), psid: z.string().describe('the person’s Page-scoped id'), title: z.string().describe('what they are subscribing to, ≤65 characters'), imageUrl: z.string().optional().describe('optional image shown with the opt-in request'), timezone: z.string().optional().describe('their timezone, e.g. America/New_York'), dryRun: z.boolean().optional().describe('true = preview the request and send nothing') },
+    description: 'Send Meta’s opt-in request (the notification_messages template) to someone ALREADY in a Messenger conversation with the Page, inside the 24-hour window. If they accept, Meta posts a messaging_optin webhook with their subscription token and they appear in list_messenger_subscribers. One identical-title request per person per week. Free to send. Pass conversationId, or psid.',
+    inputSchema: { pageId: z.string().optional().describe('Page that sends the request; omit when only one Page is connected'), conversationId: z.string().optional().describe('their Messenger conversation (list_meta_conversations); the person is found from it'), psid: z.string().optional().describe('the person’s Page-scoped id, instead of conversationId'), title: z.string().describe('what they are subscribing to, ≤65 characters'), imageUrl: z.string().optional().describe('optional image shown with the opt-in request'), timezone: z.string().optional().describe('their timezone, e.g. America/New_York'), dryRun: z.boolean().optional().describe('true = preview the request and send nothing') },
     annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
   }, wrap(async (a) => { const d = await apiPost('/api/meta/marketing-messages/optin', a); return ok(d.note, d); }));
   server.registerTool('delete_messenger_marketing_campaign', {
@@ -13398,7 +13414,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
   }).passthrough();
   server.registerTool('send_conversion_event', {
     title: 'Send a conversion to every ad platform at once',
-    description: 'Send ONE conversion event (a sale, sign-up, lead or your own event) to EVERY conversion destination the brand saved in its conversions setup, in one call: every ad platform (The Trade Desk, Taboola, Outbrain …), Criteo, Spotify Ads, Attentive, Impact, Awin, Google Analytics and the CRMs (HubSpot, Salesforce, Mailchimp, HighLevel). Pass PLAIN identifiers: each platform hashes them to its own rules, and every platform gets the same eventId as its dedup key (match the browser pixel’s). Click ids in sourceUrl or user.clickIds (gclid, fbclid, ttclid, twclid, msclkid, li_fat_id, tblci, ob_click_id, irclickid, awc, dclid, tdid / uid2 / uid2_token, ga = the _ga cookie …) are read, and one the same person carried on an earlier stored page view rides along. Each destination answers on its own, read back from what the PLATFORM said; one failing never blocks another. DRY RUN: validateOnly:true and/or testCode reach only the platforms with a mode that records nothing (Pinterest, Snapchat, ChatGPT Ads, Google Ads, Campaign Manager 360 and Google Analytics validate, Awin takes test orders; TikTok and Reddit take a test code from their Events Manager) and skip the rest by name, so nothing real is counted. Meta keeps events sent with a test code, so a dry run never reaches Meta. Every non-test event is stored with its identifiers hashed, for conversion_insights and campaign_profit. Free.',
+    description: 'Send ONE conversion event (a sale, sign-up, lead or your own event) to EVERY conversion destination the brand saved in its conversions setup, in one call: every ad platform (The Trade Desk, Taboola, Outbrain …), Criteo, Spotify Ads, Attentive, Impact, Awin, Google Analytics and the CRMs (HubSpot, Salesforce, Mailchimp). Pass PLAIN identifiers: each platform hashes them to its own rules, and every platform gets the same eventId as its dedup key (match the browser pixel’s). Click ids in sourceUrl or user.clickIds (gclid, fbclid, ttclid, twclid, msclkid, li_fat_id, tblci, ob_click_id, irclickid, awc, dclid, tdid / uid2 / uid2_token, ga = the _ga cookie …) are read, and one the same person carried on an earlier stored page view rides along. Each destination answers on its own, read back from what the PLATFORM said; one failing never blocks another. DRY RUN: validateOnly:true and/or testCode reach only the platforms with a mode that records nothing (Pinterest, Snapchat, ChatGPT Ads, Google Ads, Campaign Manager 360 and Google Analytics validate, Awin takes test orders; TikTok and Reddit take a test code from their Events Manager) and skip the rest by name, so nothing real is counted. Meta keeps events sent with a test code, so a dry run never reaches Meta. Every non-test event is stored with its identifiers hashed, for conversion_insights and campaign_profit. Free.',
     inputSchema: {
       events: z.array(hubEvent).describe('1 to 1,000 events'),
       destinations: z.array(z.union([z.string(), z.record(z.any())])).optional().describe('send to these instead of the saved ones: saved destination ids, or destination objects shaped like conversion_destinations action add'),
@@ -13413,7 +13429,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
   }, wrap(async (a) => { const d = await apiPost('/api/ads/conversions/send', a); return ok(d.note, d); }));
   server.registerTool('conversion_destinations', {
     title: 'Ad platforms a conversion goes to',
-    description: 'Where send_conversion_event sends, per brand. action list (default) shows them and what each platform needs; add saves one: platform plus its ids (see each field); action remove takes destinationId. Connector-key platforms (Attentive, Impact, Awin, Klaviyo, Spotify Ads) and the CRMs send on the brand’s connection; Criteo, Taboola, Outbrain and The Trade Desk need only their ids. CRMs need an email per event (HighLevel: email or phone): HubSpot logs a note on the contact, Salesforce a completed task on the Contact or open Lead (else a new Lead, or Contact with createAs), Mailchimp adds a TRANSACTIONAL contact (never subscribed), tagged, with an event, HighLevel upserts the contact, tags it and adds a note (plus an opportunity with pipelineId + pipelineStageId). eventNames limits the events it takes (LinkedIn, Microsoft, Google Ads, Impact and Campaign Manager 360 need it); eventMap renames yours to the platform’s, e.g. {"QualifiedLead":"CUSTOM_EVENT_1"}. Secrets are stored encrypted and never shown again. Ids are checked against the brand’s own account where a free read exists, else on the first send. Free.',
+    description: 'Where send_conversion_event sends, per brand. action list (default) shows them and what each platform needs; add saves one: platform plus its ids (see each field); action remove takes destinationId. Connector-key platforms (Attentive, Impact, Awin, Klaviyo, Spotify Ads) and the CRMs send on the brand’s connection; Criteo, Taboola, Outbrain and The Trade Desk need only their ids. CRMs need an email per event (HighLevel: email or phone): HubSpot logs a note on the contact, Salesforce a completed task on the Contact or open Lead (else a new Lead, or Contact with createAs), Mailchimp adds a TRANSACTIONAL contact (never subscribed), tagged, with an event, HighLevel (not open yet: refused by name until HighLevel lets our app change contacts) upserts the contact, tags it and adds a note (plus an opportunity with pipelineId + pipelineStageId). eventNames limits the events it takes (LinkedIn, Microsoft, Google Ads, Impact and Campaign Manager 360 need it); eventMap renames yours to the platform’s, e.g. {"QualifiedLead":"CUSTOM_EVENT_1"}. Secrets are stored encrypted and never shown again. Ids are checked against the brand’s own account where a free read exists, else on the first send. Free.',
     inputSchema: {
       action: z.enum(['list', 'add', 'remove']).optional().describe('default list'),
       platform: z.string().optional().describe('add: meta, tiktok, linkedin, snapchat, reddit, pinterest, x, microsoft, chatgpt, applovin, amazon, google_ads, taboola, outbrain, trade_desk, criteo, spotify_ads, attentive, impact, awin, campaign_manager, klaviyo, google_analytics, hubspot, salesforce, mailchimp or highlevel'),
@@ -20553,8 +20569,8 @@ function buildTools(rawServer, opts = {}, sink = null) {
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
   }, wrap(async (a) => { const d = await apiPost('/api/hubspot/activity', a); return ok(d.note, d); }));
   server.registerTool('highlevel_crm', {
-    title: 'HighLevel CRM (contacts, opportunities, pipelines)',
-    description: "The CRM of the brand's HighLevel sub-account. action search_contacts (q, or email / phone for the exact one; limit 1-100, page) | get_contact (contactId) | create_contact / update_contact (firstName, lastName, name, email, phone, company (create only), assignedTo, tags, source, website, timezone, address1, city, state, postalCode, country, dnd, fields { custom field id or key: value }) | log_activity (contactId, body, subject, channel, direction, occurredAt; type task with dueAt makes a task, anything else a note) | list_opportunities (q, stage, pipelineId, status open/won/lost/abandoned/all, assignedTo, contactId, limit, page) | get_opportunity (opportunityId) | update_opportunity (opportunityId + stage, pipelineId, status, amount, assignedTo, name, fields) | list_pipelines (with their stages) | list_users (the assignedTo values). Writes are read back. An action the app's permission does not cover is refused by name. Free.",
+    title: 'HighLevel contacts (CRM)',
+    description: "The CRM of the brand's HighLevel sub-account. TODAY our HighLevel app may only READ contacts (search_contacts, get_contact); every other action needs a permission HighLevel has not given it yet and is refused by name, nothing changed. action search_contacts (q, or email / phone for the exact one; limit 1-100, page) | get_contact (contactId) | create_contact / update_contact (firstName, lastName, name, email, phone, company (create only), assignedTo, tags, source, website, timezone, address1, city, state, postalCode, country, dnd, fields { custom field id or key: value }) | log_activity (contactId, body, subject, channel, direction, occurredAt; type task with dueAt makes a task, anything else a note) | list_opportunities (q, stage, pipelineId, status open/won/lost/abandoned/all, assignedTo, contactId, limit, page) | get_opportunity (opportunityId) | update_opportunity (opportunityId + stage, pipelineId, status, amount, assignedTo, name, fields) | list_pipelines (with their stages) | list_users (the assignedTo values). Free.",
     inputSchema: { action: z.enum(['search_contacts', 'get_contact', 'create_contact', 'update_contact', 'log_activity', 'list_opportunities', 'get_opportunity', 'update_opportunity', 'list_pipelines', 'list_users']), q: z.string().optional(), email: z.string().optional(), phone: z.string().optional(), contactId: z.string().optional(), opportunityId: z.string().optional(), firstName: z.string().optional(), lastName: z.string().optional(), name: z.string().optional(), company: z.string().optional(), assignedTo: z.string().optional().describe('the HighLevel user the contact or opportunity is assigned to (a list_users id)'), ownerId: z.string().optional().describe('older name for assignedTo (MCP only)'), tags: z.array(z.string()).optional(), source: z.string().optional(), website: z.string().optional(), timezone: z.string().optional(), address1: z.string().optional(), city: z.string().optional(), state: z.string().optional(), postalCode: z.string().optional(), country: z.string().optional(), dnd: z.boolean().optional(), fields: z.record(z.any()).optional(), stage: z.string().optional().describe('pipeline stage id'), pipelineId: z.string().optional(), status: z.string().optional().describe('open, won, lost or abandoned (all, for list)'), amount: z.number().nullable().optional(), body: z.string().optional(), subject: z.string().optional(), channel: z.string().optional(), direction: z.enum(['inbound', 'outbound']).optional(), occurredAt: z.string().optional(), type: z.enum(['note', 'task']).optional(), dueAt: z.string().optional(), limit: z.number().optional(), page: z.number().optional() },
     outputSchema: { ok: z.boolean().optional(), contacts: z.array(z.any()).optional(), contact: z.any().optional(), opportunities: z.array(z.any()).optional(), opportunity: z.any().optional(), pipelines: z.array(z.any()).optional(), users: z.array(z.any()).optional(), total: z.number().nullable().optional(), page: z.number().optional(), kind: z.string().optional(), id: z.string().optional(), contactId: z.string().optional(), note: z.string().optional() },
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
@@ -34480,14 +34496,22 @@ function memoryNoteVerdict(text) {
     const eRaw = ms(a.end_date_string ?? a.end_date ?? a.endDateString ?? a.lastShown ?? a.last_shown ?? a.endDate);
     const live = a.is_active === true || a.isActive === true;
     const e = live ? now : (eRaw || now);
-    const d = (t) => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+    const d = (t) => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+    if (!eRaw && (a.is_active ?? a.isActive) === false) return `started ${d(s)}`;
     const days = Math.max(0, Math.round((e - s) / 86400000));
     return `${d(s)} -> ${live || !eRaw ? 'now' : d(eRaw)} · ${days}d`;
+  };
+  const adRunState = (ad) => {
+    const a = ad || {}, on = a.is_active ?? a.isActive;
+    if (on === true) return 'running now';
+    if (on !== false) return '';
+    const v = a.end_date_string ?? a.end_date ?? a.endDateString ?? a.endDate, t = typeof v === 'number' ? (v < 1e12 ? v * 1000 : v) : Date.parse(v || '');
+    return t > 0 ? 'ended on ' + new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) : 'ended';
   };
   server.registerTool('pull_competitor_ads', {
     _meta: openaiMeta(AD_SPY_URI, 'Pulling their live ads…', 'Competitor ads pulled'),
     title: 'Pull competitor ads',
-    description: 'Use this when the user names a brand and asks what ads it is running ("show me the ads <brand> is running"). It pulls that brand\u2019s live ads from the Meta (Facebook and Instagram) Ad Library, deduplicated and sorted, in a few seconds. Covers the Meta Ad Library only; for a broader search across brands or platforms use research_ads. Usually costs 1 to 3 credits.',
+    description: 'Use this when the user names a brand and asks what ads it is running ("show me the ads <brand> is running"). It pulls the ads that brand is running now from the Meta (Facebook and Instagram) Ad Library, deduplicated and sorted, in a few seconds; when none run now it says so and returns the last ones, each with the day it ended. status ALL also returns ended ads. Covers the Meta Ad Library only; for a broader search across brands or platforms use research_ads. Usually costs 1 to 3 credits.',
     inputSchema: {
       companyName: z.string().optional().describe('the advertiser name, e.g. "Liquid Death" (company / brand / name are read as this too)'),
       domain: z.string().optional().describe('the advertiser domain, e.g. liquiddeath.com — a full website URL works (url / website are read as this too). Pass companyName OR domain'),
@@ -34499,6 +34523,7 @@ function memoryNoteVerdict(text) {
       country: z.string().optional().describe("2-letter, default 'US'"),
       limit: z.number().optional().describe('max ads per platform (default 30)'),
       sort: z.string().optional().describe("'longest_running' (default) etc."),
+      status: z.enum(['ACTIVE', 'ALL']).optional().describe('ACTIVE (default) = only ads running now; ALL = ended ads too, each marked'),
     },
     outputSchema: {
       facebook: z.any().optional().describe('Meta results ({ads[], matched} or {error}; null when not requested)'),
@@ -34507,9 +34532,9 @@ function memoryNoteVerdict(text) {
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
   }, wrap(async (a) => {
-    const _ask = { country: 'US', limit: Math.min(12, a.limit || 8), sort: 'longest_running', ...a, platforms: ['facebook'] };
+    const _ask = { country: 'US', limit: Math.min(12, a.limit || 8), sort: 'longest_running', running: a.status !== 'ALL', ...a, platforms: ['facebook'] };
     let d = await apiPost('/api/inspire/fanout', _ask);
-    const _cc = String(_ask.country || 'US').trim().toUpperCase(); const _there = (() => { if (_cc === 'ALL') return ''; try { return new Intl.DisplayNames(['en'], { type: 'region' }).of(_cc) || _cc; } catch { return _cc; } })();
+    const _cc = String(_ask.country || 'US').trim().toUpperCase(); const _there = (() => { if (_cc === 'ALL') return ''; try { return (new Intl.DisplayNames(['en'], { type: 'region' }).of(_cc) || _cc).replace(/^(?=United |Netherlands|Philippines|Bahamas|Maldives)/, 'the '); } catch { return _cc; } })();
     let _where = '', _everywhere = _cc === 'ALL';
     if (_there && d?.facebook?.matched?.confident && !d.facebook.error && Array.isArray(d.facebook.ads) && !d.facebook.ads.length) {
       const w = await apiPost('/api/inspire/fanout', { ..._ask, country: 'ALL' }).catch(() => null);
@@ -34530,14 +34555,17 @@ function memoryNoteVerdict(text) {
         const body = ad.copy || (typeof s.body === 'string' ? s.body : s.body?.text) || ad.headline
           || (gv && (gv.headline || gv.description)) || '';
         const libraryUrl = ad.url || (ad.ad_archive_id ? 'https://www.facebook.com/ads/library?id=' + ad.ad_archive_id : '');
-        rows.push(qp({ platform: p, advertiser: ad.page_name || ad.advertiserName || ad.advertiser || who, body: trunc(body), dates: adRunLine(ad), media, thumb: img, link: libraryUrl || ad.adUrl || s.link_url || ad.destinationUrl || null }));
+        rows.push(qp({ platform: p, advertiser: ad.page_name || ad.advertiserName || ad.advertiser || who, body: trunc(body), dates: adRunLine(ad), status: adRunState(ad), media, thumb: img, link: libraryUrl || ad.adUrl || s.link_url || ad.destinationUrl || null }));
         if (img && /^https?:\/\//.test(img)) urls.push(img);
       }
     }
     if (!rows.length) {
       const errs = platforms.map(p => d[p]?.error || d[p]?.note).filter(Boolean);
-      return ok(`No ads found for "${who}"${_everywhere ? ' in any country' : _there ? ` in ${_there}` : ''}.${resolvedNote} ${errs.length ? 'Notes: ' + errs.join('; ') + '. ' : ''}Product lines often advertise under their PARENT brand — try the parent company name or its domain, or use research_ads (open cross-platform search).`, d);
+      if (!d.facebook || d.facebook.error) return ok(`Couldn't read ${who}'s ads just now, so whether any run is not known.${resolvedNote} ${errs.length ? 'Notes: ' + errs.join('; ') + '. ' : ''}Try again in a moment.`, d);
+      if (!d.facebook.matched?.confident) return ok(`Couldn't confirm ${who}'s Meta page, so its ads were not read.${resolvedNote} ${errs.length ? 'Notes: ' + errs.join('; ') + ' ' : ''}Try the brand's website domain, its PARENT brand, or research_ads (open cross-platform search).`, d);
+      return ok(`No ads ${a.status === 'ALL' ? 'found' : 'running now'} for "${who}"${_everywhere ? ' in any country' : _there ? ` in ${_there}` : ''}.${resolvedNote} ${errs.length ? 'Notes: ' + errs.join('; ') + '. ' : ''}Product lines often advertise under their PARENT brand — try the parent company name or its domain, or use research_ads (open cross-platform search).`, d);
     }
+    if (d.facebook?.noneRunning) _where = `${who} has no ads running ${_everywhere ? 'in any country' : `in ${_there}`} right now. These are the last ones, each with the day it ended where that is known.${_everywhere ? '' : ' To see whether they run in other countries, offer the user a search with country ALL; it is a new lookup.'}`;
     const widget = hostRendersWidgets();
     const blocks = (await Promise.all([...new Set(urls)].slice(0, 4).map((u) => imageBlock(u).catch(() => null)))).filter(Boolean);
     const links = widget ? [] : rows.filter(r => r.media).slice(0, 6).map((r, i) => `ad ${i + 1} (${r.platform}): ${r.media}`);
@@ -34547,10 +34575,11 @@ function memoryNoteVerdict(text) {
     const digest = {
       advertiser: who,
       showing: rows.length,
+      ...(_where ? { where: _where } : {}),
+      ...(a.status === 'ALL' && rows.some((r) => /^ended/.test(r.status || '')) ? { ended: `${rows.filter((r) => /^ended/.test(r.status || '')).length} of these ${rows.length} have ended; the rest run now.` } : {}),
       platforms: [...new Set(rows.map((r) => r.platform))],
       sample_copy: angles,
       note: 'The Hermoso card above is already displaying all ' + rows.length + ' ads with their creative, so listing them one by one would repeat the card. What the card does not show is the PATTERN across them: two or three sentences on that, and a next step, are what is left to say.' + resolvedNote,
-      ...(_where ? { where: _where } : {}),
       making_one_like_these: ADS_PROOF_LINE,
     };
     const text = widget
@@ -34802,7 +34831,7 @@ function memoryNoteVerdict(text) {
         advertiser: r?.advertiser || r?.ad?.page_name || r?.ad?.advertiserName || r?.ad?.advertiser || r?.author || r?.tiktok?.author || '',
         body: r?.body || r?.copy || r?.desc || r?.tiktok?.desc || (typeof sn.body === 'string' ? sn.body : sn.body?.text) || r?.ad?.headline || r?.ad?.title || '',
         cta: sn.cta_text || r?.ad?.cta || '',
-        dates: adRunLine(r?.ad),
+        dates: adRunLine(r?.ad), status: adRunState(r?.ad),
         link: r?.link || r?.tiktok?.link || r?.ad?.adUrl || sn.link_url || r?.ad?.destinationUrl || r?.ad?.link || '',
         media: r?.media || r?.video || (r?.platform === 'tiktok_ads' ? r?.ad?.video : '') || '',
         thumb: imgUrl(r) || '',
@@ -34840,14 +34869,14 @@ function memoryNoteVerdict(text) {
   server.registerTool('search_meta_ads', {
     _meta: openaiMeta(AD_SPY_URI, 'Searching Meta ads…', 'Found Meta ads'),
     title: 'Search Meta ads',
-    description: "Structured Meta (Facebook/Instagram) Ad Library pull — use when you know exactly WHAT to fetch: a keyword (query) OR one advertiser (companyName / pageId). Returns compact JSON {advertiser, body, cta, link, url, startDate, endDate, dates, media, image, video, thumb} per ad (url: its library page; link: where it sends people). For open-ended research across platforms, use research_ads instead. Spends credits on each ad-library read it makes: one for a keyword; for a brand name, the page lookup and its ads. An advertiser search returns only that advertiser's ads, or none plus similarly named pages to retry by pageId.",
+    description: "Structured Meta (Facebook/Instagram) Ad Library pull — use when you know exactly WHAT to fetch: a keyword (query) OR one advertiser (companyName / pageId). Returns compact JSON {advertiser, body, cta, link, url, startDate, endDate, dates, status, media, image, video, thumb} per ad (status: running now, or the day it ended; url: its library page; link: where it sends people). For open-ended research across platforms, use research_ads instead. Spends credits on each ad-library read it makes: one for a keyword; for a brand name, the page lookup and its ads. An advertiser search returns only that advertiser's ads, or none plus similarly named pages to retry by pageId.",
     inputSchema: {
       query: z.string().optional().describe('keyword search across ALL advertisers (use INSTEAD of companyName/pageId)'),
       companyName: z.string().optional().describe('one advertiser’s ads by brand name — resolved to the brand’s own page only on evidence (its Instagram, its domain, or ads that land on its domain); pass domain too for the best match'),
       domain: z.string().optional().describe('the advertiser’s website, e.g. buffer.com — with companyName, used to confirm which Meta page is really theirs'),
       pageId: z.string().optional().describe('one advertiser’s ads by Facebook page id (most precise)'),
       country: z.string().optional().describe("2-letter code or 'ALL' (default ALL)"),
-      status: z.enum(['ACTIVE', 'INACTIVE', 'ALL']).optional().describe("ACTIVE = currently running; default ALL (includes proven past winners)"),
+      status: z.enum(['ACTIVE', 'INACTIVE', 'ALL']).optional().describe("ACTIVE = running now: pass it when the user asks what runs now; default ALL (also ads that ended, marked in each row's status)"),
       mediaType: z.enum(['ALL', 'IMAGE', 'VIDEO', 'MEME', 'IMAGE_AND_MEME', 'NONE']).optional().describe('filter by creative type (default ALL)'),
       limit: z.number().int().optional().describe('max ads returned (1–25, default 8)'),
     },
@@ -34898,7 +34927,7 @@ function memoryNoteVerdict(text) {
         page_name: x.page_name, body: trunc(typeof s.body === 'string' ? s.body : s.body?.text), cta: s.cta_text, link: s.link_url,
         url: x.ad_archive_id ? `https://www.facebook.com/ads/library/?id=${x.ad_archive_id}` : undefined,
         startDate: iso(x.start_date_string ?? x.start_date), endDate: live ? undefined : iso(x.end_date_string ?? x.end_date),
-        dates: adRunLine(x),
+        status: adRunState(x), dates: adRunLine(x),
         media: s.videos?.[0]?.video_sd_url || s.images?.[0]?.resized_image_url || s.cards?.[0]?.resized_image_url || s.cards?.[0]?.video_sd_url || s.videos?.[0]?.video_preview_image_url,
         image, video,
         thumb: s.videos?.[0]?.video_preview_image_url || s.images?.[0]?.resized_image_url || s.cards?.[0]?.resized_image_url,
@@ -35453,7 +35482,7 @@ function memoryNoteVerdict(text) {
     const d = await apiGet('/api/social/run', { ...qp(params || {}), platform, operation });
     const raw = JSON.stringify(d);
     const truncated = raw.length > 24000;
-    const text = truncated ? raw.slice(0, 24000) + '\n… (truncated — narrow the query or use a dedicated search_* tool)' : raw;
+    const text = truncated ? (chatReplyHost(mcpCtx.getStore(), isRemote()) ? `${jsonWords(d, 12000)}\n(shortened: narrow the query, or use a dedicated search_* tool)` : raw.slice(0, 24000) + '\n… (truncated — narrow the query or use a dedicated search_* tool)') : raw;
     return ok(text, truncated ? { platform, operation, truncated: true, text } : { platform, operation, truncated: false, data: d });
   }));
 
@@ -36650,7 +36679,7 @@ function memoryNoteVerdict(text) {
   }));
   server.registerTool('photo_to_model', {
     title: 'Photo to 3D model',
-    description: "PHOTO TO 3D: one photo of an object becomes a textured 3D model (.glb, PBR) plus a 5 s turntable video and a still of it. quality 'detailed' = finer geometry and textures at twice the price. Takes about two minutes. Paid; dryRun returns the price.",
+    description: "PHOTO TO 3D: one photo of an object becomes a textured 3D model (.glb, PBR) plus a 5 s turntable video and a still of it. quality 'detailed' = finer geometry and textures at twice the price. Takes a few minutes. Paid; dryRun returns the price.",
     inputSchema: { image: z.string().describe(IMG_IN + '; one object, at least 128 px a side'), quality: z.enum(['standard', 'detailed']).optional().describe("default 'standard' (web, AR and game sized)"), dryRun: z.boolean().optional().describe('price only, nothing is made') },
     outputSchema: { ...JOB_OUT },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
@@ -37495,18 +37524,19 @@ function memoryNoteVerdict(text) {
       limit: z.number().optional().describe('max posts (default 50, max 200), newest first'),
       cursor: z.string().optional().describe('nextCursor from a previous reply: the next, older page'),
     },
-    outputSchema: { posts: z.array(z.any()).optional(), total: z.number().optional(), nextCursor: z.string().nullable().optional(), windows: z.array(z.string()).optional() },
+    outputSchema: { posts: z.array(z.any()).optional(), waiting: z.array(z.any()).optional(), total: z.number().optional(), nextCursor: z.string().nullable().optional(), windows: z.array(z.string()).optional() },
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
   }, wrap(async (a) => {
     const d = await apiGet('/api/posts', queryBrand(a, { ...(a.channel ? { channel: a.channel } : {}), ...(a.limit ? { limit: a.limit } : {}), ...(a.cursor ? { cursor: a.cursor } : {}) }));
     const posts = d.posts || [];
-    if (!posts.length) return ok(a.cursor ? 'No older posts: that was the start of this brand\'s history.' : 'No published posts recorded for this brand yet. Everything published from now on is recorded automatically; to import history, call backfill_posts for a channel.', d);
+    const waits = (d.waiting || []).map((w) => `• ${w.goesLiveAt} — ${String(w.caption || '(no title)').replace(/\s+/g, ' ').slice(0, 60)}${w.url ? ` · ${w.url}` : ''}`), tail = waits.length ? `\n\nWaiting to go public on YouTube, so not in the list yet:\n${waits.join('\n')}` : '';
+    if (!posts.length) return ok(a.cursor ? 'No older posts: that was the start of this brand\'s history.' : 'No published posts recorded for this brand yet. Everything published from now on is recorded automatically; to import history, call backfill_posts for a channel.' + tail, d);
     const rows = posts.map(p => {
       const er = p.engagement || {};
       const eng = er.present ? `${(er.rate * 100).toFixed(2)}%` : `— (${er.reason || 'not measured'})`;
       return `• ${p.channel} · ${String(p.publishedAt ? new Date(p.publishedAt).toISOString().slice(0, 10) : '?')} · ${p.media}${p.deleted ? ` · DELETED${p.deletedAt ? ` ${new Date(p.deletedAt).toISOString().slice(0, 10)}` : ''}` : p.notFound ? ` · NOT FOUND ON ${String(p.channel).toUpperCase()}` : ''} — ${String(p.caption || '(no caption)').replace(/\s+/g, ' ').slice(0, 60)}\n    hook: ${p.hook || `(none — ${p.attribution})`} · engagement ${eng}${p.url ? ` · ${p.url}` : ''}${p.thumbnailSet === false && (p.thumbnailFix || p.thumbnailLate) ? `\n    thumbnail: ${p.thumbnailNote}` : ''}`;
     });
-    return ok(`${posts.length} of ${d.total} recorded post(s):\n${rows.join('\n')}\n\nA dash is "the platform reported no number", never zero engagement.${d.nextCursor ? `\nOlder posts follow: pass cursor:"${d.nextCursor}".` : ''}`, d);
+    return ok(`${posts.length} of ${d.total} recorded post(s):\n${rows.join('\n')}\n\nA dash is "the platform reported no number", never zero engagement.${d.nextCursor ? `\nOlder posts follow: pass cursor:"${d.nextCursor}".` : ''}${tail}`, d);
   }));
 
   server.registerTool('list_hooks', {
@@ -37591,14 +37621,14 @@ function memoryNoteVerdict(text) {
     inputSchema: {
       ...MANAGE_BRAND,
       source: z.enum(['posts', 'paid']).optional().describe("'paid' = paid ads; omit for posts"),
-      axis: z.enum(['hook', 'subject', 'recipe', 'channel', 'media', 'hour', 'product', 'length']).optional().describe("default hook; recipe = creative format. Paid takes hook, recipe, media (ad type), product, length; other or none = all five. Posts: product/length fall back to hook"),
+      axis: z.union([z.enum(['hook', 'subject', 'recipe', 'channel', 'media', 'hour', 'product', 'length']), z.string()]).optional().describe("default hook; recipe = creative format. Paid takes hook, recipe, media (ad type), product, length; none = all five. Another word gets the default and a note: print it"),
       channel: z.string().optional().describe("one channel (posts only)"),
       days: z.number().optional().describe("look back N days (1-730), whole history; omit for recent posts (posts only)"),
     },
-    outputSchema: { source: z.string().optional(), state: z.string().optional(), summary: z.string().optional(), why: z.string().optional(), check: z.any().optional(), findings: z.array(z.any()).optional(), checked: z.array(z.any()).optional(), counts: z.any().optional(), coverage: z.any().optional(), readAt: z.any().optional(), rules: z.any().optional(), axis: z.string().optional(), groups: z.array(z.any()).optional(), finding: z.any().optional(), excludedUnattributed: z.number().optional(), minN: z.number().optional(), totalPosts: z.number().optional(), trend: z.any().optional(), leaderboard: z.any().optional(), health: z.any().optional(), followers: z.any().optional(), archive: z.any().optional(), days: z.number().optional() },
+    outputSchema: { source: z.string().optional(), state: z.string().optional(), summary: z.string().optional(), why: z.string().optional(), check: z.any().optional(), findings: z.array(z.any()).optional(), checked: z.array(z.any()).optional(), counts: z.any().optional(), coverage: z.any().optional(), readAt: z.any().optional(), rules: z.any().optional(), axisNote: z.string().optional(), axis: z.string().optional(), groups: z.array(z.any()).optional(), finding: z.any().optional(), excludedUnattributed: z.number().optional(), minN: z.number().optional(), totalPosts: z.number().optional(), trend: z.any().optional(), leaderboard: z.any().optional(), health: z.any().optional(), followers: z.any().optional(), archive: z.any().optional(), days: z.number().optional() },
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
   }, wrap(async (a) => {
-    if (a.source === 'paid') { const p = await apiGet('/api/posts/performance', queryBrand(a, { source: 'paid', ...(a.axis ? { axis: a.axis } : {}) })); return ok(p.summary, p); }
+    if (a.source === 'paid') { const p = await apiGet('/api/posts/performance', queryBrand(a, { source: 'paid', ...(a.axis ? { axis: a.axis } : {}) })); return ok(`${p.axisNote ? `${p.axisNote}\n\n` : ''}${p.summary}`, p); }
     const d = await apiGet('/api/posts/performance', queryBrand(a, { ...(a.axis ? { axis: a.axis } : {}), ...(a.channel ? { channel: a.channel } : {}), ...(a.days ? { days: a.days } : {}) }));
     const gs = d.groups || [];
     const fmtN = (v) => (v == null ? '—' : Number(v).toLocaleString('en-US', { maximumFractionDigits: v < 10 ? 1 : 0 }));
@@ -37613,10 +37643,11 @@ function memoryNoteVerdict(text) {
     const archTxt = d.archive?.used ? `\n\nIncludes ${d.archive.rows} older post(s) from the brand's archive.` : (d.archive?.unreadable ? `\n\n⚠ ${d.archive.why}` : '');
     const overTime = `${boardTxt.length ? `\n\nBEST AND WORST POSTS (last ${d.days || 30} days):\n${boardTxt.join('\n')}` : ''}${trendTxt.length ? `\n\nOVER TIME (last ${d.trend.weeks.length} weeks, 7-day readings where they exist):\n${trendTxt.join('\n')}` : ''}${healthTxt.length ? `\n\nMEASUREMENT GAPS:\n${healthTxt.join('\n')}` : ''}${folTxt.length ? `\n\nFOLLOWERS (daily snapshot):\n${folTxt.join('\n')}` : (d.followers?.unreadable ? `\n\nFOLLOWERS: ${d.followers.why}` : '')}${archTxt}`;
     const storyTxt = d.stories ? `\n\nINSTAGRAM STORIES (${d.stories.count ?? 0}, ${d.stories.withNumbers ?? 0} with numbers):\n${(d.stories.rows || []).slice(0, 10).map(x => `• ${x.account} ${x.postedAt || 'unknown'}${x.caption ? ` ${JSON.stringify(x.caption.slice(0, 60))}` : ''}: ${x.summary}`).join('\n')}${(d.stories.unreadable || []).length ? `\nCould not read some of them: ${d.stories.unreadable[0].error}` : ''}` : '';
-    if (!gs.length) return ok(`Nothing to compare on "${d.axis}" yet. ${d.finding?.why || ''}`.trim() + overTime + storyTxt, d);
+    const axisSaid = d.axisNote ? `${d.axisNote}\n\n` : '';
+    if (!gs.length) return ok(axisSaid + `Nothing to compare on "${d.axis}" yet. ${d.finding?.why || ''}`.trim() + overTime + storyTxt, d);
     const rows = gs.map(g => `• "${g.key}" · ${g.channel} — ${g.meanRate == null ? (g.meanEngagement == null ? 'no measurable engagement' : `${g.meanEngagement.toFixed(1)} engagements (no reach denominator on this channel, so no rate)`) : `${(g.meanRate * 100).toFixed(2)}% engagement`} · ${g.n} post(s), ${g.nRated} measured${g.verdict === 'ready' ? '' : ` — ${g.suppressed}`}`);
     const head = d.finding?.finding ? `FINDING: ${d.finding.finding}` : `NO FINDING YET: ${d.finding?.why || 'not enough measured posts'}`;
-    return ok(`${head}\n\nBy ${d.axis}:\n${rows.join('\n')}${d.excludedUnattributed ? `\n\n${d.excludedUnattributed} post(s) were excluded from this axis because no hook was recorded for them — they still count toward channel and format totals.` : ''}${overTime}${storyTxt}`, d);
+    return ok(`${axisSaid}${head}\n\nBy ${d.axis}:\n${rows.join('\n')}${d.excludedUnattributed ? `\n\n${d.excludedUnattributed} post(s) were excluded from this axis because no hook was recorded for them — they still count toward channel and format totals.` : ''}${overTime}${storyTxt}`, d);
   }));
 
   server.registerTool('diagnose_posts', {

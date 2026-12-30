@@ -24,6 +24,7 @@ export function eraConfig(env = process.env) {
   return { mode, on: mode !== 'off', hosts };
 }
 const eraAsk = (req) => String(req?.query?.era ?? req?.headers?.['x-hermoso-mcp-era'] ?? '').trim().toLowerCase();
+export const eraOptedOut = (req) => eraAsk(req) === 'legacy';
 export function eraAllowed(cfg, req, clientName = '') {
   if (!cfg || !cfg.on) return false;
   const ask = eraAsk(req);
@@ -280,14 +281,15 @@ export function pendingJobIdsOf(result) {
   return [...ids].filter((id) => /^job_[A-Za-z0-9]{6,40}$/.test(id)).slice(0, 8);
 }
 export const taskJobIdsFor = (caps, result) => (declaresTasks(caps) ? pendingJobIdsOf(result) : []);
-export function mintTaskId({ user, tool, jobIds, now = Date.now() }) {
-  return sign('ht1', { p: principalOf(user), t: String(tool || ''), j: jobIds, c: now });
+export function mintTaskId({ user, tool, jobIds, client = '', now = Date.now() }) {
+  return sign('ht1', { p: principalOf(user), t: String(tool || ''), j: jobIds, c: now, ...(client ? { n: String(client).slice(0, 64) } : {}) });
 }
+export const isOurTicket = (taskId) => { const s = verify('ht1', taskId); return !!s && Array.isArray(s.j) && s.j.length > 0; };
 export function readTaskId(taskId, user) {
   const s = verify('ht1', taskId);
   if (!s || !Array.isArray(s.j) || !s.j.length) return null;
   if (s.p !== principalOf(user)) return null;
-  return { tool: String(s.t || ''), jobIds: s.j.map(String), createdAt: Number(s.c) || Date.now() };
+  return { tool: String(s.t || ''), jobIds: s.j.map(String), createdAt: Number(s.c) || Date.now(), client: typeof s.n === 'string' ? s.n : '' };
 }
 const iso = (ms) => new Date(Number(ms) || Date.now()).toISOString();
 const CANCELLED_RE = /^Cancelled\b/i;
