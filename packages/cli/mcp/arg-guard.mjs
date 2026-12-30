@@ -253,13 +253,14 @@ export function postArgRenames(tool, declared, args) {
   if (has('imageUrls') && !declared.includes('imageUrls') && declared.includes('imageUrl') && !has('imageUrl') && Array.isArray(args.imageUrls) && args.imageUrls.length === 1) out.push({ from: 'imageUrls', to: 'imageUrl', as: 'one' });
   return out;
 }
+const ACCOUNTS_BY_CHANNEL = new Set(['schedule_post', 'reschedule_post', 'manage_post_drafts', 'validate_post']), NO_ACCOUNT = /^(?:|none|null|nil|undefined|n\/a|empty|clear|-)$/i;
 export function settleAccountsArg(tool, args) {
-  if (tool !== 'schedule_post' || !args || typeof args !== 'object' || args.accounts == null) return args;
+  if (!ACCOUNTS_BY_CHANNEL.has(String(tool || '')) || !args || typeof args !== 'object' || args.accounts == null) return args;
   let a = args.accounts; const ch = Array.isArray(args.channels) ? args.channels.filter((c) => typeof c === 'string') : typeof args.channels === 'string' ? [args.channels] : [];
   if ((typeof a === 'string' || Array.isArray(a)) && ch.length === 1) a = { [ch[0]]: a };
   if (!a || typeof a !== 'object' || Array.isArray(a)) return args;
   let changed = a !== args.accounts; const o = {};
-  for (const [k, v] of Object.entries(a)) { if (typeof v === 'string' && v !== 'all') { o[k] = v.split(',').map((x) => x.trim()).filter(Boolean); changed = true; } else o[k] = v; }
+  for (const [k, v] of Object.entries(a)) { if (typeof v === 'string' && v !== 'all' && !NO_ACCOUNT.test(v.trim())) { o[k] = v.split(',').map((x) => x.trim()).filter(Boolean); changed = true; } else o[k] = v; }
   return changed ? { ...args, accounts: o } : args;
 }
 export const CALL_ARGS_SHAPE = 'args must be an object holding the tool\'s own arguments, e.g. args: {"limit": 5}, not text or a list';
@@ -327,6 +328,7 @@ export function certainRename(declared, schema, args) {
 }
 const PLAIN_NUMBER = /^\s*-?(?:0|[1-9]\d{0,11})(?:\.\d{1,9})?\s*$/;
 const STAYS_STRICT = /^(ids?|parent|amounts?|prices?|pricing|costs?|budgets?|bids?|spend|spending|credits?|cents|micros?|usd|money|values?|payouts?|paywall|roas|cpa|cpc|cpm|ctr|revenue|pool|fee|charge|subtotal|total|margins?|percent|percentage|commission|economics|actions?|multiplier|modifier|adjust|adjustments?|goals?|raise|raises|bonus|sales?|quantity|confirm|expected|expect|minimum|off|threshold|reload|brackets|metadata|status|target|impression|share|version|revision|cap|tags|fields|locales|industry)$/;
+const PLAIN_COUNT = /^(?:limit|offset|lifetimeDays|volumeDb|pitchSemitones)$/;
 const SAYS_MONEY_OR_ID = /[$€£]|\b(?:ids?|usd|currency|money|dollars?|cents|micros?|budget|bids?|spend(?:ing)?|credits?|prices?|priced|costs?|payout|minor units?)\b/i;
 const _nameWords = (k) => String(k).replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase().split(/[^a-z0-9]+/);
 const _aboutAt = (schema, path) => {
@@ -346,7 +348,7 @@ export function numbersFromText(schema, args) {
     if (i.code !== 'invalid_type' || !/^(?:number|int)$/.test(String(i.expected)) || !i.path?.length) continue;
     const v = i.path.reduce((o, k) => (o == null ? o : o[k]), args);
     if (typeof v !== 'string' || !PLAIN_NUMBER.test(v)) continue;
-    if (i.path.some((k) => typeof k === 'string' && _nameWords(k).some((w) => STAYS_STRICT.test(w))) || SAYS_MONEY_OR_ID.test(_aboutAt(schema, i.path))) continue;
+    if (i.path.some((k) => typeof k === 'string' && _nameWords(k).some((w) => STAYS_STRICT.test(w))) || (PLAIN_COUNT.test(String(i.path[i.path.length - 1])) ? /\bcredits?\b|[$€£]/i : SAYS_MONEY_OR_ID).test(_aboutAt(schema, i.path))) continue;
     out = _setAt(out, i.path, Number(v));
   }
   return out;
@@ -398,6 +400,91 @@ export function lossyIdText(schema, args) {
   const names = [...new Set(lost.map((n) => n.path.filter((k) => typeof k !== 'number').join('.')))].slice(0, 4), many = names.length > 1;
   return `${names.map((k) => `\`${k}\``).join(', ')} ${many ? 'were' : 'was'} sent as a number, and a number this long, or with a decimal point, can lose digits, so nothing was run. Send ${many ? 'them' : 'it'} again as text, in quotes, copied exactly from the answer that gave ${many ? 'them' : 'it'}.`;
 }
+export const SAID = Object.freeze({ __proto__: null,
+  posted: ['published'], sent: ['published', 'outgoing'], live: ['published', 'active'], queued: ['scheduled'], upcoming: ['scheduled'], error: ['failed'], errored: ['failed', 'error'], failed: ['error'], failure: ['failed', 'error'],
+  enabled: ['active', 'running'], active: ['enabled', 'running'], running: ['active', 'enabled'], finished: ['completed', 'complete', 'done'], completed: ['complete', 'done'], complete: ['completed', 'done'], done: ['completed', 'complete'],
+  canceled: ['cancelled'], cancelled: ['canceled'], deleted: ['removed'], removed: ['deleted'],
+  ascending: ['asc'], asc: ['ascending'], descending: ['desc'], desc: ['descending'],
+  latest: ['newest', 'recent', 'recency'], newest: ['recent', 'recency', 'latest'], recent: ['newest', 'recency', 'latest'], relevance: ['relevancy', 'relevant'], relevant: ['relevancy', 'relevance'],
+  daily: ['day'], day: ['daily'], weekly: ['week'], week: ['weekly'], monthly: ['month'], month: ['monthly'], hourly: ['hour'], hour: ['hourly'], yearly: ['year'], year: ['yearly'],
+  photo: ['image'], picture: ['image'], women: ['female'], woman: ['female'], men: ['male'], man: ['male'], inbound: ['incoming'], received: ['incoming'], outbound: ['outgoing'],
+  twitter: ['x'], fb: ['facebook'], ig: ['instagram'], insta: ['instagram'], yt: ['youtube'], google: ['googleads'], tiktok: ['tiktokads'], directmessage: ['dm'], any: ['all'], all: ['any'],
+  adset: ['adgroup', 'adsquad'], adgroup: ['adset', 'adsquad'],
+});
+const _flatWord = (s) => String(s).toLowerCase().replace(/[^a-z0-9]/g, '');
+export function choiceSaid(values, word) {
+  if (typeof word !== 'string' || !/^\s*[a-z0-9][\w\s./:+-]{0,60}$/i.test(word)) return undefined;
+  const w = _flatWord(word), of = (names) => values.filter((v) => typeof v === 'string' && names.includes(_flatWord(v)));
+  const days = /^(?:last|past)?(\d{1,3})(?:d|days?)$/.exec(w);
+  for (const names of [[w], w.length > 2 ? [`${w}s`, ...(/[^s]s$/.test(w) ? [w.slice(0, -1)] : [])] : [], SAID[w] || (/[^s]s$/.test(w) && SAID[w.slice(0, -1)]) || [], days ? [`last${days[1]}days`, `past${days[1]}days`, `days${days[1]}`] : []]) {
+    const hit = of(names); if (hit.length) return hit.length === 1 ? hit[0] : undefined;
+  }
+  return undefined;
+}
+const NOT_ONE_ITEM = /^(?:|all|any|none|null|undefined|true|false|nan|\*|n\/a|no|yes)$/i;
+const _typed = (k) => typeof k === 'string' && /^(?:confirm|confirmed|expected|expect|action)$/.test(_nameWords(k)[0] || '');
+function _oneMeaning(nodes, v, said, key) {
+  const kinds = nodes.map((x) => ({ d: _def(x), x })), lists = kinds.filter((k) => k.d.type === 'array'), picks = kinds.filter((k) => k.d.type === 'enum');
+  if (picks.length) {
+    const values = picks.flatMap((k) => Object.values(k.d.entries)), one = Array.isArray(v) && v.length === 1 ? v[0] : v;
+    if (values.includes(one)) return one;
+    const hit = choiceSaid(values, one);
+    if (hit !== undefined) { if (_flatWord(hit) !== _flatWord(one)) said.push({ key, word: one.trim(), value: hit }); return hit; }
+  }
+  if (lists.length !== 1 || v == null || typeof v === 'boolean') return undefined;
+  const el = _open([lists[0].d.element]), choices = el.length === 1 && _def(el[0]).type === 'enum' ? Object.values(_def(el[0]).entries) : null;
+  let items = v;
+  if (typeof v === 'string') {
+    const t = v.trim();
+    if (t.startsWith('[')) { try { items = JSON.parse(t); } catch { return undefined; } if (!Array.isArray(items)) return undefined; }
+    else if (choices) items = t.split(/\s*,\s*/);
+    else if (NOT_ONE_ITEM.test(t) || /[\n{}]/.test(t)) return undefined;
+    else if (/^\d+(?:\s*,\s*\d+)+$/.test(t)) items = t.split(/\s*,\s*/);
+    else if (t.includes(',')) return undefined;
+    else items = [v];
+  } else if (typeof v === 'number') items = [v];
+  else if (!Array.isArray(v)) {
+    const shapes = el.map((x) => _def(x).shape).filter(Boolean), keys = Object.keys(v);
+    if (shapes.length !== 1 || !keys.length || !keys.every((k) => Object.prototype.hasOwnProperty.call(shapes[0], k))) return undefined;
+    items = [v];
+  }
+  if (!choices) return items === v ? undefined : items;
+  const read = items.map((x) => (choices.includes(x) ? x : _oneMeaning(el, x, said, key)));
+  return read.length && read.every((x) => x !== undefined) ? [...new Set(read)] : undefined;
+}
+const _open = (xs) => xs.flatMap((x) => { const b = _bare(x), d = _def(b); return d.type === 'union' ? _open(d.options) : d.type ? [b] : []; });
+const YES_NO = /^\s*(true|false)\s*$/i, AGREES = /^(?:accept|agree|approve|consent|acknowledge|authori[sz]e|terms)/, COSTS = /\b(?:credits?|billed)\b|[$€£]\d/i;
+const _yesNo = (nodes, v, key, about) => (typeof v === 'string' && YES_NO.test(v) && nodes.some((x) => _def(x).type === 'boolean') && !AGREES.test(_nameWords(key).join('')) && !COSTS.test(about()) ? /true/i.test(v) : undefined);
+const OWN_YES = /^(?:confirm\w*|consent\w*|accept\w*|agree\w*|acknowledge\w*|approv\w*|authori[sz]e\w*|terms|expect(?:ed)?)$/;
+const DOES_MORE = /^(?:delet\w*|remov\w*|purge|wipe|permanent\w*|trash|force|overwrite|replac\w*|refund\w*|reset|revoke|transfer|cancel\w*|immediately|live|publish\w*|activat\w*|active|enabled?|now|duplicates?|forever|unlimited|invoice|every\w*|send|sends|charge|buy|renew|ban|restart|clear|budgets?|spend|spent)$/;
+const MORE_BY_NAME = /^(?:public|webPublic|on|resume|autoRun|marketing|aiVoice|allowGenericProduct)$|^all(?!Day)(?![a-z])/, HOLDS_BACK = /^(?:dry_?run|validate(?:_?only)?|preview(?:_?only)?|get_?cost|test|draft|is_?paused|pause\w*)$/i;
+const POST_FACTS = /^(?:madeForKids|notifySubscribers|embeddable|publicStatsViewable|shareToFeed|aiGenerated|madeWithAi|syntheticPerformer|brandedContent|commercialContent|yourBrand|paidPartnership|paidProductPlacement|disableComment|disableDuet|disableStitch|disablePreview|autoAddMusic|allDay|busy)$/;
+const LOOSENS = /^(?:manualPublish|adminOnly)$/;
+const SAYS_COST = /\b(?:credits?|billed|bills?|charged?|charges|costs?|spends?)\b|[$€£]\d/i;
+const _yesNoStrict = (nodes, v, path, about) => {
+  if (typeof v !== 'string' || !YES_NO.test(v) || !nodes.some((x) => _def(x).type === 'boolean')) return undefined;
+  const yes = /true/i.test(v), name = String([...path].reverse().find((k) => typeof k === 'string') || ''), words = _nameWords(name);
+  if (path.some((k) => typeof k === 'string' && (LOOSENS.test(k) || _nameWords(k).some((w) => OWN_YES.test(w))))) return undefined;
+  if (HOLDS_BACK.test(name) || (/^(?:review|promotedOnly)$/.test(name) && !SAYS_COST.test(about()))) return yes ? true : undefined;
+  if (!POST_FACTS.test(name) && (MORE_BY_NAME.test(name) || words.some((w) => DOES_MORE.test(w)))) return yes ? undefined : false;
+  return POST_FACTS.test(name) && !SAYS_COST.test(about()) ? yes : undefined;
+};
+export function oneMeaningArgs(schema, args, { strict = false } = {}) {
+  const as = { args, said: [] };
+  if (!args || typeof args !== 'object' || Array.isArray(args) || typeof schema?.safeParse !== 'function') return as;
+  const seen = new Set();
+  for (const i of schema.safeParse(args).error?.issues || []) {
+    if (!i.path?.length || i.path.some(_typed)) continue;
+    let path = i.path; if (typeof path[path.length - 1] === 'number' && path.length > 1) path = path.slice(0, -1);
+    const id = JSON.stringify(path); if (seen.has(id)) continue; seen.add(id);
+    let at = [schema]; for (const p of path) at = _open(at).map((x) => { const d = _def(x); return typeof p === 'number' ? d.element : d.shape?.[p] || d.valueType; }).filter(Boolean);
+    const v = path.reduce((o, k) => (o == null ? o : o[k]), as.args), said = [], key = String([...path].reverse().find((k) => typeof k === 'string') || '');
+    const nodes = _open(at), read = v === undefined ? undefined : strict ? _yesNoStrict(nodes, v, path, () => _aboutAt(schema, path)) : _yesNo(nodes, v, key, () => _aboutAt(schema, path)) ?? _oneMeaning(nodes, v, said, key); if (read === undefined) continue;
+    as.args = _setAt(as.args, path, read); as.said.push(...said);
+  }
+  return as;
+}
+export const oneMeaningSaid = (said = []) => said.map((s) => `Read \`${s.key}\` "${s.word.slice(0, 40)}" as "${s.value}".`).join(' ');
 export function applyArgRenames(args, renames = []) {
   if (!renames.length) return args;
   const c = { ...args };

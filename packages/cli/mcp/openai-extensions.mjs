@@ -295,6 +295,11 @@ dl.sum img{width:40px;height:40px;object-fit:cover;border-radius:8px;vertical-al
 .notice{display:flex;gap:7px;align-items:flex-start;font-size:12px;color:var(--muted);text-align:left}
 .notice .ni{flex:none;width:15px;height:15px;border-radius:999px;border:1px solid currentColor;font-size:9px;line-height:13px;text-align:center;font-weight:700;font-style:normal;margin-top:1px}
 body.modal-open main{min-height:300px}
+body.full{padding:var(--sa-t,0px) var(--sa-r,0px) var(--sa-b,0px) var(--sa-l,0px)}
+body.full .modal{padding:calc(16px + var(--sa-t,0px)) calc(16px + var(--sa-r,0px)) calc(16px + var(--sa-b,0px)) calc(16px + var(--sa-l,0px))}
+body.full .toast{bottom:calc(14px + var(--sa-b,0px))}
+.modal.at{align-items:flex-start;padding-top:0;padding-bottom:0}
+.schedt{position:relative;display:flex;align-items:center;gap:10px}.aim{position:absolute;left:0;top:-72px;width:1px;height:130px;pointer-events:none}.schedt img,.schedt .ph{flex:none;width:52px;height:52px;border-radius:8px;object-fit:cover;background:var(--card2)}
 main.home{max-width:1180px;margin:0 auto;padding:0 16px 28px}
 .hx{position:relative;max-width:760px;margin:0 auto;padding:34px 0 4px;text-align:center}
 .hx:before{content:"";position:absolute;left:50%;top:-30px;width:min(760px,100%);height:300px;transform:translateX(-50%);background:radial-gradient(closest-side at 40% 50%,color-mix(in oklab,var(--cta) 15%,transparent),transparent 72%),radial-gradient(closest-side at 68% 58%,color-mix(in oklab,#0297DE 9%,transparent),transparent 72%);pointer-events:none;z-index:0}
@@ -397,7 +402,7 @@ body.dashing main{padding:8px 12px 14px}
 .chips .chip[aria-pressed=true]{color:var(--fg);background:var(--card2);box-shadow:inset 0 0 0 1px var(--ring)}
 .chips .chip svg{width:14px;height:14px}
 .sd{display:inline-block;width:7px;height:7px;border-radius:99px;flex:none;background:var(--muted)}
-.s-scheduled .sd,.sd.s-scheduled{background:transparent;box-shadow:inset 0 0 0 1.5px var(--muted)}
+.s-scheduled .sd,.sd.s-scheduled,.s-held .sd,.sd.s-held,.s-moved .sd,.sd.s-moved{background:transparent;box-shadow:inset 0 0 0 1.5px var(--muted)}
 .s-published .sd,.sd.s-published{background:var(--ok)}
 .s-failed .sd,.sd.s-failed{background:var(--danger)}
 .s-partial .sd,.sd.s-partial,.s-waiting .sd,.sd.s-waiting{background:var(--warn)}
@@ -415,13 +420,13 @@ body.dashing main{padding:8px 12px 14px}
 .cp.ro{cursor:var(--cur)}
 .cp:hover{box-shadow:0 0 0 1px var(--ring)}
 .cp.open{box-shadow:0 0 0 2px var(--accent)}
-.cpt{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600}
-.cpt .vt{margin-left:auto;color:var(--muted);display:inline-flex}.cpt .vt svg{width:11px;height:11px}
-.cpi{display:block;border-radius:6px;overflow:hidden;background:var(--card2);aspect-ratio:16/10}
-.cpi img{width:100%;height:100%;object-fit:cover;display:block}
-.cpn{font-size:11.5px;color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cpt{display:flex;align-items:center;gap:5px;font-size:12px;font-weight:600;white-space:nowrap}
+.cpi{display:block;position:relative;border-radius:6px;overflow:hidden;background:var(--card2);aspect-ratio:1/1;max-height:150px}
+.cpi img{width:100%;height:100%;object-fit:contain;display:block}
+.cpi .vt{position:absolute;right:4px;bottom:4px;width:18px;height:18px;border-radius:99px;background:rgba(0,0,0,.6);color:#fff;display:inline-flex;align-items:center;justify-content:center}.cpi .vt svg{width:10px;height:10px}
+.cpn{font-size:11.5px;color:var(--fg);line-height:1.35;overflow-wrap:break-word}
 .cpc{font-size:11.5px;color:var(--muted);line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.cpa{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cpa{font-size:11px;color:var(--muted);line-height:1.35;overflow-wrap:anywhere}
 .s-failed.cp,.s-partial.cp{box-shadow:0 0 0 1px color-mix(in oklab,var(--danger) 40%,var(--line))}
 .ad-day{display:flex;flex-direction:column;gap:6px}
 .adh{font-size:12.5px;font-weight:600;color:var(--muted);display:flex;align-items:center;gap:6px;padding:4px 2px 0}
@@ -430,10 +435,10 @@ body.dashing main{padding:8px 12px 14px}
 .ar{display:flex;align-items:center;gap:10px;width:100%;min-width:0;text-align:left;border:0;border-radius:10px;background:var(--card);box-shadow:inset 0 0 0 1px var(--line);padding:8px 10px 8px 8px;color:var(--fg)}
 .ar:hover{box-shadow:inset 0 0 0 1px var(--ring)}
 .ari{flex:none;width:48px;height:48px;border-radius:8px;overflow:hidden;background:var(--card2);display:inline-flex;align-items:center;justify-content:center;color:var(--muted)}
-.ari img{width:100%;height:100%;object-fit:cover;display:block}.ari svg{width:18px;height:18px}
+.ari img{width:100%;height:100%;object-fit:contain;display:block}.ari svg{width:18px;height:18px}
 .art{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
-.arh{display:flex;align-items:center;gap:6px;font-size:13px;min-width:0}
-.arh b{font-weight:600;flex:none}.arh span{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.arh{display:flex;align-items:baseline;gap:6px;font-size:13px;min-width:0}
+.arh b{font-weight:600;flex:none}.arh span{color:var(--muted);min-width:0;overflow-wrap:break-word}
 .arc{font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ara{font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ar .chev{color:var(--muted);display:inline-flex;flex:none}.ar .chev svg{width:16px;height:16px}
@@ -452,9 +457,11 @@ body.dashing main{padding:8px 12px 14px}
 .mc .dn{font-size:12px;font-weight:600;min-width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center;border-radius:99px;align-self:flex-start}
 .mc.today .dn{background:var(--accent);color:#fff}
 .mc.today{box-shadow:inset 0 0 0 1px color-mix(in oklab,var(--accent) 45%,var(--line))}
-.mi{display:flex;align-items:center;gap:5px;width:100%;min-width:0;border:0;background:transparent;border-radius:5px;padding:1px 3px;font-size:11px;text-align:left;color:var(--fg);cursor:var(--cur)}
+.mc.wait{background:var(--card2);animation:calwait 1.2s ease-in-out infinite alternate}@keyframes calwait{to{opacity:.55}}@media (prefers-reduced-motion:reduce){.mc.wait{animation:none}}
+.mc.unread{background:transparent;box-shadow:none;outline:1px dashed var(--line);outline-offset:-1px}
+.mi{display:flex;align-items:baseline;gap:5px;width:100%;min-width:0;border:0;background:transparent;border-radius:5px;padding:1px 3px;font-size:11px;text-align:left;color:var(--fg);cursor:var(--cur)}
 .mi:hover{background:var(--card2)}
-.mi span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mi span{min-width:0;line-height:1.35;overflow-wrap:break-word}.mi b{font-weight:600;white-space:nowrap}
 .mc .more{font-size:11px;color:var(--muted);padding:0 3px}
 .mg.small .mc{min-height:48px;align-items:center;padding:4px 2px}
 .mg.small .mc .dn{align-self:center}
@@ -482,6 +489,7 @@ body.dashing main{padding:8px 12px 14px}
 .chl .cl b{font-size:13px;font-weight:600}
 .chl .co{display:inline-flex;align-items:center;gap:10px;font-size:12.5px}
 .chl .ok{color:var(--ok);font-weight:600}.chl .bad{color:var(--danger);font-weight:600}
+.chl .wh{flex-basis:100%;font-size:12px;color:var(--muted)}
 .chl .err{flex-basis:100%;font-size:12px;color:var(--muted);overflow-wrap:anywhere}
 .lnk{border:0;background:transparent;color:var(--accent-ink);padding:0;font-weight:500;font-size:12.5px;text-decoration:underline;text-underline-offset:2px}
 .lnk.more{align-self:flex-start;margin-top:6px}
@@ -605,7 +613,7 @@ const APP_SCRIPT = String.raw`<script>
     setup: { step: 'brand', mode: 'website', editing: false, drafting: false, draft: null, watch: null, watchUntil: 0, watchTimer: null },
     concepts: { open: null, sent: {}, opts: {}, starting: null, err: null },
     sched: null, started: [], noticesSaid: "[]", badImg: [],
-    cal: { mode: 'week', anchor: null, ch: '', day: null, open: null, full: {}, drag: null, draftAt: '', loading: false, tried: '' },
+    cal: { mode: 'week', anchor: null, ch: '', day: null, open: null, full: {}, drag: null, draftAt: '', loading: false, tried: '', rich: null, grid: null, err: null, again: false, touched: false, late: {} },
     ads: { days: 7, all: false, list: [], loading: {}, tried: {}, err: {} }, dashNote: ''
   };
   var pending = {}; var nextId = 1;
@@ -667,6 +675,10 @@ const APP_SCRIPT = String.raw`<script>
     var vars = ctx.styles && ctx.styles.variables;
     if (vars) for (var name in vars) { if (vars[name] != null) root.style.setProperty(name, vars[name]); }
     if (ctx['openai/interactionCursor']) root.style.setProperty('--cursor-interaction', ctx['openai/interactionCursor'] === 'default' ? 'default' : 'pointer');
+    var full = !!state.host.displayMode && state.host.displayMode !== 'inline'; var sa = state.host.safeAreaInsets || {};
+    document.body.classList.toggle('full', full);
+    [['t', 'top'], ['r', 'right'], ['b', 'bottom'], ['l', 'left']].forEach(function(x){ var px = full ? Math.max(0, Math.min(600, +sa[x[1]] || 0)) : 0; root.style.setProperty('--sa-' + x[0], px + 'px'); });
+    root.style.scrollPaddingBottom = 'var(--sa-b)'; root.style.scrollPaddingTop = 'var(--sa-t)';
     var modes = state.host.availableDisplayModes || [];
     $('expand').hidden = !(state.host.displayMode === 'inline' && modes.indexOf('fullscreen') >= 0);
     var ex2 = $('expand2'); if (ex2) ex2.hidden = $('expand').hidden;
@@ -692,6 +704,7 @@ const APP_SCRIPT = String.raw`<script>
   }
   function takeResult(sc){
     state.data = sc;
+    if (sc.cal) { state.cal[sc.cal.grid ? 'grid' : 'rich'] = calAdd(calStore(), sc.cal); delete sc.cal; }
     if (sc.view && !state.routed) state.view = sc.view;
     state.surface = sc.surface || (CARD_VIEWS.indexOf(state.view) >= 0 ? 'card' : 'panel');
     if (sc.view === 'create' && sc.brief) { if (sc.brief.format) state.brief.format = sc.brief.format; if (sc.brief.product) state.brief.product = sc.brief.product; if (state.brief.format === 'video' && state.brief.aspect === '1:1') state.brief.aspect = '9:16'; }
@@ -699,7 +712,7 @@ const APP_SCRIPT = String.raw`<script>
     if (sc.calInit) { state.cal.mode = sc.calInit.mode === 'month' ? 'month' : 'week'; var ad0 = fromYmd(sc.calInit.date); if (ad0) state.cal.anchor = ad0.getTime(); state.cal.ch = sc.calInit.channel || ''; }
     if (sc.adsInit && ADS_DAYS.indexOf(+sc.adsInit.days) >= 0) state.ads.days = +sc.adsInit.days;
     render(); schedulePoll();
-    if (state.view === 'calendar' && sc.cal) syncCalContext();
+    if (state.view === 'calendar' && calHas()) syncCalContext();
   }
 
   function load(sections, extra){
@@ -722,7 +735,7 @@ const APP_SCRIPT = String.raw`<script>
     return rpc('tools/call', { name: TOOL.data, arguments: args }, ms).then(function(r){
       if (r && r.isError) throw new Error(textOf(r) || 'Could not load this right now.');
       var sc = r && r.structuredContent;
-      if (sc && (!accept || accept())) mergeData(sc, sections);
+      if (sc && (!accept || accept(sc))) mergeData(sc, sections);
     });
   }
   function mergeData(sc, sections){
@@ -796,18 +809,35 @@ const APP_SCRIPT = String.raw`<script>
   }
   function openLink(url){ if (state.caps && state.caps.openLinks) return rpc('ui/open-link', { url: url }).catch(function(){}); toast('Open ' + url); return Promise.resolve(); }
   var toastTimer = null;
-  function toast(t){ var el = $('toast'); el.textContent = t; el.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(function(){ el.hidden = true; }, 3200); }
+  function toast(t){
+    var el = $('toast'); el.textContent = t; el.hidden = false;
+    var inl = press && (!state.host.displayMode || state.host.displayMode === 'inline');
+    el.style.bottom = inl ? 'auto' : ''; el.style.top = inl ? Math.max(8, Math.min(window.innerHeight - 44, press.top - 4)) + 'px' : '';
+    clearTimeout(toastTimer); toastTimer = setTimeout(function(){ el.hidden = true; }, 3200);
+  }
   var modalResolve = null;
   function showModal(o){
     var el = $('modal');
     el.innerHTML = '<div class="mbox" role="dialog" aria-modal="true"><h4>' + esc(o.title) + '</h4><p>' + esc(o.body).replace(/\n/g, '<br>') + '</p><div class="row">'
       + (o.cancel ? '<button class="btn" data-act="m-cancel">' + esc(o.cancel) + '</button>' : '')
       + '<button class="btn ' + (o.danger ? 'danger' : 'primary') + '" data-act="m-ok">' + esc(o.ok || 'OK') + '</button></div></div>';
-    el.hidden = false; document.body.classList.add('modal-open'); reportSize();
-    var b = el.querySelector('[data-act=m-ok]'); if (b) b.focus();
+    el.hidden = false; document.body.classList.add('modal-open'); reportSize(); placeModal();
+    var b = el.querySelector('[data-act=m-ok]'); if (b) b.focus({ preventScroll: true });
     return new Promise(function(res){ modalResolve = res; });
   }
-  function closeModal(v){ var el = $('modal'); el.hidden = true; el.innerHTML = ''; document.body.classList.remove('modal-open'); if (modalResolve) { var r = modalResolve; modalResolve = null; r(v); } reportSize(); }
+  var press = null, seen = null, seeing = null, pulled = false;
+  function placeModal(){
+    var el = $('modal'), box = el.firstChild; if (el.hidden || !box) return;
+    var inl = !state.host.displayMode || state.host.displayMode === 'inline'; el.classList.toggle('at', inl); box.style.marginTop = '';
+    if (!inl) return;
+    if (!seeing && window.IntersectionObserver) { seeing = new IntersectionObserver(function(es){ var q = es[es.length - 1].intersectionRect; if (q.height > 0) { seen = { top: q.top, bottom: q.bottom }; placeModal(); } }); seeing.observe(el); }
+    var h = box.offsetHeight, H = window.innerHeight, v = seen || { top: 0, bottom: H };
+    var top = v.top + (v.top > 0 ? 60 : 12), end = v.bottom - 12;
+    var y = press ? press.top - 12 - h : (v.top + v.bottom - h) / 2;
+    box.style.marginTop = Math.round(Math.max(0, Math.min(H - h, Math.max(top, Math.min(y, end - h))))) + 'px';
+    if (seen && !pulled && end - top < h) { pulled = true; box.scrollIntoView({ block: 'center' }); seeing.disconnect(); seeing = null; setTimeout(placeModal, 60); }
+  }
+  function closeModal(v){ var el = $('modal'); if (seeing) { seeing.disconnect(); seeing = null; } seen = null; pulled = false; el.hidden = true; el.innerHTML = ''; document.body.classList.remove('modal-open'); if (modalResolve) { var r = modalResolve; modalResolve = null; r(v); } reportSize(); }
 
   function setView(v, quiet){
     if (PANEL_VIEWS.indexOf(v) < 0 && CARD_VIEWS.indexOf(v) < 0) return;
@@ -851,6 +881,7 @@ const APP_SCRIPT = String.raw`<script>
   }
   function detailHtml(f){
     var sel = state.selected.indexOf(f.url) >= 0;
+    if (state.sched && state.sched.url === f.url) return '<div class="detail">' + schedHtml(f) + '</div>';
     return '<div class="detail"><div class="media">'
       + (f.kind === 'video' && f.playable ? '<video controls playsinline preload="metadata" src="' + esc(f.url) + '"' + (f.thumb ? ' poster="' + esc(f.thumb) + '"' : '') + '></video>' : (f.thumb ? '<img alt="" src="' + esc(f.thumb) + '">' : ''))
       + '</div><div class="meta">' + esc([f.label, f.model, f.age].filter(Boolean).join(' · ')) + '</div><div class="row">'
@@ -858,27 +889,39 @@ const APP_SCRIPT = String.raw`<script>
       + '<button class="btn" data-act="sched-open">Schedule</button>'
       + (state.caps && state.caps.message ? '<button class="btn" data-act="post-focus">Ask Hermoso to post it</button>' : '')
       + (state.caps && state.caps.openLinks ? '<button class="btn" data-act="open-focus">Open file</button>' : '')
-      + '</div>' + (state.sched && state.sched.url === f.url ? schedHtml(f) : '') + '</div>';
+      + '</div></div>';
   }
 
   function schedDefaultAt(){ var t = new Date(); t.setDate(t.getDate() + 1); t.setHours(9, 0, 0, 0); return localInput(t); }
   function openSched(f){
     var pr = D().prefs || {};
-    state.sched = { url: f.url, kind: f.kind, caption: f.caption || '', at: schedDefaultAt(), picked: (pr.channels || []).slice(), err: '', done: null, busy: false };
+    state.sched = { url: f.url, kind: f.kind, caption: f.caption || '', at: schedDefaultAt(), picked: (pr.channels || []).slice(), who: {}, err: '', done: null, busy: false };
     if (!('channels' in D())) load(['connectors']);
-    render();
+    render(); showTop('.schedt');
   }
+  function showTop(q){
+    var el = document.querySelector(q); if (!el) return; var go = function(){ (el.querySelector('.aim') || el).scrollIntoView({ block: 'start' }); };
+    if (!window.IntersectionObserver) return go();
+    var io = new IntersectionObserver(function(es){ io.disconnect(); var q = es[0].intersectionRect, b = el.getBoundingClientRect(); if (b.top < q.top + (q.top > 0 ? 60 : 0) || b.bottom + 60 > q.bottom) go(); }); io.observe(document.documentElement);
+  }
+  function whoOf(c){ var w = c.who || []; return w.length === 1 && w[0].v !== null ? w[0] : w.filter(function(x){ return x.v !== null && x.v === state.sched.who[c.id]; })[0] || null; }
+  function canPick(c){ return (c.who || []).filter(function(x){ return x.v !== null; }); }
+  function chanName(c){ var w = whoOf(c); return c.label + (w ? ' (' + w.name + ')' : ''); }
   function schedChannels(f){ return (D().channels || []).filter(function(c){ return f.kind === 'video' || c.id !== 'youtube'; }); }
   function schedHtml(f){
     var s = state.sched;
     if (s.done) return '<div class="confirm"><b>Scheduled</b><div class="s">' + esc(when(s.done.at) + ' to ' + s.done.labels.join(', ')) + '. You can move or cancel it in the Calendar.</div><div class="row" style="margin-top:8px"><button class="btn" data-act="tab" data-view="calendar">Open the Calendar</button><button class="btn" data-act="sched-close">Done</button></div></div>';
     var d = D();
-    var html = '<div class="confirm"><b>Schedule this ' + (f.kind === 'video' ? 'video' : 'image') + '</b>';
+    var html = '<div class="confirm"><div class="schedt"><span class="aim"></span>' + (f.thumb ? '<img alt="" src="' + esc(f.thumb) + '">' : '') + '<b>Schedule this ' + (f.kind === 'video' ? 'video' : 'image') + '</b></div>';
     if (d.notes && d.notes.connectors) html += sectionNote('connectors');
     else if (!d.channels) html += '<div class="s">Loading your channels...</div>';
     else {
       var chans = schedChannels(f);
-      html += '<div class="field"><span class="flabel">Post to</span>' + (chans.length ? '<div class="seg" role="group">' + chans.map(function(c){ return '<button data-act="sched-ch" data-v="' + esc(c.id) + '" aria-pressed="' + (s.picked.indexOf(c.id) >= 0) + '">' + esc(c.label) + '</button>'; }).join('') + '</div>' : '<div class="s">No posting channel is connected yet.</div> <button class="btn" data-act="setup" data-step="connections">Connect a channel</button>') + '</div>';
+      html += '<div class="field"><span class="flabel">Post to</span>' + (chans.length ? '<div class="seg" role="group">' + chans.map(function(c){ return '<button data-act="sched-ch" data-v="' + esc(c.id) + '" aria-pressed="' + (s.picked.indexOf(c.id) >= 0) + '">' + esc((c.who || []).length > 1 ? c.label : chanName(c)) + '</button>'; }).join('') + '</div>' : '<div class="s">No posting channel is connected yet.</div> <button class="btn" data-act="setup" data-step="connections">Connect a channel</button>') + '</div>';
+      chans.forEach(function(c){
+        if ((c.who || []).length < 2 || s.picked.indexOf(c.id) < 0 || !canPick(c).length) return;
+        html += '<div class="field"><span class="flabel">' + esc(c.label) + ' posts as</span><div class="seg" role="group">' + canPick(c).map(function(w){ return '<button data-act="sched-who" data-c="' + esc(c.id) + '" data-v="' + esc(w.v) + '" aria-pressed="' + (s.who[c.id] === w.v) + '">' + esc(w.name) + '</button>'; }).join('') + '</div>' + (canPick(c).length < c.who.length ? '<div class="s">Not every account is listed here. For another one, ask in the chat.</div>' : '') + '</div>';
+      });
       html += '<div class="field"><label for="schedAt">When</label><input type="datetime-local" id="schedAt" value="' + esc(s.at) + '"><div class="s">' + esc(tz() || 'Your time zone') + '</div></div>';
       html += '<div class="field"><label for="schedCaption">Caption</label><textarea id="schedCaption" rows="3" placeholder="What the post says">' + esc(s.caption) + '</textarea></div>';
     }
@@ -890,14 +933,17 @@ const APP_SCRIPT = String.raw`<script>
     var f = focused(); var s = state.sched; if (!f || !s || s.busy) return;
     var chans = schedChannels(f).filter(function(c){ return s.picked.indexOf(c.id) >= 0; });
     if (!chans.length) { s.err = 'Pick at least one channel.'; return render(); }
+    var noWho = chans.filter(function(c){ return (c.who || []).length && !whoOf(c); })[0]; if (noWho) { s.err = canPick(noWho).length ? 'Pick who posts on ' + noWho.label + '.' : (noWho.who.some(function(x){ return x.name; }) ? 'Two accounts on ' + noWho.label + ' look the same here.' : 'The accounts on ' + noWho.label + ' cannot be listed here.') + ' Ask in the chat to schedule it, and say which one.'; return render(); }
     var t = new Date(s.at);
     if (isNaN(t) || t.getTime() < Date.now() + 120000) { s.err = 'Pick a time in the future.'; return render(); }
     s.err = '';
-    var labels = chans.map(function(c){ return c.label; });
-    showModal({ title: 'Schedule this post?', body: 'It goes live publicly on ' + labels.join(', ') + '\non ' + when(t) + (tz() ? ' (' + tz() + ')' : '') + '.\nYou can move or cancel it in the Calendar until then.', ok: 'Schedule post', cancel: 'Not yet' }).then(function(yes){
+    var labels = chans.map(chanName);
+    showModal({ title: 'Schedule this post?', body: (String(s.caption).trim() ? '' : 'The caption is empty: only the ' + (f.kind === 'video' ? 'video' : 'picture') + ' is posted.\n') + 'It goes live publicly on ' + labels.join(', ') + '\non ' + when(t) + (tz() ? ' (' + tz() + ')' : '') + '.\nYou can move or cancel it in the Calendar until then.', ok: 'Schedule post', cancel: 'Not yet' }).then(function(yes){
       if (!yes) return render();
       s.busy = true; render();
       var args = { channels: chans.map(function(c){ return c.id; }), at: t.toISOString(), message: s.caption };
+      chans.forEach(function(c){ var w = whoOf(c); if (w && w.v) (args.as = args.as || {})[c.id] = w.v; });
+      if (args.as && args.as.facebook && !args.as.instagram && chans.some(function(c){ return c.id === 'instagram'; }) && chans.filter(function(c){ return c.id === 'facebook'; })[0].who.length === 1) delete args.as.facebook;
       if (f.kind === 'video') args.videoUrl = f.url; else args.imageUrl = f.url;
       callTool(TOOL.schedule, args, 120000).then(function(){ s.busy = false; s.done = { at: t, labels: labels }; toast('Scheduled for ' + when(t)); return load(['calendar']); })
         .catch(function(e){ s.busy = false; s.err = String(e && e.message || e); render(); });
@@ -1090,16 +1136,18 @@ const APP_SCRIPT = String.raw`<script>
   function localInput(t){ var p = function(n){ return (n < 10 ? '0' : '') + n; }; return t.getFullYear() + '-' + p(t.getMonth() + 1) + '-' + p(t.getDate()) + 'T' + p(t.getHours()) + ':' + p(t.getMinutes()); }
   function loc(){ return state.host.locale || undefined; }
   function narrow(){ return (window.innerWidth || 1100) < 640; }
+  function calList(){ return (window.innerWidth || 1100) < 680; }
   function fmtMoney(v, cur){
     if (v == null || !isFinite(v)) return '';
     try { if (cur) return new Intl.NumberFormat(loc(), { style: 'currency', currency: cur, maximumFractionDigits: Math.abs(v) >= 1000 ? 0 : 2 }).format(v); } catch (e) {}
     try { return new Intl.NumberFormat(loc(), { maximumFractionDigits: 2, minimumFractionDigits: 2 }).format(v) + (cur ? ' ' + cur : ''); } catch (e) { return String(v); }
   }
   function fmtCount(v){ if (v == null || !isFinite(v)) return ''; try { return new Intl.NumberFormat(loc(), { maximumFractionDigits: v % 1 ? 1 : 0 }).format(v); } catch (e) { return String(v); } }
+  function plainTimes(s){ return String(s || '').replace(/\d{4}-\d\d-\d\dT\d\d:\d\d(?::\d\d(?:\.\d+)?)?Z/g, function(m){ return when(m) || m; }); }
   function errText(e){ return String(e && e.message || e || '').replace(/^(Error:\s*)+/, '').trim() || 'That did not work.'; }
   function skel(n, cls){ var h = ''; for (var i = 0; i < n; i++) h += '<div class="skel ' + (cls || '') + '"></div>'; return h; }
 
-  var CAL_TEXT = { scheduled: 'Scheduled', waiting: 'Needs attention', posting: 'Posting now', published: 'Published', partial: 'Partly published', failed: 'Failed', cancelled: 'Cancelled' };
+  var CAL_TEXT = { scheduled: 'Scheduled', waiting: 'Needs attention', held: 'Waiting', moved: 'In its own post', posting: 'Posting now', published: 'Published', partial: 'Partly published', failed: 'Failed', cancelled: 'Cancelled' };
   function weekStart(){
     var l = loc() || navigator.language || 'en-US';
     try { var L = new Intl.Locale(l); var wi = (typeof L.getWeekInfo === 'function' && L.getWeekInfo()) || L.weekInfo; if (wi && wi.firstDay) return wi.firstDay % 7; } catch (e) {}
@@ -1121,25 +1169,89 @@ const APP_SCRIPT = String.raw`<script>
     return out;
   }
   function calSpan(ds){ return { from: ds[0].getTime(), to: addDays(ds[ds.length - 1], 1).getTime() - 1 }; }
-  function calCovered(){ var c = D().cal; if (!c || !c.from || !c.to) return false; var sp = calSpan(calDays()); return Date.parse(c.from) <= sp.from && Date.parse(c.to) >= sp.to; }
+  function calStore(){ return { posts: [], spans: [], notes: [], labels: {}, born: Date.now() }; }
+  function calAdd(st, c){
+    var at = {}; var k; st.posts.forEach(function(p, i){ at[p.id] = i; });
+    (c.posts || []).forEach(function(p){ if (at[p.id] == null) { at[p.id] = st.posts.length; st.posts.push(p); } else st.posts[at[p.id]] = p; });
+    for (k in (c.labels || {})) st.labels[k] = c.labels[k];
+    var f = Date.parse(c.from), t = Date.parse(c.to); if (f <= t) st.spans.push([f, t]);
+    if (c.note) st.notes.push([f, t, c.note]);
+    return st;
+  }
+  function calGap(stores, f, t){
+    var sp = []; stores.forEach(function(x){ if (x) sp = sp.concat(x.spans); });
+    sp.sort(function(a, b){ return a[0] - b[0]; });
+    for (var i = 0; i < sp.length && f <= t; i++) { if (sp[i][1] < f) continue; if (sp[i][0] > f) return [f, Math.min(t, sp[i][0] - 1)]; f = sp[i][1] + 1; }
+    return f <= t ? [f, t] : null;
+  }
+  function calHas(){ return !!(state.cal.rich || state.cal.grid); }
+  function calUses(){ return state.cal.mode === 'month' ? [state.cal.grid, state.cal.rich] : [state.cal.rich]; }
+  function calCovered(){ var sp = calSpan(calDays()); return !calGap(calUses(), sp.from, sp.to); }
+  function calNote(){ var n = '', sp = calSpan(calDays()); calUses().forEach(function(x){ if (x) x.notes.forEach(function(q){ if (q[0] <= sp.to && q[1] >= sp.from) n = q[2]; }); }); return n; }
+  function dayRead(day){ return !calGap([state.cal.rich, state.cal.grid], day.getTime(), addDays(day, 1).getTime() - 1); }
+  function calKey(){ var q = calSpan(calDays()); return state.cal.mode + '|' + q.from + '|' + q.to; }
+  function calAsk(into, f, t, grid){
+    var got = null;
+    return fetchSections(['calendar'], { from: new Date(f).toISOString(), to: new Date(t).toISOString(), grid: !!grid }, 45000, function(sc){
+      if (sc.notes && sc.notes.calendar) throw new Error(sc.notes.calendar);
+      got = sc.cal; delete sc.cal; return true;
+    }).then(function(){
+      var a = got && Date.parse(got.from), b = got && Date.parse(got.to);
+      if (!got || !(a <= b) || b < f || a > t) throw new Error('Some posts did not arrive.');
+      calAdd(into, got);
+    });
+  }
+  function calWeeks(ds){
+    var w = []; for (var i = 0; i < ds.length; i += 7) w.push([ds[i].getTime(), addDays(ds[Math.min(i + 6, ds.length - 1)], 1).getTime() - 1]);
+    var n = Date.now(), k = 0; w.forEach(function(x, j){ if (x[0] <= n && x[1] >= n) k = j; });
+    return w.slice(k).concat(w.slice(0, k).reverse());
+  }
   function ensureCal(force){
-    if (state.cal.loading) return;
-    var sp = calSpan(calDays());
-    state.cal.loading = true; state.cal.tried = sp.from + '|' + sp.to;
-    var want = state.cal.tried;
-    fetchSections(['calendar'], { from: new Date(sp.from).toISOString(), to: new Date(sp.to).toISOString() }, 45000, function(){ return true; })
-      .catch(function(e){ state.loadError = String(e && e.message || e); })
-      .then(function(){ state.cal.loading = false; render(); syncCalContext(); var q = calSpan(calDays()); if (want !== q.from + '|' + q.to && !calCovered()) ensureCal(true); });
+    if (state.cal.loading) { if (force) { state.cal.again = true; render(); } return; }
+    var want = calKey(); var whole = false; var grid = state.cal.mode === 'month'; var weeks = calWeeks(calDays()); var name = grid ? 'grid' : 'rich';
+    var keep = force && calCovered(); var st = force || !state.cal[name] ? calStore() : state.cal[name];
+    var show = function(){ if (state.cal[name] === st) return; state.cal[name] = st; if (force) { state.cal[grid ? 'rich' : 'grid'] = null; state.cal.dayTried = ''; } };
+    state.cal.loading = true; state.cal.tried = want; state.cal.err = null;
+    var next = function(n){
+      if (calKey() !== want) return;
+      var gap = null; for (var i = 0; i < weeks.length && !gap; i++) gap = calGap(force || !grid ? [st] : [st, state.cal.rich], weeks[i][0], weeks[i][1]);
+      if (!gap) { show(); whole = true; return; }
+      if (n > 80) throw new Error('Some posts did not arrive.');
+      return calAsk(st, gap[0], gap[1], grid).then(function(){ if (!keep) { show(); render(); } return next(n + 1); });
+    };
+    Promise.resolve(1).then(next)
+      .catch(function(e){ state.cal.err = { key: want, text: errText(e) }; })
+      .then(function(){
+        var redo = state.cal.again || (force && !whole && want !== calKey()); state.cal.loading = false; state.cal.again = false;
+        if (redo) return ensureCal(true);
+        render(); syncCalContext(); if (want !== calKey() && !calCovered()) ensureCal();
+      });
     render();
   }
-  function calPosts(){ var c = D().cal; var ch = state.cal.ch; return ((c && c.posts) || []).filter(function(p){ return p.at && (!ch || (p.channels || []).indexOf(ch) >= 0); }); }
+  function ensureDay(k){
+    var day = fromYmd(k); var c = state.cal; if (!day || c.dayBusy) return;
+    var f = day.getTime(), t = addDays(day, 1).getTime() - 1; var st = c.rich || (c.rich = calStore());
+    c.dayBusy = k; c.dayTried = k; c.dayErr = '';
+    var next = function(n){ var gap = calGap([st], f, t); if (!gap) return; if (n > 20) throw new Error('Some posts did not arrive.'); return calAsk(st, gap[0], gap[1], false).then(function(){ return next(n + 1); }); };
+    Promise.resolve(1).then(next).catch(function(){ c.dayErr = k; }).then(function(){ c.dayBusy = ''; render(); });
+  }
+  function calMoved(){ if (!calCovered()) return; var old = calUses().some(function(x){ return x && Date.now() - x.born > 120000; }); if (old) ensureCal(true); else syncCalContext(); }
+  function calLabel(id){ var r = state.cal.rich, g = state.cal.grid; return (r && r.labels[id]) || (g && g.labels[id]) || id; }
+  function chansOf(p){ return p.chans && p.chans.length ? p.chans : (p.channels || []).map(function(id){ return { id: id, label: calLabel(id) }; }); }
+  function calAll(){
+    var seen = {}; var out = [];
+    [state.cal.rich, state.cal.grid].forEach(function(x){ if (x) x.posts.forEach(function(p){ if (!seen[p.id]) { seen[p.id] = 1; out.push(p); } }); });
+    return out;
+  }
+  function calPosts(){ var ch = state.cal.ch; return calAll().filter(function(p){ return p.at && (!ch || (p.channels || []).indexOf(ch) >= 0); }); }
   function postsOn(posts, day){ var k = ymd(day); return posts.filter(function(p){ return ymd(new Date(p.at)) === k; }).sort(function(a, b){ return new Date(a.at) - new Date(b.at); }); }
   function findPost(id){
-    var all = ((D().cal && D().cal.posts) || []).concat(D().scheduled || [], D().history || []);
+    var all = calAll().concat(D().scheduled || [], D().history || []);
     for (var i = 0; i < all.length; i++) if (all[i].id === id) return all[i];
     return null;
   }
-  function chanText(p){ return (p.chans && p.chans.length ? p.chans.map(function(h){ return h.label; }) : (p.channels || [])).join(', '); }
+  function chanText(p){ return chansOf(p).map(function(h){ return h.label; }).join(', '); }
+  function chanShort(p){ var a = chansOf(p).map(function(h){ return h.label; }); return a.length > 1 ? a[0] + ' +' + (a.length - 1) : (a[0] || ''); }
   function acctText(p){ var a = []; (p.chans || []).forEach(function(h){ if (h.account && a.indexOf(h.account) < 0) a.push(h.account); }); return a.join(', '); }
   function calTitle(ds){
     if (state.cal.mode === 'month') return when(calAnchor(), { month: 'long', year: 'numeric' });
@@ -1157,7 +1269,8 @@ const APP_SCRIPT = String.raw`<script>
   }
   function calChips(){
     var seen = {}; var list = [];
-    ((D().cal && D().cal.posts) || []).forEach(function(p){ (p.chans || []).forEach(function(h){ if (!seen[h.id]) { seen[h.id] = 1; list.push(h); } }); });
+    calAll().forEach(function(p){ chansOf(p).forEach(function(h){ if (!seen[h.id]) { seen[h.id] = 1; list.push(h); } }); });
+    list.sort(function(a, b){ return a.label < b.label ? -1 : 1; });
     if (list.length < 2 && !state.cal.ch) return '';
     return '<div class="chips" role="group" aria-label="Channel"><button class="chip" data-act="cal-ch" data-v="" aria-pressed="' + (!state.cal.ch) + '">All channels</button>'
       + list.map(function(h){ return '<button class="chip" data-act="cal-ch" data-v="' + esc(h.id) + '" aria-pressed="' + (state.cal.ch === h.id) + '">' + esc(h.label) + '</button>'; }).join('') + '</div>';
@@ -1166,8 +1279,8 @@ const APP_SCRIPT = String.raw`<script>
   function postCard(p){
     return '<button class="cp s-' + esc(p.state) + (p.editable ? '' : ' ro') + (state.cal.open === p.id ? ' open' : '') + '" data-act="cal-open" data-id="' + esc(p.id) + '"' + (p.editable ? ' draggable="true"' : '')
       + ' aria-label="' + esc(when(p.at) + ', ' + chanText(p) + ', ' + (CAL_TEXT[p.state] || '')) + '">'
-      + '<span class="cpt">' + stDot(p) + esc(when(p.at, { hour: 'numeric', minute: '2-digit' })) + (p.media === 'video' ? '<span class="vt" aria-hidden="true">' + svg('play') + '</span>' : '') + '</span>'
-      + (p.thumb ? '<span class="cpi"><img alt="" loading="lazy" src="' + esc(p.thumb) + '"></span>' : '')
+      + '<span class="cpt">' + stDot(p) + '<span>' + esc(when(p.at, { hour: 'numeric', minute: '2-digit' })) + '</span></span>'
+      + (p.thumb ? '<span class="cpi"><img alt="" loading="lazy" src="' + esc(p.thumb) + '">' + (p.media === 'video' ? '<span class="vt" aria-hidden="true">' + svg('play') + '</span>' : '') + '</span>' : '')
       + '<span class="cpn">' + esc(chanText(p)) + '</span>'
       + (p.message ? '<span class="cpc">' + esc(p.message) + '</span>' : '')
       + (acctText(p) ? '<span class="cpa">' + esc(acctText(p)) + '</span>' : '')
@@ -1190,13 +1303,13 @@ const APP_SCRIPT = String.raw`<script>
         + list.map(postCard).join('') + '</section>';
     }).join('') + '</div>';
   }
-  function agenda(ds, posts){
+  function agenda(ds, posts, sure){
     var today = ymd(new Date()); var html = '';
     ds.forEach(function(day){
       var list = postsOn(posts, day); var k = ymd(day);
-      if (!list.length && k !== today) return;
+      if (!list.length && (k !== today || !sure)) return;
       html += '<div class="ad-day' + (k === today ? ' today' : '') + '"><div class="adh">' + esc(when(day, { weekday: 'long', month: 'short', day: 'numeric' })) + (k === today ? ' <span class="pill">Today</span>' : '') + '</div>'
-        + (list.length ? '<div class="alist">' + list.map(agendaRow).join('') + '</div>' : '<div class="s pad">Nothing scheduled today.</div>') + '</div>';
+        + (list.length ? '<div class="alist">' + list.map(agendaRow).join('') + '</div>' : sure ? '<div class="s pad">Nothing scheduled today.</div>' : '') + '</div>';
     });
     return html;
   }
@@ -1205,45 +1318,57 @@ const APP_SCRIPT = String.raw`<script>
     var head = ds.slice(0, 7).map(function(d){ return '<span>' + esc(when(d, { weekday: small ? 'narrow' : 'short' })) + '</span>'; }).join('');
     return '<div class="mg' + (small ? ' small' : '') + '"><div class="mgh" aria-hidden="true">' + head + '</div><div class="mgb">' + ds.map(function(day){
       var k = ymd(day); var list = postsOn(posts, day); var past = day.getTime() < t0;
-      var cls = 'mc' + (day.getMonth() !== month ? ' out' : '') + (k === today ? ' today' : '') + (k === sel ? ' sel' : '') + (past ? ' past' : '');
+      var there = dayRead(day); if (!there) list = [];
+      var cls = 'mc' + (there ? '' : state.cal.loading ? ' wait' : ' unread') + (day.getMonth() !== month ? ' out' : '') + (k === today ? ' today' : '') + (k === sel ? ' sel' : '') + (past ? ' past' : '');
       var inner = small
         ? '<span class="dots">' + list.slice(0, 4).map(function(p){ return '<i class="sd s-' + esc(p.state) + '"></i>'; }).join('') + '</span>'
-        : list.slice(0, 3).map(function(p){ return '<button class="mi s-' + esc(p.state) + '" data-act="cal-open" data-id="' + esc(p.id) + '"' + (p.editable ? ' draggable="true"' : '') + '>' + stDot(p) + '<span>' + esc(when(p.at, { hour: 'numeric', minute: '2-digit' })) + ' ' + esc(chanText(p)) + '</span></button>'; }).join('')
+        : list.slice(0, 3).map(function(p){ return '<button class="mi s-' + esc(p.state) + '" data-act="cal-open" data-id="' + esc(p.id) + '"' + (p.editable ? ' draggable="true"' : '') + ' aria-label="' + esc(when(p.at) + ', ' + chanText(p) + ', ' + (CAL_TEXT[p.state] || '')) + '">' + stDot(p) + '<span><b>' + esc(when(p.at, { hour: 'numeric', minute: '2-digit' })) + '</b> ' + esc(chanShort(p)) + '</span></button>'; }).join('')
           + (list.length > 3 ? '<span class="more">+' + (list.length - 3) + ' more</span>' : '');
-      return '<div class="' + cls + '" data-act="cal-day" data-v="' + k + '" data-date="' + k + '"' + (past ? '' : ' data-drop="1"') + ' role="button" tabindex="0" aria-label="' + esc(when(day, { weekday: 'long', month: 'long', day: 'numeric' }) + (list.length ? ', ' + list.length + ' post' + (list.length === 1 ? '' : 's') : '')) + '">'
+      return '<div class="' + cls + '" data-act="cal-day" data-v="' + k + '" data-date="' + k + '"' + (past ? '' : ' data-drop="1"') + ' role="button" tabindex="0" aria-label="' + esc(when(day, { weekday: 'long', month: 'long', day: 'numeric' }) + (!there ? (state.cal.loading ? ', loading' : ', not loaded') : list.length ? ', ' + list.length + ' post' + (list.length === 1 ? '' : 's') : '')) + '">'
         + '<span class="dn">' + day.getDate() + '</span>' + inner + '</div>';
     }).join('') + '</div></div>';
   }
-  function dayList(posts){
+  function dayList(posts, sure){
     var k = state.cal.day; var day = fromYmd(k); if (!day) return '';
-    var list = postsOn(posts, day);
+    var list = postsOn(posts, day); var c = state.cal;
+    var full = !calGap([c.rich], day.getTime(), addDays(day, 1).getTime() - 1);
+    if (!full && list.length && c.dayTried !== k && !c.dayBusy) setTimeout(function(){ ensureDay(k); }, 0);
+    if (!full && c.dayErr === k && list.length) return '<div class="note err left">The captions and pictures could not be loaded. <button class="btn sm" data-act="cal-dayload" data-v="' + k + '">Try again</button></div>' + dayBody(day, list, sure);
+    return dayBody(day, list, sure);
+  }
+  function dayBody(day, list, sure){
     return '<div class="ad-day"><div class="adh">' + esc(when(day, { weekday: 'long', month: 'long', day: 'numeric' })) + '</div>'
-      + (list.length ? '<div class="alist">' + list.map(agendaRow).join('') + '</div>' : '<div class="s pad">Nothing on this day.</div>') + '</div>';
+      + (list.length ? '<div class="alist">' + list.map(agendaRow).join('') + '</div>' : sure ? '<div class="s pad">Nothing on this day.</div>' : '') + '</div>';
   }
   function calendarView(){
     var d = D();
     if (state.cal.open) { var op = findPost(state.cal.open); if (op) return postPage(op); state.cal.open = null; }
     var ds = calDays(); var sp = calSpan(ds);
-    if (!calCovered() && !state.cal.loading && state.cal.tried !== sp.from + '|' + sp.to) setTimeout(function(){ ensureCal(); }, 0);
+    if (!calCovered() && !state.cal.loading && state.cal.tried !== calKey()) setTimeout(function(){ ensureCal(); }, 0);
     var html = calControls(ds) + calChips();
-    if (d.notes && d.notes.calendar) html += '<div class="note err left">' + esc(d.notes.calendar) + ' <button class="btn sm" data-act="cal-reload">Try again</button></div>';
-    else if (d.cal && d.cal.note) html += '<div class="note left">' + esc(d.cal.note) + '</div>';
+    var again = ' <button class="btn sm" data-act="cal-reload">Try again</button></div>';
+    var bad = state.cal.loading ? '' : state.cal.err && state.cal.err.key === calKey() ? state.cal.err.text : (d.notes && d.notes.calendar) || '';
+    var covered = calCovered(); var note = calNote();
+    var sure = covered && !bad && !note && !state.cal.loading;
     var posts = calPosts();
     var inView = posts.filter(function(p){ var t = Date.parse(p.at); return t >= sp.from && t <= sp.to; });
-    if (!calCovered() && !d.cal) html += '<div class="wk">' + skel(narrow() ? 3 : 7, 'skday') + '</div>';
+    if (bad) html += '<div class="note err left">' + (inView.length ? 'Some of these posts could not be loaded. ' : 'These posts could not be loaded. ') + esc(errText(bad)) + again;
+    else if (note) html += '<div class="note left">' + esc(note) + again;
+    if (!covered && !inView.length) { if (!bad) html += '<div class="wk sk">' + skel(calList() ? 3 : 7, 'skday') + '</div>'; }
     else if (state.cal.mode === 'month') {
-      if (!state.cal.day && narrow()) { var td = sod(new Date()); if (td.getTime() >= sp.from && td.getTime() <= sp.to) state.cal.day = ymd(td); }
+      if (!state.cal.day && narrow()) { var td = sod(new Date()); if (td.getMonth() === calAnchor().getMonth() && td.getFullYear() === calAnchor().getFullYear()) state.cal.day = ymd(td); }
       var sd = fromYmd(state.cal.day); if (state.cal.day && !(sd && sd.getTime() >= sp.from && sd.getTime() <= sp.to)) state.cal.day = null;
-      html += monthGrid(ds, posts, narrow()) + (state.cal.day ? dayList(posts) : '');
-    } else html += narrow() ? agenda(ds, posts) : weekGrid(ds, posts);
-    if (calCovered() && !inView.length && !(d.notes && d.notes.calendar)) {
-      html += '<div class="empty"><span>Nothing scheduled ' + (state.cal.mode === 'month' ? 'in ' + esc(when(calAnchor(), { month: 'long' })) : 'this week') + (state.cal.ch ? ' on ' + esc(chanLabel(state.cal.ch)) : '') + '.</span><button class="btn primary" data-act="cal-sched">Schedule a post</button></div>';
-    } else if (inView.length && !narrow()) {
+      html += monthGrid(ds, posts, narrow()) + (state.cal.day ? dayList(posts, sure) : '');
+    } else html += calList() ? agenda(ds, posts, sure) : weekGrid(ds, posts);
+    if (sure && !inView.length) {
+      var past = sp.to < Date.now(); var now = !past && sp.from <= Date.now();
+      html += '<div class="empty"><span>' + (past ? 'Nothing was posted ' : 'Nothing scheduled ') + (state.cal.mode === 'month' ? 'in ' + esc(when(calAnchor(), { month: 'long' })) : now ? 'this week' : esc(calTitle(ds))) + (state.cal.ch ? ' on ' + esc(chanLabel(state.cal.ch)) : '') + '.</span>' + (past ? '' : '<button class="btn primary" data-act="cal-sched">Schedule a post</button>') + '</div>';
+    } else if (inView.length && !(state.cal.mode === 'month' ? narrow() : calList())) {
       html += '<div class="legend" aria-hidden="true"><span class="s-scheduled">' + stDot() + 'Scheduled</span><span class="s-published">' + stDot() + 'Published</span><span class="s-failed">' + stDot() + 'Failed</span>' + (state.cal.mode === 'week' ? '<span class="hint2">Drag a scheduled post to another day to move it.</span>' : '') + '</div>';
     }
-    return '<div class="dash cal' + (state.cal.loading ? ' busy' : '') + '">' + html + '</div>';
+    return '<div class="dash cal' + (state.cal.loading && covered ? ' busy' : '') + '">' + html + '</div>';
   }
-  function chanLabel(id){ var hit = null; ((D().cal && D().cal.posts) || []).forEach(function(p){ (p.chans || []).forEach(function(h){ if (h.id === id) hit = h.label; }); }); return hit || id; }
+  function chanLabel(id){ return calLabel(id); }
   function mergePost(p, f){
     var o = {}, k; for (k in p) o[k] = p[k]; for (k in f) if (f[k] != null && f[k] !== '' && !(Array.isArray(f[k]) && !f[k].length)) o[k] = f[k];
     o.chans = (f.chans && f.chans.length ? f.chans : (p.chans || [])).map(function(h){ var r = (p.chans || []).filter(function(x){ return x.id === h.id; })[0]; var c = {}; for (var j in h) c[j] = h[j]; if (r && !c.account) c.account = r.account; return c; });
@@ -1256,9 +1381,11 @@ const APP_SCRIPT = String.raw`<script>
     var rows = (f.chans || []).map(function(h){
       var out = h.ok === true ? '<span class="ok">Published</span>' + (h.url && state.caps && state.caps.openLinks ? '<button class="lnk" data-act="cal-link" data-url="' + esc(h.url) + '">View post</button>' : '')
         : h.ok === false ? '<span class="bad">Failed</span>'
-        : '<span class="s">' + esc(f.state === 'waiting' ? 'Waiting' : f.state === 'posting' ? 'Posting now' : f.state === 'cancelled' ? 'Cancelled' : 'Scheduled') + '</span>';
+        : h.held ? '<span class="s">' + esc({ waiting: 'Waiting', posting: 'Posting now', cancelled: 'Cancelled', unsure: 'Not confirmed' }[h.held] || 'In its own post') + '</span>'
+        : '<span class="s">' + esc(f.short ? (CAL_TEXT[f.state] || '') : f.state === 'waiting' ? 'Waiting' : f.state === 'posting' ? 'Posting now' : f.state === 'cancelled' ? 'Cancelled' : 'Scheduled') + '</span>';
       return '<li><span class="cl"><b>' + esc(h.label) + '</b>' + (h.account ? '<span class="s">' + esc(h.account) + '</span>' : '') + '</span><span class="co">' + out + '</span>'
-        + (h.ok === false && h.error ? '<span class="err">' + esc(h.error) + '</span>' : '') + '</li>';
+        + (h.held === 'waiting' && h.until ? '<span class="wh">' + esc('Goes out ' + when(h.until)) + '</span>' : h.held === 'unsure' ? '<span class="wh">It may already be live. Check the account first.</span>' : '')
+        + (h.ok === false && h.error ? '<span class="err">' + esc(plainTimes(h.error)) + '</span>' : '') + '</li>';
     }).join('');
     var acts = '';
     if (f.editable) {
@@ -1271,12 +1398,13 @@ const APP_SCRIPT = String.raw`<script>
       + '<div class="ppw">' + esc(when(f.at, { weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' }) || 'No time set') + '</div>'
       + (tz() ? '<div class="s">' + esc(tz().replace(/_/g, ' ')) + ' time</div>' : '')
       + (rows ? '<ul class="chl">' + rows + '</ul>' : '')
-      + (f.note ? '<div class="pnote">' + esc(f.note) + '</div>' : '')
+      + (f.note ? '<div class="pnote">' + esc(plainTimes(f.note)) + '</div>' : '')
       + (f.message ? '<p class="ppc">' + esc(f.message) + '</p>' : '')
       + acts + '</div></div></div>';
   }
   function moveTo(p, t){
     if (!p || isNaN(t)) return;
+    if (Math.floor(t.getTime() / 60000) === Math.floor(Date.parse(p.at) / 60000)) { toast('Pick a new time first.'); return; }
     if (t.getTime() < Date.now() + 60000) { toast('Pick a time in the future.'); return; }
     var chans = chanText(p);
     showModal({ title: 'Move this post?', body: 'From ' + when(p.at) + '\nto ' + when(t) + '.\nIt posts to ' + (chans || 'its channels') + ' at the new time.', ok: 'Move post', cancel: 'Keep it' }).then(function(yes){
@@ -1308,12 +1436,13 @@ const APP_SCRIPT = String.raw`<script>
     sendMessage([{ type: 'text', text: 'Help me schedule a post' + ch + ' for ' + span + '.' }]);
   }
   function syncCalContext(){
-    if (state.view !== 'calendar' || !D().cal) return;
-    var sp = calSpan(calDays()); var ps = calPosts().filter(function(p){ var t = Date.parse(p.at); return t >= sp.from && t <= sp.to; });
+    if (state.view !== 'calendar' || !calHas() || state.cal.loading) return;
+    if (!state.cal.touched && state.caps && state.caps.experimental && state.caps.experimental['openai/modelContext']) return;
+    var sp = calSpan(calDays()); var unread = !calCovered() || !!calNote(); var ps = calPosts().filter(function(p){ var t = Date.parse(p.at); return t >= sp.from && t <= sp.to; });
     var n = {}; ps.forEach(function(p){ n[p.state] = (n[p.state] || 0) + 1; });
-    var bad = ps.filter(function(p){ return p.state === 'failed' || p.state === 'partial'; }).slice(0, 5).map(function(p){ return p.id + ' (' + p.at + ', ' + (p.chans || []).filter(function(h){ return h.ok === false; }).map(function(h){ return h.label; }).join(', ') + ')'; });
+    var bad = ps.filter(function(p){ return p.state === 'failed' || p.state === 'partial'; }).slice(0, 5).map(function(p){ var f = (p.chans || []).filter(function(h){ return h.ok === false; }).map(function(h){ return h.label; }).join(', '); return p.id + ' (' + p.at + (f ? ', ' + f : '') + ')'; });
     state.dashNote = 'The calendar in the app shows ' + new Date(sp.from).toISOString() + ' to ' + new Date(sp.to).toISOString() + (state.cal.ch ? ', ' + state.cal.ch + ' only' : '') + ': '
-      + (ps.length ? Object.keys(n).map(function(k){ return n[k] + ' ' + k; }).join(', ') : 'no posts') + '.' + (bad.length ? ' Not fully published: ' + bad.join('; ') + '.' : '');
+      + (ps.length ? Object.keys(n).map(function(k){ return n[k] + ' ' + k; }).join(', ') : unread ? 'no posts could be read' : 'no posts') + '.' + (unread ? ' Some posts in these dates could not be read, so do not say that nothing is there.' : '') + (bad.length ? ' Not fully published: ' + bad.join('; ') + '.' : '');
     syncContext();
   }
 
@@ -1710,7 +1839,7 @@ const APP_SCRIPT = String.raw`<script>
   document.addEventListener('click', function(e){
     var el = e.target.closest ? e.target.closest('[data-act]') : null; if (!el || el.disabled) return;
     var a = el.getAttribute('data-act'); var i = +el.getAttribute('data-i');
-    var d = D();
+    var d = D(); if (a !== 'm-ok' && a !== 'm-cancel') press = { top: el.getBoundingClientRect().top }; if (/^cal-/.test(a)) state.cal.touched = true;
     if (a === 'm-ok') return closeModal(true);
     if (a === 'm-cancel') return closeModal(false);
     if (a === 'tab') { if (el.getAttribute('data-view') === 'setup') state.setup.step = state.setup.step || 'brand'; return setView(el.getAttribute('data-view')); }
@@ -1727,6 +1856,7 @@ const APP_SCRIPT = String.raw`<script>
     if (a === 'sched-open') { var f4 = focused(); if (f4) openSched(f4); return; }
     if (a === 'sched-close') { state.sched = null; return render(); }
     if (a === 'sched-ch') { var sp = state.sched && state.sched.picked; if (sp) { var cv = el.getAttribute('data-v'); var ix = sp.indexOf(cv); if (ix >= 0) sp.splice(ix, 1); else sp.push(cv); state.sched.err = ''; } return render(); }
+    if (a === 'sched-who') { if (state.sched) { state.sched.who[el.getAttribute('data-c')] = el.getAttribute('data-v'); state.sched.err = ''; } return render(); }
     if (a === 'sched-go') return schedule();
     if (a === 'ads-camp') return campaignToggle(state.ads.list[i]);
     if (a === 'ads-build') return askToBuildCampaign();
@@ -1768,17 +1898,18 @@ const APP_SCRIPT = String.raw`<script>
     if (a === 'c-see') { state.focus = null; state.view = 'results'; render(); return schedulePoll(); }
     if (a === 'r-concepts') { state.focus = null; state.sched = null; state.view = 'concepts'; return render(); }
     if (a === 'c-more') return moreConcepts();
-    if (a === 'cal-mode') { state.cal.mode = el.getAttribute('data-v') === 'month' ? 'month' : 'week'; state.cal.day = null; return render(); }
+    if (a === 'cal-mode') { state.cal.mode = el.getAttribute('data-v') === 'month' ? 'month' : 'week'; state.cal.day = null; render(); return calMoved(); }
     if (a === 'cal-nav') {
       var dd = +el.getAttribute('data-d'); var an = calAnchor();
       if (dd === 0) { state.cal.anchor = null; state.cal.day = state.cal.mode === 'month' ? ymd(new Date()) : null; }
       else state.cal.anchor = (state.cal.mode === 'month' ? new Date(an.getFullYear(), an.getMonth() + dd, 1) : addDays(an, 7 * dd)).getTime();
       if (dd !== 0) state.cal.day = null;
-      return render();
+      render(); return calMoved();
     }
     if (a === 'cal-ch') { state.cal.ch = el.getAttribute('data-v') || ''; render(); return syncCalContext(); }
     if (a === 'cal-day') { var dk = el.getAttribute('data-v'); state.cal.day = state.cal.day === dk ? null : dk; return render(); }
     if (a === 'cal-reload') { state.cal.tried = ''; return ensureCal(true); }
+    if (a === 'cal-dayload') return ensureDay(el.getAttribute('data-v'));
     if (a === 'cal-sched') return askToSchedule();
     if (a === 'cal-link') { var cu = el.getAttribute('data-url'); if (cu) openLink(cu); return; }
     if (a === 'cal-retry') return retryPost(findPost(el.getAttribute('data-id')));
@@ -1828,7 +1959,7 @@ const APP_SCRIPT = String.raw`<script>
     var day = fromYmd(z.getAttribute('data-date')); var old = new Date(p.at); if (!day) return;
     var t = new Date(day); t.setHours(old.getHours(), old.getMinutes(), 0, 0);
     if (ymd(t) === ymd(old)) return;
-    moveTo(p, t);
+    press = { top: e.clientY }; moveTo(p, t);
   });
   window.addEventListener('focus', function(){ if (state.setup.watch) load(['connectors']); });
   document.addEventListener('error', function(e){
@@ -1846,11 +1977,19 @@ const APP_SCRIPT = String.raw`<script>
     var c = e.target.closest && e.target.closest('.scard'); if (!c || (e.relatedTarget && c.contains(e.relatedTarget))) return;
     var v = c.querySelector('video'); if (v) { try { v.pause(); } catch (x) {} } c.classList.remove('playing');
   });
+  setInterval(function(){
+    if (state.view !== 'calendar' || !calHas() || state.cal.loading || state.cal.drag || document.hidden || document.body.classList.contains('modal-open')) return;
+    var now = Date.now(), sp = calSpan(calDays()), n = state.cal.late;
+    var due = calAll().filter(function(p){ var t = Date.parse(p.at); return (p.state === 'scheduled' || p.state === 'posting') && t < now - 90000 && t >= sp.from && t <= sp.to && (n[p.id] || 0) < 5; });
+    if (!due.length || now - (state.cal.lateAt || 0) < 120000) return;
+    state.cal.lateAt = now; due.forEach(function(p){ n[p.id] = (n[p.id] || 0) + 1; delete state.cal.full[p.id]; }); ensureCal(true);
+  }, 30000);
   var lastCols = homeCols();
-  var lastNarrow = narrow();
+  var lastNarrow = narrow() + '|' + calList();
   window.addEventListener('resize', function(){
+    placeModal();
     var n = homeCols(); if (n !== lastCols) { lastCols = n; if (state.view === 'home' && state.data) render(); }
-    var nw = narrow(); if (nw !== lastNarrow) { lastNarrow = nw; if ((state.view === 'calendar' || state.view === 'ads') && state.data) render(); }
+    var nw = narrow() + '|' + calList(); if (nw !== lastNarrow) { lastNarrow = nw; if ((state.view === 'calendar' || state.view === 'ads') && state.data) render(); }
   });
   if (window.ResizeObserver) new ResizeObserver(reportSize).observe(document.body);
   document.addEventListener('load', function(e){ var t = e.target; if (t && (t.tagName === 'IMG' || t.tagName === 'VIDEO')) reportSize(); }, true);
@@ -1893,10 +2032,14 @@ export const libraryResourceMeta = (resourceMeta, origins, host = 'chatgpt') => 
 };
 
 export const NEUTRAL_CREDIT_NOTE = 'This needs more credits than this Hermoso account has right now.';
-export const neutralNote = (t) => {
+const clipWord = (s, n) => {
+  const t = String(s ?? '').replace(/\s+/g, ' ').trim(); if (t.length <= n) return t;
+  const at = t.lastIndexOf(' ', n - 1); return t.slice(0, at > n / 2 ? at : n - 1).replace(/[\s,;:.-]+$/, '') + '…';
+};
+export const neutralNote = (t, max = 240) => {
   const s = String(t ?? '').replace(/^Error:\s*/, '').trim();
   if (/insufficient|not enough credits|out of credits|buy_credits|top[- ]?up|upgrade_plan|checkout|\b402\b|credit balance/i.test(s)) return NEUTRAL_CREDIT_NOTE;
-  return s.slice(0, 240);
+  return clipWord(s, max);
 };
 
 export const PANEL_HIDDEN_JOB_TYPES = Object.freeze(['ytextras', 'seorecheck', 'wahealth', 'dbretention', 'heavyusage', 'storagemeter', 'warecretention', 'zrpurge', 'landretry', 'filmsettle', 'ledgerrepair', 'convwatch', 'posttrack', 'blogsyndicate', 'postfailmail', 'branddraftrepair', 'cctrack', 'ccpayout', 'ccnotify', 'shopifykeepalive', 'shopredact', 'latelanding', 'storysweep', 'ttpublicurl', 'whatsappcoexsync', 'purge', 'agentidle', 'welcomewait', 'agentsetupmail', 'uploadretention', 'postedmediaretention', 'storagesweep', 'miniappretention', 'connectordrift', 'modelwatch', 'specwatch', 'faceassetsweep', 'searchvis', 'mcpcanary', 'welcomeads', 'lifecycleedu', 'connhealth', 'chargednothing', 'badoutcome', 'reviewask', 'emailfeedback', 'weeklyposts', 'chatgptweekly', 'winback', 'commentpoll', 'agentwatch', 'mcpidle', 'phonemeter', 'journeywatch', 'journeysynth', 'freetrialmail', 'nntmail']);
@@ -1940,27 +2083,69 @@ export function homeConnectCard(connections = [], order = []) {
 }
 
 const CHANNEL_PROVIDERS = (() => { const m = {}; for (const [p, chs] of Object.entries(CHANNELS_OF)) for (const c of chs) (m[c] = m[c] || []).push(p); return m; })();
-export const CAL_STATES = Object.freeze(['scheduled', 'waiting', 'posting', 'published', 'partial', 'failed', 'cancelled']);
+export const CAL_STATES = Object.freeze(['scheduled', 'waiting', 'held', 'moved', 'posting', 'published', 'partial', 'failed', 'cancelled']);
+const calLeg = (x) => (x.ok === true ? 'posted' : x.heldState || (x.held === true ? 'apart' : x.ok === false ? 'failed' : ''));
 export function calPostState(p) {
   const st = String(p?.status || '').toLowerCase();
   const res = Array.isArray(p?.results) ? p.results.filter((x) => x && x.channel) : [];
-  const ok = res.filter((x) => x.ok === true).length, bad = res.filter((x) => x.ok === false).length;
-  if (st === 'queued' || st === 'scheduled' || st === 'pending_approval') return (Array.isArray(p.waitingForReconnect) && p.waitingForReconnect.length) || p.postingHeld ? 'waiting' : 'scheduled';
+  const n = (...s) => res.filter((x) => s.includes(calLeg(x))).length;
+  const ok = n('posted'), bad = n('failed'), later = n('waiting', 'posting');
+  if (st === 'queued' || st === 'scheduled' || st === 'pending_approval') return (Array.isArray(p.waitingForReconnect) && p.waitingForReconnect.length) || p.postingHeld ? 'waiting' : p.youtubeWait ? 'held' : 'scheduled';
   if (st === 'running') return 'posting';
   if (st === 'cancelled' || st === 'canceled') return 'cancelled';
-  if (bad) return ok ? 'partial' : 'failed';
+  if (bad) return ok || later ? 'partial' : 'failed';
+  if (ok && n('unsure')) return 'partial';
+  if (later) return 'held';
+  if (!ok && n('cancelled')) return 'cancelled';
+  if (!ok && n('apart', 'unsure')) return 'moved';
+  if (ok && ok === res.length) return 'published';
   if (st === 'error' || st === 'failed') return ok ? 'partial' : 'failed';
   if (st === 'partial') return 'partial';
   return 'published';
 }
-export function channelAccountLabels(connections = []) {
+const WHO_KIND = { facebook: 'Facebook Page', instagram: 'Instagram account', linkedin: 'company Page|personal profile' };
+const WHO_ALL = 'Facebook Page|Instagram account|company Page|personal profile|ad account|WhatsApp Business Account';
+export function whoIn(label, ch) {
+  const l = String(label || '').trim(), many = /^(\d+) accounts linked: (.+?)(?: — name one with |$)/.exec(l), hidden = { v: null, name: '' };
+  const list = /shared with this (?:profile|brand): (.+?)(?: and (\d+) more)?\.(?: These are the ONLY|$)/.exec(l);
+  let who = [];
+  if (many) {
+    const names = many[2].split(', ').map((n) => n.trim()).filter(Boolean);
+    who = names.length === +many[1] ? names.map((n) => ({ v: n, name: clip(n, 60) })) : [hidden, hidden];
+  } else if (list) {
+    if (!WHO_KIND[ch]) return [];
+    for (const part of list[1].split(new RegExp(`, (?=(?:${WHO_ALL}): )`))) {
+      const m = /^([^:]+): (.+) \(([^(),]+)(?:, via the Page .+)?\)$/.exec(part);
+      if (!m) { if (new RegExp(`^(?:${WHO_KIND[ch]}): `).test(part)) who.push(hidden); continue; }
+      if (WHO_KIND[ch].split('|').includes(m[1])) who.push(m[1] === 'personal profile' ? { v: 'personal', name: `${clip(m[2], 60)}, personal profile` } : { v: m[3], name: clip(m[2], 60) });
+    }
+    if (list[2]) who.push(hidden);
+  } else {
+    const head = l.split(' — ')[0];
+    if (!head || /shared with this|could not be read|SUSPENDED|^but NO /.test(l)) return [];
+    const ig = ch === 'instagram' ? (/\((@[^()\s]+)\)$/.exec(head) || [])[1] || head : '';
+    return [{ v: ig, name: clip(ig || head, 60) }];
+  }
+  return tellApart(who);
+}
+const whoKey = (x) => String(x).trim().replace(/^@/, '').toLowerCase();
+function tellApart(who) {
+  const twice = (f, x) => who.filter((y) => whoKey(f(y)) === whoKey(f(x))).length > 1;
+  return who.map((x) => (x.v === null ? x : twice((y) => y.v ?? '', x) ? { ...x, v: null } : twice((y) => y.name, x) ? { ...x, name: `${x.name} · ${x.v}` } : x));
+}
+function whoJoin(a, b) {
+  if (!a.length || !b.length) return a.length ? a : b;
+  return tellApart([...a, ...b.filter((x) => x.v === null || !a.some((y) => whoKey(y.name) === whoKey(x.name)))]);
+}
+export function channelAccountLabels(connections = [], full = false) {
   const byProvider = {};
   for (const c of Array.isArray(connections) ? connections : []) if (c && c.connected && c.label) byProvider[c.provider] = c.label;
   const out = {};
-  for (const [ch, provs] of Object.entries(CHANNEL_PROVIDERS)) { const hit = provs.find((pv) => byProvider[pv]); if (hit) out[ch] = byProvider[hit]; }
+  for (const [ch, provs] of Object.entries(CHANNEL_PROVIDERS)) { let who = []; for (const pv of provs) if (byProvider[pv]) who = whoJoin(who, whoIn(byProvider[pv], ch)); if (who.length) out[ch] = full ? who : who.length === 1 ? who[0].name : ''; if (!out[ch]) delete out[ch]; }
   return out;
 }
-export function calRow(p, { media = () => null, accounts = {} } = {}) {
+export function calRow(p, { media = () => null, accounts = {}, whole = false } = {}) {
+  const said = (n) => (whole ? 4000 : n);
   const m = p?.mediaUrl ? media(p.mediaUrl) : null;
   const res = new Map((Array.isArray(p?.results) ? p.results : []).filter((x) => x && x.channel).map((x) => [String(x.channel), x]));
   const chs = [...new Set([...(Array.isArray(p?.channels) ? p.channels : []), ...res.keys()].map(String).filter(Boolean))];
@@ -1969,23 +2154,34 @@ export function calRow(p, { media = () => null, accounts = {} } = {}) {
     const r = res.get(c); const a = p.accounts && typeof p.accounts === 'object' ? p.accounts[c] : null;
     const account = a === 'all' ? 'All accounts' : Array.isArray(a) && a.length ? clip(a.join(', '), 60) : clip(accounts[c] || '', 60);
     return { id: c, label: CHANNEL_LABEL[c] || providerInfo(c).name, account,
-      ...(r ? { ok: r.ok === true ? true : r.ok === false ? false : null, url: /^https:\/\//.test(String(r.url || '')) ? String(r.url).slice(0, 500) : '', ...(r.error ? { error: neutralNote(r.error) } : {}) } : {}) };
+      ...(!r && state === 'held' && c === 'youtube' ? { held: 'waiting' } : {}),
+      ...(r && !['posted', 'failed', ''].includes(calLeg(r)) ? { ok: null, held: calLeg(r), ...(r.heldUntil && calLeg(r) === 'waiting' ? { until: r.heldUntil } : {}) }
+        : r && calLeg(r) !== '' && r.ok !== true && r.heldState ? { ok: calLeg(r) === 'posted', ...(calLeg(r) === 'failed' ? { error: 'It went into its own post, and that one did not go out.' } : {}) }
+        : r ? { ok: r.ok === true ? true : r.ok === false ? false : null, url: /^https:\/\//.test(String(r.url || '')) ? String(r.url).slice(0, 500) : '', ...(r.error ? { error: neutralNote(r.error, said(240)) } : {}) } : {}) };
   });
   const waits = Array.isArray(p.waitingForReconnect) ? [...new Set(p.waitingForReconnect.map((w) => w && w.label).filter(Boolean))] : [];
   const note = waits.length ? `Waiting until ${waits.join(' and ')} ${waits.length === 1 ? 'is' : 'are'} reconnected.`
-    : p.postingHeld?.note ? clip(p.postingHeld.note, 200) : p.holdNote ? clip(p.holdNote, 200)
-    : (state === 'failed' && p.error && !chans.some((h) => h.error) ? neutralNote(p.error) : '');
+    : state === 'held' && p.youtubeWait ? (p.youtubeWait.late ? 'YouTube’s daily limit is full. Pick a new time.' : 'YouTube’s daily limit is full. It goes out by itself.')
+    : p.postingHeld?.note ? clipWord(p.postingHeld.note, said(200)) : p.holdNote ? clipWord(p.holdNote, said(200))
+    : (state === 'failed' && p.error && !chans.some((h) => h.error) ? neutralNote(p.error, said(240)) : '');
   return {
     id: String(p.id || ''), at: p.at || null, status: String(p.status || ''), state, channels: chs, chans,
     message: clip(p.message, 220), media: m ? (m.video ? 'video' : 'image') : 'none', thumb: m ? m.thumb : '',
-    editable: EDITABLE_POST.includes(p.status) && !!p.at, retry: state === 'failed' || state === 'partial', ...(note ? { note } : {}),
+    editable: EDITABLE_POST.includes(p.status) && !!p.at, retry: (state === 'failed' || state === 'partial') && !chans.some((h) => h.held === 'waiting' || h.held === 'posting') && !(Array.isArray(p.retryable) && !p.retryable.length), ...(note ? { note } : {}),
   };
 }
 export function calPayload(data = {}, range = {}, opts = {}) {
-  const seen = new Set();
-  const posts = [...(data.scheduled || []), ...(data.history || [])].filter((p) => p && p.id && !seen.has(p.id) && seen.add(p.id))
-    .map((p) => calRow(p, opts)).sort((a, b) => (Date.parse(a.at) || 0) - (Date.parse(b.at) || 0));
-  return { from: range.from || null, to: range.to || null, posts: posts.slice(0, 400), total: posts.length,
+  const seen = new Set(); const ms = (r) => Date.parse(r?.at) || 0; const iso = (t) => new Date(t).toISOString();
+  const left = (k) => Number(data.listed?.[k]?.left) > 0;
+  let { from = null, to = null } = range;
+  const firedAt = left('fired') ? (data.history || []).map(ms).filter(Boolean) : [], queuedAt = left('queued') ? (data.scheduled || []).map(ms).filter(Boolean) : [];
+  if (firedAt.length) from = iso(firedAt.reduce((a, b) => Math.min(a, b)) + 1);
+  if (queuedAt.length) to = iso(queuedAt.reduce((a, b) => Math.max(a, b)) - 1);
+  const cut = firedAt.length || queuedAt.length, inside = (r) => !cut || (ms(r) >= Date.parse(from) && ms(r) <= Date.parse(to));
+  const all = [...(data.scheduled || []), ...(data.history || [])].filter((p) => p && p.id && !seen.has(p.id) && seen.add(p.id) && inside(p));
+  const posts = all.map((p) => calRow(p, opts)).sort((a, b) => ms(a) - ms(b));
+  return { from, to, posts, ...(data.perDayTimezone ? { tz: String(data.perDayTimezone) } : {}),
+    ...(cut && data.perDay ? { sums: { from: range.from, to: range.to, scheduled: Number(data.queuedTotal) || 0, sent: Number(data.firedTotal) || 0, perDay: data.perDay } } : {}),
     ...(data.queueUnreadable ? { note: `Some ${data.historyUnreadable || data.receiptsUnreadable ? 'posts' : 'queued posts'} could not be read just now, so this calendar may be missing some. Try again in a minute.` }
       : data.historyUnreadable ? { note: 'Posts that already went out could not be read just now, so only queued posts are shown.' }
       : data.receiptsUnreadable ? { note: 'Some posts that already went out could not be read just now, so this calendar may be missing some.' } : {}) };
@@ -2099,7 +2295,8 @@ export function libraryPayload(reads = {}, { view = 'library', origins = [], pro
       out.brand = a ? { id: a.id, name: a.name } : null;
     }
   }
-  const chAccounts = reads.connectors && !reads.connectors.error ? channelAccountLabels((reads.connectors.data?.connectors || []).filter((c) => c && c.status !== 'revoked').map((c) => ({ provider: c.provider, connected: true, label: c.agentLabel ? clip(c.agentLabel, 80) : '' }))) : {};
+  const chConns = reads.connectors && !reads.connectors.error ? (reads.connectors.data?.connectors || []).filter((c) => c && c.status !== 'revoked').map((c) => ({ provider: c.provider, connected: true, label: c.agentLabel || '' })) : [];
+  const chAccounts = channelAccountLabels(chConns), chWho = channelAccountLabels(chConns, true);
   if (reads.calendar && reads.calendar.range) {
     if (reads.calendar.error) out.notes.calendar = errText(reads.calendar);
     else out.cal = calPayload(reads.calendar.data || {}, reads.calendar.range, { media, accounts: chAccounts });
@@ -2121,7 +2318,7 @@ export function libraryPayload(reads = {}, { view = 'library', origins = [], pro
       if (p) {
         const raw = p.videoUrl || p.imageUrl || (Array.isArray(p.imageUrls) && p.imageUrls[0]) || '';
         const m = raw ? media(raw) : null;
-        const cr = calRow({ ...p, mediaUrl: raw }, { media, accounts: chAccounts });
+        const cr = calRow({ ...p, mediaUrl: raw }, { media, accounts: chAccounts, whole: true });
         out.post = { ...cr, id: p.id || '', at: p.at || null, channels: Array.isArray(p.channels) ? p.channels : [], status: p.status || '', message: String(p.message || '').slice(0, 2000), mediaUrl: m ? m.url : '', media: m ? (m.video ? 'video' : 'image') : 'none', thumb: m ? m.thumb : '', playable: !!(m && m.video && own(m.url)) };
       }
     }
@@ -2149,7 +2346,7 @@ export function libraryPayload(reads = {}, { view = 'library', origins = [], pro
       }).map((c) => {
         if (c.connected && !c.needsReconnect) delete c.connectUrl; if (!c.label) delete c.label; if (!c.needsReconnect) delete c.needsReconnect; return c;
       }).sort((a, b) => (ORDER[a.group] - ORDER[b.group]) || (Number(b.connected) - Number(a.connected)) || a.name.localeCompare(b.name));
-      out.channels = [...new Set(out.connections.filter((c) => c.connected).flatMap((c) => CHANNELS_OF[c.provider] || []))].filter((id) => id !== 'google_business').map((id) => ({ id, label: CHANNEL_LABEL[id] }));
+      out.channels = [...new Set(out.connections.filter((c) => c.connected).flatMap((c) => CHANNELS_OF[c.provider] || []))].filter((id) => id !== 'google_business').map((id) => ({ id, label: CHANNEL_LABEL[id], ...(chWho[id] ? { who: chWho[id] } : {}) }));
       try { out.connectionsUrl = `${new URL(tpl.replace('{provider}', 'x')).origin}/#connectors`; } catch {}
       out.adPlatforms = Object.entries(ADS_PLATFORMS).filter(([, P]) => ids.includes(P.provider)).map(([k, P]) => ({ platform: k, label: P.label, provider: P.provider, connected: on.has(P.provider), ...(on.has(P.provider) ? {} : { connectUrl: tpl.replace('{provider}', encodeURIComponent(P.provider)) }) }));
       if (view === 'home') out.connectCard = homeConnectCard(out.connections, d.channelOrder);
@@ -2277,16 +2474,55 @@ export const libraryText = (p, more = {}) => {
   return `${lead} ${bits.join(' ')} The user can pick an asset to add it to the chat; it then arrives as context carrying its exact URL.`;
 };
 
+export const CAL_REPLY_MAX = 40_000;
+export const CAL_OPEN_MAX = 20_000;
+const calShort = (r) => ({ id: r.id, at: r.at, state: r.state, channels: r.channels, short: true, ...(r.editable ? { editable: true } : {}) });
+const calWire = (cal, rows, short) => { const { posts, sums, ...head } = cal; const used = new Set(rows.flatMap((r) => r.channels)); return { ...head, ...(short ? { grid: true } : {}), labels: Object.fromEntries([...used].map((c) => [c, CHANNEL_LABEL[c] || providerInfo(c).name])), posts: short ? rows.map(calShort) : rows }; };
+const chars = (v) => JSON.stringify(v).length, atMs = (r) => Date.parse(r.at) || 0;
+export function calCap(cal, { grid = false, max = CAL_REPLY_MAX } = {}) {
+  let size = chars(calWire(cal, [], grid)) + 900, i = cal.posts.length;
+  while (i > 0 && size + chars(grid ? calShort(cal.posts[i - 1]) : cal.posts[i - 1]) + 1 <= max) { size += chars(grid ? calShort(cal.posts[i - 1]) : cal.posts[i - 1]) + 1; i--; }
+  if (!i) return calWire(cal, cal.posts, grid);
+  const from = atMs(cal.posts[i - 1]) + 1;
+  return calWire({ ...cal, from: new Date(from).toISOString() }, cal.posts.filter((r) => atMs(r) >= from), grid);
+}
+export function calFirst(cal, date, max = CAL_OPEN_MAX) {
+  const day = 864e5, noon = Date.parse(`${date}T12:00:00Z`), w = new Date(noon).getUTCDay(), m = (w + 6) % 7, pad = 1.1 * day;
+  const lo = Date.parse(cal.from), hi = Date.parse(cal.to), clampT = (t) => Math.min(hi, Math.max(lo, t));
+  const part = (a, b) => ({ ...cal, from: new Date(a).toISOString(), to: new Date(b).toISOString(), posts: cal.posts.filter((r) => atMs(r) >= a && atMs(r) <= b) });
+  if (chars(calWire(cal, cal.posts, false)) <= max) return calWire(cal, cal.posts, false);
+  const week = part(clampT(noon - Math.max(w, m) * day - pad), clampT(noon + (6 - Math.min(w, m)) * day + pad));
+  for (const short of [false, true]) { const out = calWire(week, week.posts, short); if (chars(out) <= max) return out; }
+  let best = part(clampT(noon - day / 2), clampT(noon - day / 2));
+  for (let h = 1; h <= 7 * 24; h++) { const next = part(clampT(noon - h * 36e5), clampT(noon + h * 36e5)); if (chars(calWire(next, next.posts, true)) > max) break; best = next; }
+  return calWire(best, best.posts, true);
+}
+const calDayOf = (tz) => { const o = { year: 'numeric', month: '2-digit', day: '2-digit' }; let f; try { f = new Intl.DateTimeFormat('en-CA', { timeZone: tz || 'UTC', ...o }); } catch { f = new Intl.DateTimeFormat('en-CA', { timeZone: 'UTC', ...o }); } return { key: (t) => f.format(new Date(t)), tz: f.resolvedOptions().timeZone }; };
 export const calendarText = (p) => {
   const c = p.cal; const bits = [];
   if (p.brand?.name) bits.push(`Profile: ${p.brand.name}.`);
-  if (p.notes?.calendar) return `The calendar could not be read: ${p.notes.calendar}`;
+  if (p.notes?.calendar) return `The calendar could not be read, which does not mean that nothing is scheduled: ${p.notes.calendar}`;
   if (c) {
-    const by = (st) => c.posts.filter((x) => x.state === st);
-    const counts = [['scheduled', 'scheduled'], ['waiting', 'waiting on a reconnect'], ['published', 'published'], ['partial', 'partly published'], ['failed', 'failed']].map(([k, w]) => [by(k).length, w]).filter(([n]) => n).map(([n, w]) => `${n} ${w}`);
-    bits.push(c.posts.length ? `Between ${c.from} and ${c.to}: ${counts.join(', ')}.` : `Nothing scheduled or posted between ${c.from} and ${c.to}.`);
-    const bad = [...by('failed'), ...by('partial')].slice(0, 5);
-    if (bad.length) bits.push(`Not fully published: ${bad.map((x) => `${x.id} at ${x.at} (${x.chans.filter((h) => h.ok === false).map((h) => `${h.label}${h.error ? `: ${h.error}` : ''}`).join('; ') || x.note || 'failed'})`).join(' · ')}.`);
+    const ch = p.calInit?.channel || '', rows = ch ? c.posts.filter((x) => (x.channels || []).includes(ch)) : c.posts;
+    const by = (st, of = rows) => of.filter((x) => x.state === st);
+    const count = (of) => [['scheduled', 'scheduled'], ['waiting', 'waiting on a reconnect'], ['held', 'waiting to go out'], ['moved', 'moved into its own post'], ['posting', 'posting now'], ['published', 'published'], ['partial', 'partly published'], ['failed', 'failed'], ['cancelled', 'cancelled']].map(([k, w]) => [by(k, of).length, w]).filter(([n]) => n).map(([n, w]) => `${n} ${w}`).join(', ');
+    const S = ch ? null : c.sums;
+    const when = `${ch ? `On ${ch}, between` : 'Between'} ${S ? S.from : c.from} and ${S ? S.to : c.to}`;
+    if (S) bits.push(`${when}: ${S.scheduled} scheduled, ${S.sent} no longer queued (published, failed or cancelled).`);
+    else bits.push(rows.length ? `${when}: ${count(rows)}.` : c.note ? `${when}: no posts could be read.` : `Nothing scheduled or posted ${when[0].toLowerCase()}${when.slice(1)}.`);
+    if (rows.length || S) {
+      const d = calDayOf(c.tz), days = new Map(); for (const r of rows) if (Date.parse(r.at)) { const k = d.key(r.at); days.set(k, [...(days.get(k) || []), r]); }
+      const line = new Map([...days].map(([k, of]) => [k, count(of)]));
+      if (S) for (const [k, n] of Object.entries(S.perDay)) if ((days.get(k) || []).length < (n.queued || 0) + (n.fired || 0)) line.set(k, [n.fired ? `${n.fired} no longer queued` : '', n.queued ? `${n.queued} scheduled` : ''].filter(Boolean).join(', '));
+      bits.push(`Per day (${d.tz}): ${[...line].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([k, t]) => `${k}: ${t}`).join('; ')}.`);
+    }
+    if (p.calInit) {
+      const on = p.calInit.date || calDayOf(c.tz).key(Date.now()), noon = Date.parse(`${on}T12:00:00Z`), dow = new Date(noon).getUTCDay(), iso = (n) => new Date(noon + n * 864e5).toISOString().slice(0, 10);
+      bits.push(`On screen: the ${p.calInit.mode} of ${p.calInit.date || 'today'}${p.calInit.mode === 'week' && Number.isFinite(noon) ? `, ${iso(-dow)} to ${iso(6 - dow)} (Sunday to Saturday; Monday to Sunday where the user's region starts its weeks on Monday)` : ''}. When you give a number, say which dates it is for.`);
+    }
+    const notOut = [...by('failed'), ...by('partial')], bad = notOut.slice(0, 5), more = notOut.length - bad.length;
+    if (S) bits.push(`Only the posts from ${c.from} to ${c.to} were read one by one. Outside those dates a failed post is counted but not named: list_scheduled with those dates names it.`);
+    if (bad.length) bits.push(`Not fully published${S ? ` from ${c.from} to ${c.to}` : ''}: ${bad.map((x) => `${x.id} at ${x.at} (${x.chans.filter((h) => h.ok === false || h.held === 'unsure').map((h) => `${h.label}${h.held === 'unsure' ? ': not confirmed, it may already be live, check the account first' : h.error ? `: ${clipWord(h.error, 160)}` : ''}`).join('; ') || clipWord(x.note, 160) || 'failed'})`).join(' · ')}${more ? ` · and ${more} more` : ''}.`);
     if (c.note) bits.push(c.note);
   }
   return `The Hermoso calendar is open in the chat, in the user's own time zone. ${bits.join(' ')} The user can open a post, move it, cancel it or post a failed one again, each after confirming on screen; those changes are made by the calendar itself, so do not repeat them. To schedule something new, use schedule_post.`;
@@ -2437,7 +2673,7 @@ async function readResults(jobIds, urls, call, extra) {
   return { items: [...items, ...urls.map((url) => ({ url }))] };
 }
 
-export const CLAUDE_RESULTS_DESC = "Show the user an image or video in this chat, one or several: the picture is drawn and the video plays right here. Call it once for every render, as soon as the render starts (it shows the progress and then the finished result in the same place) or when the finished file comes back. Pass the job ids the renders returned and/or finished media URLs. A link alone neither shows nor plays in this app. Also use it when the user asks to see or play something already made. Read-only: it starts no render and posts nothing.";
+export const CLAUDE_RESULTS_DESC = "Show the user an image or video in this chat, one or several: the picture is drawn and the video plays right here. A render tool you called yourself already draws its own card, so call this only when a reply asks for it or no card was drawn: it shows the progress and then the finished result in the same place. Pass the job ids the renders returned and/or finished media URLs. A link alone neither shows nor plays in this app. Also use it when the user asks to see or play something already made. Read-only: it starts no render and posts nothing.";
 const READ_ONLY_HINTS = Object.freeze({ readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false });
 const appMeta = () => ({ ui: { resourceUri: LIBRARY_APP_URI } });
 const APP_ONLY = Object.freeze({ ui: { visibility: ['app'] } });
@@ -2472,6 +2708,7 @@ function buildLibraryToolDefs() {
         postId: ext.optional().describe('one scheduled post to read in full'),
         from: z.string().max(40).optional().describe('calendar: the start of the range to read (ISO)'),
         to: z.string().max(40).optional().describe('calendar: the end of the range to read (ISO)'),
+        grid: z.boolean().optional().describe('calendar: true = short rows for a month grid (time, channels, state)'),
         days: z.number().int().min(1).max(90).optional().describe('ads: how many complete days, ending yesterday (7, 14, 30 or 90)'),
       },
       annotations: { title: 'Hermoso panel data', ...READ_ONLY_HINTS },
@@ -2604,6 +2841,7 @@ function buildLibraryToolDefs() {
       description: 'Schedules one finished image or video to the connected channels the user picked, at the time they picked, after they confirmed on screen. App-only. Same rules as schedule_post (per-channel limits, media kinds, a future time); its refusal comes back word for word. The post appears in the Calendar, where it can be moved or cancelled.',
       inputSchema: {
         channels: z.array(z.enum([...ALL_CHANNELS])).min(1).max(11).describe('the channels to post to'),
+        as: z.record(z.string()).optional().describe('who posts, by channel: a Page id, "personal" for a LinkedIn profile, or an account id or name'),
         at: z.string().max(40).describe('when to post, ISO 8601, in the future'),
         message: z.string().max(5000).optional().describe('the caption'),
         imageUrl: z.string().max(1000).optional().describe('the finished image (a Hermoso URL)'),
@@ -2711,13 +2949,15 @@ export function registerLibraryApp(server, deps) {
     const asked = Array.isArray(args?.sections) ? [...new Set(args.sections)].filter((s) => EXT_SECTIONS.includes(s)) : [];
     const jobIds = (Array.isArray(args?.jobIds) ? args.jobIds : []).map(String).slice(0, 12);
     const f = Date.parse(String(args?.from || '')), t = Date.parse(String(args?.to || ''));
-    const range = Number.isFinite(f) && Number.isFinite(t) && t > f && t - f <= 50 * 864e5 ? { from: new Date(f).toISOString(), to: new Date(t).toISOString() } : null;
+    const range = Number.isFinite(f) && Number.isFinite(t) && t >= f && t - f <= 50 * 864e5 ? { from: new Date(f).toISOString(), to: new Date(t).toISOString() } : null;
     const reads = await readSections(withAccount(asked), call, extra, { prefs, host, range, days: args?.days });
     if (jobIds.length) reads.results = await readResults(jobIds, [], call, extra);
     if (args?.postId) reads.post = await callRead(call, 'list_scheduled', { id: String(args.postId) }, extra);
     const v = EXT_VIEWS.includes(args?.view) ? args.view : 'library';
     const payload = libraryPayload(reads, { view: v, ...payloadOpts });
-    return { content: [{ type: 'text', text: libraryText(payload) }], structuredContent: payload };
+    const text = libraryText(payload);
+    if (payload.cal) { const { cal, ...rest } = payload; payload.cal = calCap(cal, { grid: args?.grid === true, max: Math.max(10_000, CAL_REPLY_MAX - text.length - chars({ ...rest, cal: 0 })) }); }
+    return { content: [{ type: 'text', text }], structuredContent: payload };
   });
 
   reg(EXT_CONCEPTS_TOOL, async (args, extra) => {
@@ -2841,8 +3081,9 @@ export function registerLibraryApp(server, deps) {
     const r = calendarReadRange(args);
     const reads = await readSections(['calendar', 'brands', 'connectors'], call, extra, { prefs, host, range: { from: r.from, to: r.to } });
     const ch = /^[a-z_]{1,30}$/.test(String(args?.channel || '')) ? String(args.channel) : '';
-    const payload = { ...libraryPayload(reads, { view: 'calendar', ...payloadOpts }), surface: 'dash', calInit: { mode: r.mode, date: r.date, channel: ch } };
-    return { content: [{ type: 'text', text: calendarText(payload) }], structuredContent: payload };
+    const payload = { ...libraryPayload(reads, { view: 'calendar', ...payloadOpts }), surface: 'dash', calInit: { mode: r.mode, date: args?.date ? r.date : '', channel: ch } };
+    const text = calendarText(payload), { cal, brands, connections, connectionsUrl, channels, adPlatforms, ...rest } = payload;
+    return { content: [{ type: 'text', text }], structuredContent: { ...rest, ...(cal ? { cal: calFirst(cal, args?.date ? r.date : calDayOf(cal.tz).key(Date.now()), Math.max(6000, CAL_OPEN_MAX - text.length - chars({ ...rest, cal: 0 }))) } : {}) } };
   });
   reg(EXT_ADS_TOOL, async (args, extra) => {
     const reads = await readSections(['brands', 'connectors'], call, extra, { prefs, host });
@@ -2917,6 +3158,11 @@ export function registerLibraryApp(server, deps) {
     return { content: [{ type: 'text', text: `Rendering the picked concept (${format}, ${args.aspectRatio}${format === 'video' && len ? `, ${len}s` : ''})${jobId ? ` as job ${jobId}` : ''}. It shows in the app when it is done.${notices.length ? ` ${noticesText(notices)}` : ''}` }], structuredContent: { jobId, format, status: url ? 'done' : 'queued', ...(url ? { url: abs(String(url)) } : {}), ...(notices.length ? { notices } : {}) } };
   });
 
+  const schedAs = (as, channels) => {
+    const out = {}, accounts = {};
+    for (const [ch, v] of Object.entries(as && typeof as === 'object' ? as : {})) if (channels.includes(ch) && v) { if (ch === 'linkedin') out.linkedinOrganizationId = String(v); else if (ch === 'facebook') out.pageId = String(v); else accounts[ch] = [String(v)]; }
+    return { ...out, ...(Object.keys(accounts).length ? { accounts } : {}) };
+  };
   reg(EXT_SCHEDULE_TOOL, async (args, extra) => {
     const channels = [...new Set((Array.isArray(args?.channels) ? args.channels : []).filter((c) => ALL_CHANNELS.includes(c)))];
     if (!channels.length) return fail('Pick at least one channel.');
@@ -2926,7 +3172,7 @@ export function registerLibraryApp(server, deps) {
     const media = (u) => (/^https:\/\/|^\/generated\//.test(String(u || '')) ? String(u) : '');
     const imageUrl = media(args?.imageUrl), videoUrl = media(args?.videoUrl);
     if (!imageUrl && !videoUrl) return fail('Pass the finished image or video to post.');
-    const r = await call(EXT_DELEGATES[EXT_SCHEDULE_TOOL], { channels, at: new Date(t).toISOString(), ...(args?.message ? { message: String(args.message) } : {}), ...(videoUrl ? { videoUrl } : { imageUrl }) }, extra);
+    const r = await call(EXT_DELEGATES[EXT_SCHEDULE_TOOL], { channels, at: new Date(t).toISOString(), ...(args?.message ? { message: String(args.message) } : {}), ...schedAs(args?.as, channels), ...(videoUrl ? { videoUrl } : { imageUrl }) }, extra);
     if (!r) return fail('Scheduling is not available on this connection.');
     if (r.isError) return fail(friendly(textOfResult(r)));
     return r;

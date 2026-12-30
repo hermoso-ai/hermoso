@@ -311,6 +311,26 @@ export function fitForChat(tool, result, meta = null, opts = {}) {
 }
 export function replySize(r) { try { const text = (Array.isArray(r?.content) ? r.content : []).reduce((s, b) => s + (b?.type === 'text' ? String(b.text || '').length : 0), 0), data = r?.structuredContent ? JSON.stringify(r.structuredContent).length : 0; return { text, data, all: text + data }; } catch { return { text: 0, data: 0, all: 0 }; } }
 
+export function answerSeen(before, after, host) {
+  try {
+    if (!after || after.isError || before?.isError) return null;
+    const textOf = (r) => (Array.isArray(r?.content) ? r.content : []).filter((b) => b?.type === 'text').map((b) => String(b.text || '')).join('\n');
+    const src = before?.structuredContent || leadingJson(textOf(before))?.value, lists = [];
+    const look = (v, deep) => { if (Array.isArray(v)) { if (v.length > 2 && v.slice(0, 5).every(isObj)) lists.push(v); return; } if (isObj(v) && deep) for (const [k, x] of Object.entries(v)) if (k !== 'hermosoCards') look(x, deep - 1); };
+    look(src, 3); if (!lists.length) return null;
+    const flat = (s) => String(s).replace(/\s+/g, ' ').trim().toLowerCase();
+    const facts = (v, out, deep) => { for (const x of Object.values(v)) { if (typeof x === 'string' && flat(x).length > 3) out.add(flat(x).slice(0, 24)); else if (typeof x === 'number' && Math.abs(x) >= 100) out.add(String(x)); else if (isObj(x) && deep) facts(x, out, deep - 1); } return out; };
+    const said = flat(textOf(after) + (host === 'claude' || !after.structuredContent ? '' : JSON.stringify(after.structuredContent))), bare = said.replace(/(\d),(?=\d{3})/g, '$1');
+    let judged = false;
+    for (const list of lists) {
+      const rows = list.slice(0, 5).map((r) => facts(r, new Set(), 2)), own = rows.map((s, i) => [...s].filter((f) => !rows.some((o, j) => j !== i && o.has(f)))).filter((x) => x.length);
+      if (own.length < 3) continue;
+      judged = true; if (own.some((x) => x.some((f) => said.includes(f) || bare.includes(f)))) return true;
+    }
+    return judged ? false : null;
+  } catch { return null; }
+}
+
 export function cardDataOn(accountId, env = (typeof process !== 'undefined' ? process.env?.HERMOSO_CARD_META : '')) { const v = String(env || '').split(',').map((x) => x.trim()).filter(Boolean); return v.includes('all') || (!!accountId && v.includes(String(accountId))); }
 export function cardDataAside(r) {
   const d = r?.structuredContent; if (!isObj(d) || !isObj(d.hermosoCards) || r.isError) return r;

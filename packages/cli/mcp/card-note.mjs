@@ -22,6 +22,7 @@ export function cardNote(tool, args, r) {
   if (cardHasWork(sc)) return null;
   const text = String((r?.content || []).find((c) => c && c.type === 'text')?.text || '');
   if (r?.isError) return CREDIT_RE.test(text) ? { credits: true } : { title: 'This didn\'t go through', text: 'The message below says why.' };
+  if (sc?.planShown === true && Array.isArray(sc.plan)) return { title: sc.plan.length === 1 ? 'Your plan: 1 post' : `Your week: ${sc.plan.length} posts`, text: 'The plan is in the message below. Nothing was made yet.' };
   if (sc?.needsConfirm === true && Number(sc.quote?.credits) > 0) return { title: `${Number(sc.quote.posts) > 1 ? `${sc.quote.posts} posts cost` : 'This costs'} about ${Math.round(Number(sc.quote.credits))} credits`, text: 'Nothing was made.' };
   if (PRICE_RE.test(text) || sc?.getCost === true || sc?.dryRun === true || sc?.quoteOnly === true) {
     const q = sc?.quote || sc?.raw || sc || {};
@@ -37,5 +38,6 @@ export function withCardNote(tool, args, r) {
   if (!r || typeof r !== 'object' || !Array.isArray(r.content)) return r;
   let note = null; try { note = cardNote(String(tool || ''), args, r); } catch { return r; }
   if (note) return { ...r, structuredContent: { ...(r.structuredContent || {}), cardNote: note, cardTool: String(tool || '') } };
-  const s = r.structuredContent; return s && !['jobId', 'url', 'image', 'video', 'jobs'].some((k) => full(s[k])) ? { ...r, structuredContent: { ...s, cardTool: String(tool || '') } } : r;
+  const s0 = r.structuredContent, s = s0 && (s0.stillRendering === true || s0.status === 'queued' || s0.status === 'running') ? { ...s0, saidAt: Date.now() } : s0; if (s !== s0) r = { ...r, structuredContent: s };
+  return s && !['jobId', 'url', 'image', 'video', 'jobs'].some((k) => full(s[k])) ? { ...r, structuredContent: { ...s, cardTool: String(tool || '') } } : r;
 }

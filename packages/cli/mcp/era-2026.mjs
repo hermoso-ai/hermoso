@@ -166,7 +166,7 @@ const MAX_MESSAGE = 6000;
 export function confirmForm(toolName, message) {
   const requestedSchema = {
     type: 'object',
-    properties: { confirm: { type: 'boolean', title: 'Yes, go ahead', description: 'Do exactly what is described above.', default: true } },
+    properties: { confirm: { type: 'boolean', title: 'Yes, go ahead', description: 'Do exactly what is described above.', default: false } },
   };
   assertNoSecretFields(requestedSchema);
   const text = String(message || '').trim() || `Run ${toolName}?`;
@@ -207,10 +207,11 @@ export function needsConfirmOf(result) {
 export const needsMoreThanAYes = (result) => /\bconfirm[A-Z][A-Za-z]+\b/.test(resultText(result) + ' ' + JSON.stringify(result?.structuredContent ?? ''));
 export const resultText = (result) => (Array.isArray(result?.content) ? result.content.filter((c) => c && c.type === 'text').map((c) => String(c.text || '')).join('\n') : '');
 const MODEL_CONFIRM_SENTENCE_RE = /[^.!?\n]*\b(?:confirm\s*:\s*true|confirm=true|"confirm"\s*:\s*true|only on (?:a|their) yes|ask the user (?:first|before)|get (?:an explicit|the user'?s?) yes)\b[^.!?\n]*[.!?]?/gi;
+const QUOTE_ROWS_RE = /\n?quote(?:\.[\w.]+)? \((?:first \d+ of )?\d+\):\n(?:(?!\S[^\n]* \((?:first \d+ of )?\d+\):$)[^\n]*(?:\n|$))*/gm;
 export function confirmMessageOf(result) {
   const sc = result && result.structuredContent && typeof result.structuredContent === 'object' ? result.structuredContent : {};
   const src = [sc.summary, sc.note, resultText(result)].find((v) => typeof v === 'string' && v.trim()) || '';
-  const out = src.replace(/^\s*⚠\s*/u, '').replace(MODEL_CONFIRM_SENTENCE_RE, '').replace(/[ \t]{2,}/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+  const out = src.replace(QUOTE_ROWS_RE, '\n').replace(/^\s*⚠\s*/u, '').replace(MODEL_CONFIRM_SENTENCE_RE, '').replace(/[ \t]{2,}/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
   return out || src.trim();
 }
 export function withConfirm(name, args) {
@@ -232,13 +233,14 @@ export function inputRequiredResult({ toolName, message, state }) {
 export function confirmAnswer(inputResponses) {
   const r = inputResponses && typeof inputResponses === 'object' ? inputResponses[CONFIRM_KEY] : null;
   if (!r || typeof r !== 'object') return null;
-  if (r.action === 'accept' && !(r.content && r.content.confirm === false)) return 'accepted';
-  if (r.action === 'accept' || r.action === 'decline') return 'declined';
+  if (r.action === 'accept') return r.content?.confirm === true || r.content?.confirm === 'true' ? 'accepted' : 'unticked';
+  if (r.action === 'decline') return 'declined';
   if (r.action === 'cancel') return 'dismissed';
   return null;
 }
 export function notConfirmedResult(name, answer) {
   if (answer === 'dismissed') return { content: [{ type: 'text', text: `The confirmation form was closed without an answer (some hosts cannot show forms, for example a headless run), so ${name} did not run and nothing was changed or charged. If the user has already said yes to exactly this in the conversation, call ${name} again with confirm:true; otherwise ask them first.` }], structuredContent: { declined: false, dismissed: true, ran: false } };
+  if (answer === 'unticked') return { content: [{ type: 'text', text: `The form came back without "Yes, go ahead" ticked, so ${name} did not run. Nothing was changed and nothing was charged. Ask the user whether they meant yes; if so, call ${name} again without confirm and they can tick the box.` }], structuredContent: { declined: true, unticked: true, ran: false } };
   return { content: [{ type: 'text', text: `The user said no, so ${name} did not run. Nothing was changed and nothing was charged.` }], structuredContent: { declined: true, ran: false } };
 }
 
@@ -256,7 +258,7 @@ export function withDirCode(name, args, arg, code) {
   a[arg] = code; return a;
 }
 export function dirNotDoneResult(dir, answer) {
-  const how = answer === 'dismissed' ? 'cancelled' : 'declined';
+  const how = answer === 'dismissed' ? 'cancelled' : answer === 'unticked' ? 'did not tick "Yes, go ahead"' : 'declined';
   return {
     content: [{ type: 'text', text: `Not done: the user ${how} on the confirmation form. Nothing was published, sent or changed.\n\n${dir.text}` }],
     structuredContent: { confirmation: { status: 'declined', via: 'elicitation', action: dir.action, destinations: dir.destinations } },

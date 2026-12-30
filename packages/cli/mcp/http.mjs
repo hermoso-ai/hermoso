@@ -1,3 +1,4 @@
+import { resolveRequestBrand, brandStoreFields } from './request-brand.mjs';
 import { randomUUID, createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
@@ -6,17 +7,20 @@ import { withToolListCache, warmListedSchemas } from './list-cache.mjs';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { SUPPORTED_PROTOCOL_VERSIONS, LATEST_PROTOCOL_VERSION, ListToolsRequestSchema, CallToolRequestSchema } from '@modelcontextprotocol/sdk/types.js';
 import { Server as LowLevelServer } from '@modelcontextprotocol/sdk/server/index.js';
-import { registerTools, warmFocusedScopes, readChatgptDirectory, MCP_INSTRUCTIONS, instructionsFor, parseToolScope, DEFAULT_TOOL_GROUPS, anonDiscoveryGroups, widgetHostScope, withFirstRunLine, firstRunOffers, recallClaudeCard, setClaudeCardMemory } from './tools.mjs';
+import { registerTools, setReplyWatch, warmFocusedScopes, readChatgptDirectory, MCP_INSTRUCTIONS, instructionsFor, parseToolScope, DEFAULT_TOOL_GROUPS, anonDiscoveryGroups, widgetHostScope, withFirstRunLine, firstRunOffers, recallClaudeCard, setClaudeCardMemory } from './tools.mjs';
 import { chatgptExtRequested, claudeAppOn, claudeAppScopeBlocks } from './openai-extensions.mjs';
 import { CURATED_SCOPES, isCuratedToken, listingOf, mcpPathScope } from './directory-curated.mjs';
 import { mcpCtx, connectedProviders, zoneOfCall, CLI_PKG } from './client.mjs';
 import { serveModernFactory } from './era-2026-serve.mjs';
+import { isOurTicket } from './era-2026.mjs';
 import { installAnswerStates } from './answer-states.mjs';
 import { isReadOnlyGrant, readOnlyToolServer } from './grant-scope.mjs';
 
 const PKG_VERSION = (() => { const r = createRequire(import.meta.url); for (const p of ['../cli/package.json', '../package.json']) { try { const v = r(p).version; if (v) return v; } catch {} } return '0.0.0'; })();
-export function mountRemoteMcp(app, { verifyBearer, publicBaseUrl, onSessionStart = null, onSessionEnd = null, onAnonDiscovery = null, onFirstCall = null, onConnectEvent = null, firstRunFor = null, sessionSecret = null, selfhostRelay = null, claudeCardMemory = null, serverFlagsOn = null } = {}) {
+export function mountRemoteMcp(app, { verifyBearer, publicBaseUrl, onSessionStart = null, onSessionEnd = null, onAnonDiscovery = null, onFirstCall = null, onConnectEvent = null, onTaskPollRefused = null, onReplyJudged = null, firstRunFor = null, sessionSecret = null, selfhostRelay = null, claudeCardMemory = null, serverFlagsOn = null, resolveNamedBrand = null } = {}) {
+  if (onReplyJudged) setReplyWatch(onReplyJudged);
   if (claudeCardMemory) setClaudeCardMemory(claudeCardMemory);
+  const pollRefused = (user, why, client) => { try { console.error(`[mcp-task-refused] ${why} client=${String(client || '').slice(0, 40)}`); if (user?.accountId) onTaskPollRefused?.({ accountId: user.accountId, why, client: String(client || '').slice(0, 40) }); } catch {} };
   const connectEvent = (req, evt) => { if (typeof onConnectEvent !== 'function') return; try { onConnectEvent({ ua: String(req?.headers?.['user-agent'] || '').slice(0, 160), ...evt }); } catch {} };
   if (envSetting('MCP_REMOTE') !== '1') return false;
   if (typeof verifyBearer !== 'function') {
@@ -79,6 +83,7 @@ export function mountRemoteMcp(app, { verifyBearer, publicBaseUrl, onSessionStar
     } catch (e) { res.status(503).json({ error: 'server card unavailable, try again', detail: String(e?.message || e).slice(0, 200) }); }
   });
 
+  const namedBrandOf = (req) => (req._namedBrand ||= resolveRequestBrand(req, resolveNamedBrand));
   const SESSION_MAX = Math.max(2, Number(process.env.MCP_SESSION_MAX || 16));
   const SESSION_IDLE_MS = Math.max(1000, Number(process.env.MCP_SESSION_IDLE_MS || 30 * 60e3));
   const sessions = new Map();
@@ -236,9 +241,9 @@ const inflightNameOf = (body) => { const msgs = Array.isArray(body) ? body : [bo
   const srcOf = (req) => { const v = String(req.query?.src || '').trim().toLowerCase(); return /^[a-z0-9][a-z0-9_.-]{0,39}$/.test(v) ? v : null; };
   const methodsOf = (body) => (Array.isArray(body) ? body : [body]).map((m) => m && m.method).filter(Boolean);
   const modern = serveModernFactory({
-    PKG_VERSION, scopeFor, isWidgetHost, WIDGET_HOST_RE, extAsked, srcOf, connectEvent, firstRunFor, onSessionStart, onSessionEnd, onFirstCall,
+    PKG_VERSION, scopeFor, isWidgetHost, WIDGET_HOST_RE, extAsked, srcOf, connectEvent, pollRefused, firstRunFor, onSessionStart, onSessionEnd, onFirstCall,
     streams: { canOpen: () => !draining && openGetStreams < GET_STREAM_MAX, open: () => { openGetStreams++; }, close: () => { openGetStreams = Math.max(0, openGetStreams - 1); }, track: (r) => openGetResponses.add(r), untrack: (r) => openGetResponses.delete(r), lifeMs: GET_STREAM_MS, draining: () => draining },
-    wallMs: MCP_CALL_WALL_MS,
+    wallMs: MCP_CALL_WALL_MS, namedBrandOf,
   });
 
   async function serveAnonDiscovery(req, res, scope) {
@@ -269,7 +274,8 @@ const inflightNameOf = (body) => { const msgs = Array.isArray(body) ? body : [bo
     const chatgptFull = !!scope0?.full && isWidgetHost(hostName, req);
     const scope = widgetHostScope(scope0, isWidgetHost(hostName, req) && !chatgptFull);
     sweepSessions();
-    const connectors = await mcpCtx.run({ token, remote: true, client: remembered }, () => connectedProviders());
+    const _nb = await namedBrandOf(req);
+    const connectors = await mcpCtx.run({ token, remote: true, client: remembered, ...brandStoreFields(_nb?.refused ? null : _nb) }, () => connectedProviders());
     const widgetHost = isWidgetHost(hostName, req) && !chatgptFull;
     const baseInstructions = instructionsFor(scope, { widgetHost });
     let firstRun = null;
@@ -391,7 +397,7 @@ const inflightNameOf = (body) => { const msgs = Array.isArray(body) ? body : [bo
       if (!init && req.method === 'POST' && methodsOf(req.body).includes('server/discover')) {
         return res.status(400).json({ jsonrpc: '2.0', error: { code: -32000, message: 'Bad Request: this server speaks the initialize-based MCP revisions (2025-11-25 and earlier). Send initialize to open a session.' }, id: null });
       }
-      if (!init) { try { const b = Array.isArray(req.body) ? req.body[0] : req.body; console.error(`[mcp-no-session] method=${String(b?.method || '').slice(0, 40)} tool=${String(b?.params?.name || '').slice(0, 60)} proto=${String(req.headers['mcp-protocol-version'] || '').slice(0, 16)} client=${String(b?.params?._meta?.['io.modelcontextprotocol/clientInfo']?.name || '').slice(0, 40)} ua=${String(req.headers['user-agent'] || '').slice(0, 60)}`); } catch {} return needSession(res); }
+      if (!init) { try { const b = Array.isArray(req.body) ? req.body[0] : req.body; console.error(`[mcp-no-session] method=${String(b?.method || '').slice(0, 40)} tool=${String(b?.params?.name || '').slice(0, 60)} proto=${String(req.headers['mcp-protocol-version'] || '').slice(0, 16)} client=${String(b?.params?._meta?.['io.modelcontextprotocol/clientInfo']?.name || '').slice(0, 40)} ua=${String(req.headers['user-agent'] || '').slice(0, 60)}`); if (b?.method === 'tasks/get' && isOurTicket(b?.params?.taskId)) pollRefused(user, 'not admitted', b?.params?._meta?.['io.modelcontextprotocol/clientInfo']?.name); } catch {} return needSession(res); }
       entry = await openSession(req, res, { token, user });
       if (!entry) return;
     } else {
@@ -421,7 +427,7 @@ const inflightNameOf = (body) => { const msgs = Array.isArray(body) ? body : [bo
     for (const k of idKeys) inflight.set(k, rec);
     const free = () => { for (const k of idKeys) if (inflight.get(k) === rec) inflight.delete(k); release(); };
     res.once('close', free);
-    try { await mcpCtx.run({ token, remote: true, client: entry.client || '', claudeApp: !!entry.claudeApp, chatgptFull: !!entry.chatgptFull, firstRun: entry.firstRun || null, accountId: entry.user?.accountId || null, ua: entry.ua || '', src: entry.src || '', listing: entry.listing || '', tz: zoneOfCall(req.body), clientIp: String(req.headers['cf-connecting-ip'] || String(req.headers['x-forwarded-for'] || '').split(',')[0] || req.socket?.remoteAddress || '').trim().slice(0, 64) }, () => entry.transport.handleRequest(req, res, req.body)); }
+    try { await mcpCtx.run({ token, remote: true, client: entry.client || '', claudeApp: !!entry.claudeApp, chatgptFull: !!entry.chatgptFull, firstRun: entry.firstRun || null, accountId: entry.user?.accountId || null, ua: entry.ua || '', src: entry.src || '', listing: entry.listing || '', tz: zoneOfCall(req.body), ...brandStoreFields(await namedBrandOf(req)), clientIp: String(req.headers['cf-connecting-ip'] || String(req.headers['x-forwarded-for'] || '').split(',')[0] || req.socket?.remoteAddress || '').trim().slice(0, 64) }, () => entry.transport.handleRequest(req, res, req.body)); }
     finally { if (wall) clearTimeout(wall); free(); }
     for (const k of rpcCancelledIdKeys(req.body)) {
       const r = inflight.get(k);

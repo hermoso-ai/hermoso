@@ -130,7 +130,7 @@ async function main() {
     const r = await resolveSavedProfile(cfg, { apiBase: process.env.HERMOSO_API_BASE, token: process.env.HERMOSO_TOKEN });
     if (r.warning) console.error(r.warning);
     if (r.changed) { try { await saveConfig(r.cfg); } catch {} }
-    if (r.profile) process.env.HERMOSO_PROFILE = r.profile;
+    if (r.profile) { process.env.HERMOSO_PROFILE = r.profile; process.env.HERMOSO_PROFILE_SAVED = '1'; }
   }
   if (cfg.owner && !process.env.HERMOSO_OWNER) process.env.HERMOSO_OWNER = cfg.owner;
 

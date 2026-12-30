@@ -16,6 +16,7 @@ export const PROFILE = envSetting('PROFILE') || '';
 export const OWNER = envSetting('OWNER') || '';
 let _pin = null;
 export const pinnedProfile = () => (_pin ? _pin.profile : (PROFILE === 'default' ? '' : PROFILE));
+export const profileNamed = () => !_pin && !!PROFILE && PROFILE !== 'default' && process.env.HERMOSO_PROFILE_SAVED !== '1';
 export const pinnedOwner = () => (_pin ? _pin.owner : OWNER);
 const cliConfigFile = () => path.join(os.homedir(), '.hermoso', 'config.json');
 export async function setPinnedProfile(profile, owner = '') {
@@ -73,7 +74,7 @@ function headers(extra = {}) {
   return h;
 }
 
-export const CLI_PKG = 'hermoso@0.1.780';
+export const CLI_PKG = 'hermoso@0.1.781';
 export const SIGN_IN_HINT = `Not signed in. Run \`npx -y ${CLI_PKG} auth login\` (it opens a browser; on a machine with none, add --device for a link and a code), or set HERMOSO_TOKEN to an agent key (hmk_…) created at app.hermoso.ai on the API, MCP & CLI tab, under Terminal & API keys.`;
 export const signedOut = () => !mcpCtx.getStore() && !TOKEN && !/^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:|\/|$)/.test(API_BASE);
 export function signInMessage(status, body, msg, isSignedOut = signedOut()) {
@@ -104,7 +105,10 @@ function answerLost(e, { read = false, free = false, status = 200 } = {}) {
     : `Hermoso answered HTTP ${status}, but ${what}. The request itself was received and has most likely taken effect: check before sending it again, because sending it twice can duplicate it.`),
   { _answerLost: true, ...(cut ? { _cut: true, _transport: true, _viaApi: true } : {}) });
 }
-async function unwrap(res, { read = false, free = false, path = '' } = {}) {
+function emptyRead({ free = false, path = '' } = {}) {
+  return Object.assign(new Error(`Hermoso answered that read with nothing in it${path ? ` (${path})` : ''}, so nothing can be shown. That does not mean there is nothing there. ${readChanged()}${free ? '' : ` ${MAY_HAVE_CHARGED}`}${toolCtx.getStore()?.wrote ? '' : ' Try again; if it keeps answering nothing, report_bug with this sentence.'}`), { _emptyRead: true });
+}
+async function unwrap(res, { read = false, free = false, path = '', nullMeans = false } = {}) {
   let body = null;
   if (!read && res.ok) markWrote();
   try { body = await res.json(); } catch (e) { if (read && isDeadline(e)) throw readDeadlineError(); if (res.ok && res.status !== 204 && res.status !== 205) throw answerLost(e, { read, free, status: res.status }); }
@@ -123,6 +127,7 @@ async function unwrap(res, { read = false, free = false, path = '' } = {}) {
   keepReplyData(body);
   const out = body && Object.prototype.hasOwnProperty.call(body, 'data') ? body.data : body;
   if (out == null && res.ok) { try { const st = toolCtx.getStore(); if (st) { let at = String(path || ''); if (!at) { try { at = new URL(String(res.url || '')).pathname; } catch { at = ''; } } (st.nullAnswers ||= []).push({ path: at.split('?')[0].slice(0, 120), read: !!read, free: !!free }); } } catch {} }
+  if (out == null && res.ok && !nullMeans && (read || toolCtx.getStore()?.readTool === true)) { let at = String(path || ''); if (!at) { try { at = new URL(String(res.url || '')).pathname; } catch {} } throw emptyRead({ free: read ? free : askAgainFree(at), path: at.split('?')[0].slice(0, 120) }); }
   return out;
 }
 
@@ -182,12 +187,12 @@ export function reportDeadEnd(kind, tool, detail, inputs) {
   } catch {   }
 }
 
-export async function apiGet(p, query, { subcall = false } = {}) {
+export async function apiGet(p, query, { subcall = false, nullMeans = false } = {}) {
   const clean = query && Object.fromEntries(Object.entries(query).filter(([, v]) => v !== undefined && v !== null && v !== ''));
   const qs = clean && Object.keys(clean).length ? '?' + new URLSearchParams(clean).toString() : '';
   const free = askAgainFree(p);
-  const ask = async () => unwrap(await fetchRead(`${API_BASE}${withBrandScope(`${p}${qs}`)}`, { headers: headers(subcall ? { 'x-hermoso-subcall': '1' } : {}) }, free), { read: true, free, path: p });
-  try { return await ask(); } catch (e) { if (!e?._cut || !free) throw e; }
+  const ask = async () => unwrap(await fetchRead(`${API_BASE}${withBrandScope(`${p}${qs}`)}`, { headers: headers(subcall ? { 'x-hermoso-subcall': '1' } : {}) }, free), { read: true, free, path: p, nullMeans });
+  try { return await ask(); } catch (e) { if (!(e?._cut || e?._emptyRead) || !free) throw e; }
   return ask();
 }
 

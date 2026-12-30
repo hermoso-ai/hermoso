@@ -1,6 +1,6 @@
 
 export const READ_ONLY_GRANT_SCOPES = Object.freeze({
-  'hermoso.ad-research': Object.freeze(['/api/inspire/competitors', '/api/inspire/fanout', '/api/research/teardown', '/api/explore/chat', '/api/policy/check', '/api/video/words', '/api/creators/search']),
+  'hermoso.ad-research': Object.freeze(['/api/inspire/competitors', '/api/inspire/fanout', '/api/research/teardown', '/api/explore/chat', '/api/policy/check', '/api/video/words', '/api/video/analyze', '/api/creators/search']),
   'hermoso.ads-reporting': Object.freeze(['/api/google-ads/report', '/api/google-ads/keyword-ideas', '/api/linkedin/ads-report', '/api/microsoft-ads/report', '/api/reddit-ads/report', '/api/pinterest/ads-report', '/api/openai-ads/report', '/api/analytics/report', '/api/search-console/performance']),
 });
 export const GRANT_BOOKKEEPING_POSTS = Object.freeze(['/api/errors/report', '/api/agent/tool-usage']);

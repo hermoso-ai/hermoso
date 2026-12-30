@@ -9,6 +9,7 @@ import { curatedTokenOf, listingOf } from './directory-curated.mjs';
 import { installAnswerStates } from './answer-states.mjs';
 import { mcpCtx, connectedProviders, zoneOfCall, getJob, apiPost } from './client.mjs';
 import * as E from './era-2026.mjs';
+import { brandStoreFields } from './request-brand.mjs';
 import { settleCallArgs } from './arg-guard.mjs';
 import { claudeAppHost, claudeAppOn, claudeAppScopeBlocks } from './openai-extensions.mjs';
 import { isReadOnlyGrant, readOnlyToolServer } from './grant-scope.mjs';
@@ -18,7 +19,7 @@ const Passthrough = z.object({}).passthrough();
 const sha = (s) => createHash('sha256').update(String(s)).digest('hex');
 
 export function serveModernFactory(deps) {
-  const { PKG_VERSION, scopeFor, isWidgetHost, WIDGET_HOST_RE, extAsked, srcOf, connectEvent, firstRunFor, onSessionStart, onSessionEnd, onFirstCall, streams, wallMs } = deps;
+  const { PKG_VERSION, scopeFor, isWidgetHost, WIDGET_HOST_RE, extAsked, srcOf, connectEvent, pollRefused = () => {}, firstRunFor, onSessionStart, onSessionEnd, onFirstCall, streams, wallMs, namedBrandOf } = deps;
   const ERA = E.eraConfig(process.env);
   const SERVER_INFO = { name: 'hermoso', title: 'Hermoso', version: PKG_VERSION };
   const CTX_MAX = Math.max(2, Number(process.env.MCP_MODERN_CTX_MAX || 32));
@@ -65,7 +66,7 @@ export function serveModernFactory(deps) {
     const ua = String(req.headers['user-agent'] || '').slice(0, 120);
     const ext = extAsked(req, scope);
     const tokenHash = sha(token);
-    const key = [tokenHash, JSON.stringify(scope), client, chatgptFull ? 'full' : '', ext ? 'ext' : '', claudeAppHost({ client, ua }) ? 'claudeapp' : ''].join('|');
+    const key = [tokenHash, JSON.stringify(scope), client, chatgptFull ? 'full' : '', ext ? 'ext' : '', claudeAppHost({ client, ua }) ? 'claudeapp' : '', req._brandFields?.profile ? `${req._brandFields.owner}/${req._brandFields.profile}` : ''].join('|');
     sweep();
     const hit = ctxs.get(key);
     if (hit && hit.entry && Date.now() - hit.entry.startedAt > CTX_MAX_AGE_MS) drop(key, 'age');
@@ -73,7 +74,7 @@ export function serveModernFactory(deps) {
     const slot = { lastSeen: Date.now(), entry: null, p: null };
     slot.p = (async () => {
       connectEvent(req, { step: 'mcp-use', ok: true, tokenHash });
-      const connectors = await mcpCtx.run({ token, remote: true, client }, () => connectedProviders());
+      const connectors = await mcpCtx.run({ token, remote: true, client, ...(req._brandFields?.brandRefusal ? {} : req._brandFields) }, () => connectedProviders());
       const baseInstructions = instructionsFor(scope, { widgetHost });
       let firstRun = null;
       if (typeof firstRunFor === 'function' && user.accountId) {
@@ -100,7 +101,7 @@ export function serveModernFactory(deps) {
   }
 
   async function inner(e, req, token, method, params, { signal, timeout = 60_000, extraStore = {} } = {}) {
-    const store = { token, remote: true, client: e.client || '', claudeApp: !!e.claudeApp, chatgptFull: !!e.chatgptFull, firstRun: e.firstRun || null, accountId: e.user?.accountId || null, ua: e.ua || '', src: e.src || '', listing: listingOf(e.scope), clientIp: String(req.headers['cf-connecting-ip'] || String(req.headers['x-forwarded-for'] || '').split(',')[0] || req.socket?.remoteAddress || '').trim().slice(0, 64), ...extraStore };
+    const store = { token, remote: true, client: e.client || '', claudeApp: !!e.claudeApp, chatgptFull: !!e.chatgptFull, firstRun: e.firstRun || null, accountId: e.user?.accountId || null, ua: e.ua || '', src: e.src || '', listing: listingOf(e.scope), clientIp: String(req.headers['cf-connecting-ip'] || String(req.headers['x-forwarded-for'] || '').split(',')[0] || req.socket?.remoteAddress || '').trim().slice(0, 64), ...(req._brandFields || {}), ...extraStore };
     e.inflight = (e.inflight || 0) + 1;
     try {
       if (e.closed) return { rpcError: { code: E.ERR.INTERNAL, message: 'This server was just refreshed; send the request again.' } };
@@ -111,7 +112,7 @@ export function serveModernFactory(deps) {
       return { rpcError: { code: E.ERR.INTERNAL, message: String(err?.message || err).slice(0, 300) } };
     } finally { e.inflight--; closeIfIdle(e); }
   }
-  const store = (e, req, token, extra = {}) => ({ token, remote: true, client: e.client || '', claudeApp: !!e.claudeApp, chatgptFull: !!e.chatgptFull, firstRun: e.firstRun || null, accountId: e.user?.accountId || null, ua: e.ua || '', src: e.src || '', tz: zoneOfCall(req?.body), ...extra });
+  const store = (e, req, token, extra = {}) => ({ token, remote: true, client: e.client || '', claudeApp: !!e.claudeApp, chatgptFull: !!e.chatgptFull, firstRun: e.firstRun || null, accountId: e.user?.accountId || null, ua: e.ua || '', src: e.src || '', tz: zoneOfCall(req?.body), ...(req?._brandFields || {}), ...extra });
 
   async function toolIndex(e, req, token) {
     if (e.toolIndex) return e.toolIndex;
@@ -155,7 +156,9 @@ export function serveModernFactory(deps) {
       if (id === undefined || id === null) return res.status(202).end();
       const caps = E.clientCapsOfMeta(c.meta);
       if (trace) console.error(`[mcp-era] ${method} declares ${JSON.stringify(caps).slice(0, 300)}`);
-      if (method === 'tasks/get' && !E.readTaskId(p.taskId, user)) return fail(id, { code: E.ERR.INVALID_PARAMS, message: 'Unknown task.' });
+      if (method === 'tasks/get' && !E.readTaskId(p.taskId, user)) { if (E.isOurTicket(p.taskId)) pollRefused(user, 'made for another account', E.clientInfoOfMeta(c.meta).name); return fail(id, { code: E.ERR.INVALID_PARAMS, message: 'Unknown task.' }); }
+      const nb = typeof namedBrandOf === 'function' ? await namedBrandOf(req) : null;
+      req._brandFields = brandStoreFields(nb);
       const e = await ctxFor(req, res, token, user, c);
       if (!e) return;
       const ac = new AbortController();
@@ -237,10 +240,11 @@ export function serveModernFactory(deps) {
     const drawsCard = E.declaresTasks(caps) && !!e.claudeApp && !!(await toolIndex(e, req, token)).get(name)?._meta?.ui?.resourceUri;
     const wantsTasks = E.declaresTasks(caps) && !drawsCard;
     const canElicit = E.declaresFormElicitation(caps) && E.elicitableTool(name, args);
+    const confirmName = req._brandFields?.profile ? `${name}@${req._brandFields.owner}/${req._brandFields.profile}` : name;
     let confirmed = false;
     let dirCode = null;
     if (p.requestState !== undefined || p.inputResponses !== undefined) {
-      const v = E.checkConfirmState(p.requestState, { user, name, args });
+      const v = E.checkConfirmState(p.requestState, { user, name: confirmName, args });
       const ans = E.confirmAnswer(p.inputResponses);
       if (v.ok && ans && nonces.consume(v.nonce)) {
         const dir = takeDirCode(v.nonce);
@@ -262,7 +266,7 @@ export function serveModernFactory(deps) {
     if (r.rpcError) return fail(id, r.rpcError, r.rpcError.code === E.ERR.METHOD_NOT_FOUND ? 404 : 200);
     const result = r.result;
     if (!dirCode && canElicit && E.isDirPreview(result)) {
-      const state = E.mintConfirmState({ user, name, args });
+      const state = E.mintConfirmState({ user, name: confirmName, args });
       const nonce = E.confirmStateNonce(state);
       const sc = result.structuredContent.confirmation;
       const text = E.dirPreviewText(result, sc.code);
@@ -272,7 +276,7 @@ export function serveModernFactory(deps) {
     if (!confirmed && canElicit && E.needsConfirmOf(result) && !E.needsMoreThanAYes(result)) {
       const def = (await toolIndex(e, req, token)).get(name);
       const hasConfirm = name === 'call_tool' || !!def?.inputSchema?.properties?.confirm;
-      if (hasConfirm) return done(id, 'tools/call', E.inputRequiredResult({ toolName: name, message: E.confirmMessageOf(result), state: E.mintConfirmState({ user, name, args }) }));
+      if (hasConfirm) return done(id, 'tools/call', E.inputRequiredResult({ toolName: name, message: E.confirmMessageOf(result), state: E.mintConfirmState({ user, name: confirmName, args }) }));
     }
     {
       const ids = drawsCard ? [] : E.taskJobIdsFor(caps, result);

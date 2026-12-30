@@ -7,6 +7,7 @@ export const CREATE_FREE_READS = Object.freeze([
   'list_story_cards', 'get_story_card', 'start_story_film',
   'view_images',
   'list_voices', 'delete_voice',
+  'list_video_presets', 'list_gallery_submissions', 'list_winning_ads',
 ]);
 export const RESEARCH_FREE_READS = Object.freeze(['list_watch_findings', 'set_competitor_watch', 'find_company_contacts', 'set_ai_search_watch', 'ai_search_visibility_history', 'audit_url', 'apply_llms_txt_and_schema']);
 

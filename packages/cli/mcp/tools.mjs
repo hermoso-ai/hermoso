@@ -4,7 +4,7 @@ import { absolutizeAssetUrl, publicOrigin } from './public-url.mjs';
 import { envSetting } from './env-setting.mjs';
 import { createLateCalls, LATE_PREFIX, lateRunningReply, lateDoneReply, lateGoneReply, lateMakesPicture, withCardLine } from './late-calls.mjs';
 import { CHAT_FILE_INPUTS, FILE_INPUT_SAY, fileInputOf, settleFileArgs, placeFiles, kindOfFile, addLinkId, addLinksIn, swapAddLinks, addLinkReply, addLinkEmpty, chatgptFileSay } from './chat-files.mjs';
-import { apiGet, apiPost, apiPut, apiPatch, apiDelete, apiSSE, nullAnswerError, submitJob, getJob, getJobSettled, jobResult, pollJob, jobWaitMs, toRef, localRefVerdict, apiUpload, apiUploadUrl, isRemote, API_BASE, PROFILE, ENV_PREFIX, mcpCtx, storeSuffix, forgetWorkspaceScope, toolCtx, reportToolError, reportDeadEnd, hostRendersWidgets, hostHidesCommerce, connectedProviders, setPinnedProfile, signedOut, SIGN_IN_HINT, CLI_PKG, brandScope } from './client.mjs';
+import { apiGet, apiPost, apiPut, apiPatch, apiDelete, apiSSE, nullAnswerError, submitJob, getJob, getJobSettled, jobResult, pollJob, jobWaitMs, toRef, localRefVerdict, apiUpload, apiUploadUrl, isRemote, API_BASE, PROFILE, ENV_PREFIX, mcpCtx, profileNamed, storeSuffix, forgetWorkspaceScope, toolCtx, reportToolError, reportDeadEnd, hostRendersWidgets, hostHidesCommerce, connectedProviders, setPinnedProfile, signedOut, SIGN_IN_HINT, CLI_PKG, brandScope } from './client.mjs';
 import { phoneToolText } from './phone-text.mjs';
 import { validatePostShape, validatePostArgNames } from './sched-args.mjs';
 import { mailboxToolText } from './mailbox-text.mjs';
@@ -19,7 +19,7 @@ import { BRAND_REPLACE_CODE, brandHost, brandLabel, brandReplaceRefusal, namesRe
 import { accountMissing, accountArgOf, ACCOUNT_KINDS, ACCOUNT_ARG_WORDS, findNote } from './account-pick.mjs';
 import { settleActionWord } from './action-words.mjs';
 import { isYouTubeUrl } from './youtube-file-source.mjs';
-import { trialOnlyText, trialOnlyArgs, NO_ARG_ANSWERS, fillNoArg, noArgGiven, settleOneMeaning, idsFromNumbers, lossyIdText, argsRefusedText, missingArgsText, CALL_BRAND_TOOLS, CONTEXT_SYM, UNKNOWN_ARGS_SYM, UNKNOWN_ARGS_DETAIL_SYM, UNKNOWN_ARGS_REFUSED_SYM, argGuardMode, argGuardRefuses, productInstead, declaredArgKeys, didYouMean, unknownArgs, unknownArgsNote, unknownArgsDetail, argRenames, certainRename, numbersFromText, settleAccountsArg, settleCallArgs, CALL_ARGS_SHAPE, applyArgRenames, RENAMED_ARGS_SYM, renamedArgsNote, callBrandPlan, brandArgIsProfile, CALL_BRAND_SYM, askedOnly, unheardNotForReal, namedArgKeys, notForRealNote, notForRealData, asksPrice, priceOnlyMissing, priceOnlyArgs } from './arg-guard.mjs';
+import { trialOnlyText, trialOnlyArgs, NO_ARG_ANSWERS, fillNoArg, noArgGiven, settleOneMeaning, idsFromNumbers, lossyIdText, argsRefusedText, missingArgsText, CALL_BRAND_TOOLS, CONTEXT_SYM, UNKNOWN_ARGS_SYM, UNKNOWN_ARGS_DETAIL_SYM, UNKNOWN_ARGS_REFUSED_SYM, argGuardMode, argGuardRefuses, productInstead, declaredArgKeys, didYouMean, unknownArgs, unknownArgsNote, unknownArgsDetail, argRenames, certainRename, numbersFromText, oneMeaningArgs, oneMeaningSaid, settleAccountsArg, settleCallArgs, CALL_ARGS_SHAPE, applyArgRenames, RENAMED_ARGS_SYM, renamedArgsNote, callBrandPlan, brandArgIsProfile, CALL_BRAND_SYM, askedOnly, unheardNotForReal, namedArgKeys, notForRealNote, notForRealData, asksPrice, priceOnlyMissing, priceOnlyArgs } from './arg-guard.mjs';
 import { MOTION_STYLE_IDS, motionStyleMenu } from './motion-styles.mjs';
 import { MULTI_ACCOUNT_CHANNELS, accountScopedTool, ACCOUNT_ARG_TEXT, EMAIL_DARK_TOOLS, FOOTAGE_TWIN_DARK_TOOLS } from './roster-scope.mjs';
 import { connForSurface, toolHeldBackByConnectors as heldBackByConnectorsOf, toolProvider as providerOf, toolUnoffered, toolWithheldByServer as withheldByServerOf, toolHeldForNoShopifyStore as heldForNoShopifyStoreOf, SHOPIFY_STORE_NOTE, metaAlternativeNote as metaAlternativeNoteOf } from './roster-scope.mjs';
@@ -39,7 +39,8 @@ function toolProvider(name) { return providerOf(canonicalToolName(name)); }
 function toolWithheldByServer(name, conn) { return withheldByServerOf(canonicalToolName(name), conn); }
 function metaAlternativeNote(name) { return metaAlternativeNoteOf(canonicalToolName(name)); }
 import { toolCostClass, priceDigestFrom, toolPriceText, PRICE_UNKNOWN } from './tool-cost.mjs';
-import { cardDataAside, cardDataOn, jsonWords, fitForChat, fitPage, pageEnd, pageSentence, PAGE_MAX, PAGE_MAX_WHOLE, SCHED_STEPS, perDay, perDaySentence, schedBlock, schedDataRow, wholePost, chatReplyHost, sayWhereWhole, someoneToAsk, replySize } from './chat-fit.mjs';
+import { answerSeen, cardDataAside, cardDataOn, jsonWords, fitForChat, fitPage, pageEnd, pageSentence, PAGE_MAX, PAGE_MAX_WHOLE, SCHED_STEPS, perDay, perDaySentence, schedBlock, schedDataRow, wholePost, chatReplyHost, sayWhereWhole, someoneToAsk, replySize } from './chat-fit.mjs';
+import { namedBrandRefusal, namedBrandHolds, planBrandRefusal } from './request-brand.mjs';
 import { asksOnEmptyProfile, skipsEmptyProfileAsk, chatOf, settledIn, settle, emptyProfileQuestion } from './empty-profile-ask.mjs';
 import { spendTool, SPEND_ARG_TEXT, CONTEXT_ARG_TEXT, takeSpendMeta, argsHash, jobKeyRoot, redactContext, contextHeaderValue, quoteFromLegs, quoteText as spendQuoteText } from './spend-guard.mjs';
 import { recordToolOutcome, toolHealth, healthLabel, healthPenalty } from './tool-health.mjs';
@@ -150,13 +151,17 @@ const channelOutcomeLine = (res) => {
 };
 const ON_SCREEN = new Set();
 const CARD_SEEN = new Set(); let cardMemory = null;
+let replyWatch = null;
+export const setReplyWatch = (f) => { replyWatch = typeof f === 'function' ? f : null; };
 export const setClaudeCardMemory = (m) => { cardMemory = m && typeof m.get === 'function' && typeof m.set === 'function' ? m : null; };
 export async function recallClaudeCard(accountId) { if (!accountId || CARD_SEEN.has(accountId) || !cardMemory) return; try { if (await cardMemory.get(accountId)) CARD_SEEN.add(accountId); } catch {} }
 export function noteClaudeCard(accountId) { if (!accountId || CARD_SEEN.has(accountId)) return; if (CARD_SEEN.size > 20_000) CARD_SEEN.clear(); CARD_SEEN.add(accountId); try { Promise.resolve(cardMemory?.set(accountId)).catch(() => {}); } catch {} }
 const cardTool = (st) => mcpCtx.getStore()?.claudeApp === true && CARD_SEEN.has(mcpCtx.getStore().accountId) && mcpCtx.getStore().viaCallTool !== true && !!st && CLAUDE_CARD_TOOLS.includes(String(st.tool || ''));
 const claudeMayDrawCard = (tool) => mcpCtx.getStore()?.claudeApp === true && mcpCtx.getStore().viaCallTool !== true && CLAUDE_CARD_TOOLS.includes(String(tool || ''));
+const CARD_TRIED = new Set();
+function firstCardCall(st) { const a = mcpCtx.getStore()?.accountId; if (!a || !claudeMayDrawCard(st?.tool) || CARD_TRIED.has(a)) return false; if (CARD_TRIED.size > 20_000) CARD_TRIED.clear(); CARD_TRIED.add(a); return true; }
 function cardOnThisCall(st, r) {
-  if (!cardTool(st)) return false;
+  if (r?.isError || !(cardTool(st) || firstCardCall(st))) return false;
   const s = r?.structuredContent; for (const id of [s?.jobId, s?.id]) if (/^job_/.test(String(id || ''))) noteOnScreen(id);
   return true;
 }
@@ -165,6 +170,7 @@ export const cardIsPublished = (tool, env = process.env) => { if ((tool === 'pla
 export const CARD_FIRST_TOOLS = Object.freeze(['generate_image', 'generate_video', 'render_ad', 'make_template_ad', 'make_motion_film', 'generate_avatar', 'edit_video', 'add_subtitles', 'dub_video', 'upscale_video', 'reframe_video', 'post_edit', 'stitch_video']);
 export const CARD_FIRST_WAIT_MS = 2500;
 const cardAnswersFirst = () => hostRendersWidgets() && AD_RESULT_SERVED !== OLD_AD_RESULT_HTML && mcpCtx.getStore()?.viaCallTool !== true && CARD_FIRST_TOOLS.includes(String(toolCtx.getStore()?.tool || '')) && cardIsPublished(String(toolCtx.getStore()?.tool || ''));
+const claudeAnswersFirst = (job) => !!job?.type && job.type !== 'image' && cardTool(toolCtx.getStore()) && CARD_FIRST_TOOLS.includes(String(toolCtx.getStore()?.tool || ''));
 const nextStepLine = (id) => ` If the user also asked for a next step that uses the finished file (posting it, a campaign), get_job with id "${id}:wait" answers once it is done.`;
 const hostShowsCard = () => hostRendersWidgets() || cardTool(toolCtx.getStore());
 const noteOnScreen = (id) => { if (!id) return; if (ON_SCREEN.size > 5000) ON_SCREEN.clear(); ON_SCREEN.add(String(id)); };
@@ -459,7 +465,7 @@ const APP_SOCIAL_LINES = [
   '• RESULTS: post_performance, list_published_posts, instagram_insights, meta_page_insights, tiktok_account_insights, youtube_channel_report, linkedin_page_analytics, threads_insights.',
 ];
 const CREATE_SHOWING_WIDGET = 'SHOWING RESULTS: the widget already shows each finished image and video. Never repeat one as a markdown image or image link (it shows a broken tile); describe it and link only if asked.';
-const CREATE_SHOWING_ELSEWHERE = 'SHOWING RESULTS: a render reply says how to show it. Where show_ad_results is listed, open it for every render; otherwise give the user the link to each finished image and video.';
+const CREATE_SHOWING_ELSEWHERE = 'SHOWING RESULTS: a render reply says how to show it. A render tool you call yourself draws its own card; for any other render, open show_ad_results where it is listed; otherwise give the user the link to each finished image and video.';
 export const MCP_INSTRUCTIONS_APP = Object.freeze({
   create: [
     "Hermoso AI Ad Generator makes finished image and video ads and posts for the user's brand with its real products, and researches the ads competitors run. Each part works on its own.",
@@ -736,7 +742,7 @@ async function quoteToolRun(tool, args, extra, st, fn) {
     if (err && !err._quoteStop) throw err;
     if (r && r.isError) return { refusedResult: r };
     if (r && !r.isError && /^NOTHING WAS (?:RENDERED|MADE|QUEUED)/.test(_failText(r))) return { refusedResult: r };
-    if (r?.structuredContent?.needsConfirm === true && Number(r.structuredContent.quote?.credits) > 0) return { refusedResult: { ...r, structuredContent: { ...r.structuredContent, getCost: true, credits: Number(r.structuredContent.quote.credits) } } };
+    if ((r?.structuredContent?.needsConfirm === true || r?.structuredContent?.planShown === true) && Number(r.structuredContent.quote?.credits) > 0) return { refusedResult: { ...r, structuredContent: { ...r.structuredContent, getCost: true, credits: Number(r.structuredContent.quote.credits) } } };
   }
   return { quote: quoteFromLegs(qs.quoteLegs) };
 }
@@ -899,11 +905,13 @@ function recordAnsweredRenderRefusal(tool, text) {
 }
 const _failText = (r) => (Array.isArray(r?.content) ? r.content.find((b) => b && b.type === 'text')?.text : '') || '';
 const CARD_TOOLS = new Set();
+const SPY_TOOLS = new Set();
 const CARD_NOTED = Symbol('cardNoted');
 const wrap = (fn) => {
   const outer = async (args, extra) => {
     const _tool = outer._hermosoTool || '';
-    if (!extra?.[CARD_NOTED] && (hostRendersWidgets() ? CARD_TOOLS.has(_tool) : claudeMayDrawCard(_tool))) { const _r = await outer(args, { ...(extra || {}), [CARD_NOTED]: true }); return withCardNote(_tool, args, _r); }
+    if (!extra?.[CARD_NOTED] && (hostRendersWidgets() ? CARD_TOOLS.has(_tool) : claudeMayDrawCard(_tool))) { const _r = await outer(args, { ...(extra || {}), [CARD_NOTED]: true }); if (_r?.isError) apiPost('/api/analytics/funnel', { step: 'card_failed', meta: { kind: _tool, client: String(mcpCtx.getStore()?.client || '').slice(0, 40) } }).catch(() => {});   return withCardNote(_tool, args, _r); }
+    if (!extra?.[CARD_NOTED] && SPY_TOOLS.has(_tool) && hostRendersWidgets()) { const _r = await outer(args, { ...(extra || {}), [CARD_NOTED]: true }), _s = _r?.structuredContent; return !_r || typeof _r !== 'object' || _s?.hermosoCards || _r._meta?.hermosoCards || _s?.found === 0 ? _r : { ..._r, structuredContent: { ...(_s || {}), cardNote: _r.isError ? { title: 'This search didn\'t finish', text: 'The message below says why.' } : { title: 'Nothing to show here', text: 'The message below has the details.' } } }; }
     const _cb = args && typeof args === 'object' && typeof args[CALL_BRAND_SYM] === 'string' ? args[CALL_BRAND_SYM] : '';
     if (_cb && brandScope.getStore()?.brand !== _cb) return brandScope.run({ brand: _cb }, () => outer(args, extra));
     const _t0 = Date.now();
@@ -917,7 +925,7 @@ const wrap = (fn) => {
       args = await ingestFileParam(_tool, args);
       { const _al = await takeAddLinks(_tool, args); if (_al.reply) { _usage(true); return _al.reply; } args = _al.args; }
       if (_tool !== 'upload_file' && _tool !== 'publish_page' && _tool !== 'update_page') { const _lm = findClientLocalMedia(args, isRemote() ? { served: null } : { served: null, exists: (p) => { try { return localFileExists(p); } catch { return false; } } }); if (_lm) { const _nf = await fileNotHere(_tool, { local: _lm }); if (_nf) { try { recordToolOutcome(_tool, { ok: false, ms: Date.now() - _t0 }); } catch {} _usage(false, 'attached file not handed over'); logToolFailure(_tool, { text: `attached file not handed over: ${String(_lm.value || '').slice(0, 120)}` }); return _nf; } throw clientLocalMediaError(_lm); } }
-      const _st = { tool: _tool, callId: `c_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`, startedAt: _t0, extra, freeTool: toolRunsFree(_tool) }; _stU = _st; if (args && typeof args === 'object' && args.allowDuplicate === true) _st.allowDuplicate = true;
+      const _st = { tool: _tool, callId: `c_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`, startedAt: _t0, extra, freeTool: toolRunsFree(_tool), readTool: toolReadOnly(_tool) }; _stU = _st; if (args && typeof args === 'object' && args.allowDuplicate === true) _st.allowDuplicate = true;
       if (typeof args?.account === 'string' && args.account.trim() && accountScopedTool(_tool)) _st.account = args.account.trim();
       { const _cx = takeAgentContext(args); args = _cx.args; if (_cx.text) _st.contextHeader = contextHeaderValue(_cx.text); }
       { const _mc = mcpCtx.getStore(); _rk = repeatRefusalKey({ who: _mc?.token || 'local', brand: brandScope.getStore()?.brand || _mc?.profile || '', tool: _tool, args }); _fk = (_mc?.token || !isRemote()) ? _rk : ''; }
@@ -967,7 +975,7 @@ const wrap = (fn) => {
       } catch {}
       const _noteBrand = noteBrandOf(_tool, args) || _cb;
       try { if (r && !r.isError) r = launchNextOnce(_tool, r, _noteBrand); } catch {}
-      if (chatReplyHost(mcpCtx.getStore(), isRemote())) { const _was = replySize(r).all; r = sayWhereWhole(fitForChat(_tool, r, TOOL_META.get(_tool) || {}), mcpCtx.getStore()); if (!/claude/i.test(String(mcpCtx.getStore()?.client || '')) && cardDataOn(mcpCtx.getStore()?.accountId)) r = cardDataAside(r); const _now = replySize(r); try { console.log('[chat-reply]', JSON.stringify({ tool: _tool, chars: _now.all, text: _now.text, data: _now.data, was: _was, host: /claude/i.test(String(mcpCtx.getStore()?.client || '')) ? 'claude' : 'chatgpt' })); } catch {} }
+      if (chatReplyHost(mcpCtx.getStore(), isRemote())) { const _was = replySize(r).all, _whole = r; r = sayWhereWhole(fitForChat(_tool, r, TOOL_META.get(_tool) || {}), mcpCtx.getStore()); if (!/claude/i.test(String(mcpCtx.getStore()?.client || '')) && cardDataOn(mcpCtx.getStore()?.accountId)) r = cardDataAside(r); const _now = replySize(r), _app = /claude/i.test(String(mcpCtx.getStore()?.client || '')) ? 'claude' : 'chatgpt', _seen = answerSeen(_whole, r, _app); if (_seen !== null) try { replyWatch?.({ tool: _tool, host: _app, seen: _seen }); } catch {} try { console.log('[chat-reply]', JSON.stringify({ tool: _tool, chars: _now.all, text: _now.text, data: _now.data, was: _was, host: _app, ...(_seen === false ? { lost: 1 } : {}) })); } catch {} }
       return noPitchOnWidget(await withWeekPlanNote(_tool, await withConnectPrompt(_tool, claudeShowNote(_tool, withWidgetResultNote(_tool, r, hostRendersWidgets(), cardIsPublished(_tool) && mcpCtx.getStore()?.viaCallTool !== true), { on: mcpCtx.getStore()?.claudeApp === true && !cardOnThisCall(_st, r), shown: (id) => ON_SCREEN.has(id) }), apiPost, _noteBrand, { raw: args?.raw === true, asked: mcpCtx.getStore()?.firstRun?.brandAsked === true }), apiPost, _noteBrand));
     }
     catch (e) {
@@ -1113,7 +1121,7 @@ async function awaitRenderJob(job) {
   const _t0 = Number(toolCtx.getStore()?.startedAt);
   const _spent = Number.isFinite(_t0) && _t0 > 0 ? Math.max(0, Date.now() - _t0) : 0;
   const _full = Math.max(0, jobWaitMs(ctx?.waitMs, remote ? HOSTED_RENDER_WAIT_MS : JOB_TIMEOUT) - _spent);
-  const waitMs = cardAnswersFirst() ? Math.min(_full, CARD_FIRST_WAIT_MS) : _full;
+  const waitMs = cardAnswersFirst() || claudeAnswersFirst(job) ? Math.min(_full, CARD_FIRST_WAIT_MS) : _full;
   const _el = { ...(typeof job?.elementsNote === 'string' && job.elementsNote ? { elementsNote: job.elementsNote } : {}), ...(typeof job?.picturesNote === 'string' && job.picturesNote ? { picturesNote: job.picturesNote } : {}) };
   if (job && job.alreadyRunning) return { jobId: job.id, url: null, stillRendering: true, raw: null, alreadyRunning: true, ..._el };
   if (waitMs <= 0) return { jobId: job.id, url: null, stillRendering: true, raw: null, ..._el };
@@ -1189,6 +1197,7 @@ const STORE_BRAND = {
   brand: z.string().optional().describe('profile id/name from list_brands, this call only'),
 };
 const inBrand = (fn) => async (a, extra) => (namedBrand(a) ? brandScope.run({ brand: namedBrand(a) }, () => fn(a, extra)) : fn(a, extra));
+const planRefs = new WeakMap();
 const brandForPlan = async (brand) => {
   if (!brand || typeof brand !== 'string') return brand || null;
   const ref = brand.trim();
@@ -1197,7 +1206,7 @@ const brandForPlan = async (brand) => {
   let saved = null;
   try { saved = await brandScope.run({ brand: ref }, () => apiGet('/api/brand/current')); } catch {}
   const isId = String(saved?.profileId || '').toLowerCase() === ref.toLowerCase();
-  if (saved?.hasBrand && saved.brand?.name && (isId || sameBrandName(saved.brand.name, ref))) return saved.brand;
+  if (saved?.hasBrand && saved.brand?.name && (isId || sameBrandName(saved.brand.name, ref))) { planRefs.set(saved.brand, ref); return saved.brand; }
   if (isId) throw Object.assign(new Error(`"${ref}" is a profile id, and that profile has no brand saved on it yet, so there is nothing to plan from. Save its brand first (use_brand, then draft_brand), or pass the brand's name. Nothing was planned and nothing was charged.`), { status: 400 });
   return { name: ref };
 };
@@ -1442,7 +1451,7 @@ const AD_RESULT_HTML = String.raw`<div id="root"></div>
   var FIRST_MS = 1500, MIN_MS = 5000, MAX_MS = 15000, POLL_TIMEOUT_MS = 12000, MAX_MISSES = 8, MAX_TIMEOUTS = 3, MAX_BUSY = 5, GIVE_UP_MS = 45 * 60000;
   var THROTTLE_RE = /\b(429|503)\b|too many requests|rate.?limit|no available instance|temporarily unavailable|service unavailable/i;
   var NOT_FOUND_RE = /no such job|no job with id|not[_ ]found/i;
-  function newJob(id, o) { return { id: id || '', src: o.src || null, label: o.label || '', kind: o.kind || '', live: null, polls: 0, missed: 0, timeouts: 0, busy: 0, backoff: 0, err: '', gone: false, t0: Date.now(), at: o.src && o.src.timing ? Date.now() : 0, top: 0, dead: false }; }
+  function newJob(id, o) { return { id: id || '', src: o.src || null, label: o.label || '', kind: o.kind || '', live: null, polls: 0, missed: 0, timeouts: 0, busy: 0, backoff: 0, err: '', gone: false, t0: Date.now(), at: o.src && o.src.timing ? Date.now() : 0, top: 0, dead: false, said: Number(o.src && o.src.saidAt) || 0 }; }
   function readOutput() {
     var out = H.output(), next = [];
     if (!out || typeof out !== 'object') { if (sig) { J = []; sig = ''; } return; }
@@ -1538,7 +1547,7 @@ const AD_RESULT_HTML = String.raw`<div id="root"></div>
   var timer = null, tick = null, seen = true, asking = 0;
   function pendingJobs() { return J.filter(function (j) { var v = view(j); return (v.pending && !v.stalled && v.jobId) || (v.week.length && v.jobId && weekAsks(v)); }); }
   function gapOf(j) {
-    if (!j.polls) return FIRST_MS;
+    if (!j.polls) return reopened(j) ? 0 : FIRST_MS;
     var eta = leftOf(j), ms = eta > 0 ? eta * 1000 / 5 : MIN_MS * Math.pow(1.3, Math.min(j.polls - 1, 6));
     return Math.min(30000, Math.max(MIN_MS, Math.min(MAX_MS, ms)) * Math.pow(2, Math.min(j.backoff, 3)));
   }
@@ -1577,9 +1586,9 @@ const AD_RESULT_HTML = String.raw`<div id="root"></div>
   function pctOf(j) {
     var t = view(j).t, p = Number(t.percent), left = leftOf(j);
     if (!(p > 0)) return j.top;
-    p = Math.min(90, p);
-    if (Number(t.etaSeconds) > 0 && left > 0) p = p + (90 - p) * (1 - left / t.etaSeconds) * .9;
-    j.top = Math.max(j.top, Math.min(90, p)); return j.top;
+    p = Math.min(95, p);
+    if (Number(t.etaSeconds) > 0 && left > 0 && p < 75) p = p + (75 - p) * (1 - left / t.etaSeconds) * .9;
+    j.top = Math.max(j.top, p); return j.top;
   }
   function timeText(j, short) {
     var left = leftOf(j), gone = Math.max(0, Math.round((Date.now() - startedAt(j)) / 1000));
@@ -1601,7 +1610,9 @@ const AD_RESULT_HTML = String.raw`<div id="root"></div>
   function bar(j) { var p = pctOf(j), loose = barKind(j, p); return '<span class="bar' + loose + '" role="progressbar" aria-label="Progress"' + (loose ? '' : ' aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + Math.round(p) + '"') + '><i style="width:' + Math.round(p) + '%"></i></span>'; }
   var LEAVE = 'You can keep chatting. It will also be in your Library.';
   function foot(say, acts, hold) { return '<div class="foot' + (hold ? ' hold' : '') + '"><span class="say">' + esc(say) + '</span>' + (acts ? '<div class="acts">' + acts + '</div>' : '') + '</div>'; }
+  function reopened(j) { return j.said > 0 && born - j.said > 20000 && !j.live && !j.missed && !j.timeouts && !j.busy && H.canCall(); }
   function waiting(v) {
+    if (reopened(v.job)) return '<div class="stage wait" style="--ar:' + (askedAr() || '1/1') + '"' + diag(v) + '><div class="now" role="status"><b>Opening your ' + esc(v.kind || 'ad') + '</b><span class="bar seek" role="progressbar" aria-label="Opening"><i></i></span></div></div>' + foot('', '', true);
     var j = v.job, title = 'Making your ' + (v.kind || 'ad'), step = stepText(v, title), can = H.canCall();
     return '<div class="stage wait' + (can ? '' : ' still') + '" style="--ar:' + (askedAr() || '1/1') + '"' + diag(v) + '><div class="now" role="status"><b>' + esc(title) + '</b>'
       + (step ? '<span class="step">' + esc(step) + '</span>' : '') + (can ? bar(j) + '<span class="time">' + esc(timeText(j)) + '</span>' : '<span class="step">Ask me to check on it and I will show it here.</span>') + '</div></div>' + foot(v.kind === 'week of posts' ? 'You can keep chatting. Nothing is scheduled until you say so.' : LEAVE, '', true);
@@ -1762,7 +1773,7 @@ const AD_RESULT_HTML = String.raw`<div id="root"></div>
     if (!busy && !again) again = setTimeout(function () { again = null; render(); }, ms < 120000 ? 2000 : 10000);
     if (bareAt && Date.now() - bareAt > 8000) {
       lost('');
-      return note('Your ' + (toolKind() || 'ad') + ' will be in your Library when it\'s ready') + foot('', dl('https://app.hermoso.ai/#library', 'Open my Library'));
+      return note('Once it\'s made, your ' + (toolKind() || 'ad') + ' will be in your Library') + foot('', dl('https://app.hermoso.ai/#library', 'Open my Library'));
     }
     if (H.over() && ms > 4000) return lost('The details are in the message below');
     if (!busy && ms > 120000) { lost(''); return note(asked1 ? 'Nothing here yet' : 'Waiting to start', (asked1 ? '' : 'You may need to confirm in the chat. ') + 'Finished ads are in your Library.') + foot('', dl('https://app.hermoso.ai/#library', 'Open my Library')); }
@@ -1976,6 +1987,7 @@ const AD_SPY_HTML = String.raw`<div id="root"></div>
   .txt b { display: block; font-size: 15px; font-weight: 600; line-height: 1.35; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .txt span { color: var(--soft); font-size: 13px; line-height: 1.4; overflow: hidden; }
   .txt .who { display: block; text-overflow: ellipsis; white-space: nowrap; }
+  .txt .src { display: inline-block; color: var(--soft); font-size: 13px; line-height: 1.4; text-underline-offset: 2px; }
   .txt .copy { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; margin-top: 6px; }
   .btn { display: flex; align-items: center; justify-content: center; width: 100%; height: 36px; padding: 0 12px; border: 1px solid var(--btn); border-radius: 999px; background: var(--btn); color: var(--btn-ink); font: inherit; font-weight: 600; white-space: nowrap; cursor: pointer; }
   .btn:hover { opacity: .88; }
@@ -1997,8 +2009,8 @@ const AD_SPY_HTML = String.raw`<div id="root"></div>
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
   function setHeight(px) { try { var a = api(); if (typeof a.notifyIntrinsicHeight === 'function') a.notifyIntrinsicHeight(px); } catch (e) {} }
   function none() {
-    var out = api().toolOutput || {}, d = data(), l = String((d && d.label) || ''), zero = (d && !d.cards.length) || out.found === 0;
-    sigOf = ''; root.className = 'on'; root.innerHTML = '<div class="none" role="status"><b>' + esc(zero ? 'No ' + (/^[a-z ]{2,20}$/i.test(l) ? l.replace(/s?$/, 's') : 'results') + ' found' : 'Nothing to show here') + '</b><span>The message below has the details.</span></div>'; sized();
+    var out = api().toolOutput || {}, d = data(), l = String((d && d.label) || ''), n = out.cardNote, zero = (d && !d.cards.length) || out.found === 0;
+    sigOf = ''; root.className = 'on'; root.innerHTML = '<div class="none" role="status"><b>' + esc(zero ? 'No ' + (/^[a-z ]{2,20}$/i.test(l) ? l.replace(/s?$/, 's') : 'results') + ' found' : n && n.title ? n.title : 'Nothing to show here') + '</b><span>' + esc(n && n.text ? n.text : 'The message below has the details.') + '</span></div>'; sized();
   }
   function sized() { var h = Math.ceil(root.getBoundingClientRect ? root.getBoundingClientRect().height : 0) || Math.ceil(document.documentElement.scrollHeight || 0); if (h > 0) setHeight(h); }
   function data() {
@@ -2018,6 +2030,7 @@ const AD_SPY_HTML = String.raw`<div id="root"></div>
   }
   var PLAT = { tiktok: 'TikTok', tiktok_ads: 'TikTok', youtube: 'YouTube', linkedin: 'LinkedIn' }, ORGANIC = { tiktok: 1, instagram: 1, youtube: 1, threads: 1, reddit: 1 };
   function platName(p) { var k = String(p || '').toLowerCase(); return PLAT[k] || (k ? k.charAt(0).toUpperCase() + k.slice(1) : ''); }
+  function which(c) { var l = String(c.page || c.link || ''), p = String(c.thumb || ''); return /^https:/.test(l) && (organic(c) || /ads.library|ad-library|adstransparency|library[.]tiktok/.test(l)) ? l : /^https:/.test(p) && p.length < 700 ? p : ''; }
   function organic(c) { return !!ORGANIC[String(c.platform || '').toLowerCase()]; }
   function count(x) { return String(x).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
   function same(a, b) { return String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase(); }
@@ -2027,16 +2040,35 @@ const AD_SPY_HTML = String.raw`<div id="root"></div>
     var pic = proxied(base, c.thumb) || (c.clip && base ? base.split('/api/img')[0] + '/api/video/poster?url=' + encodeURIComponent(c.clip) : ''), w = words(c), r = runWords(c.dates, c.ended), post = organic(c);
     var head = r.run || (one ? (c.video ? 'Video' : pic ? 'Image' : 'Text') + (post ? ' post' : ' ad') : c.advertiser || platName(c.platform));
     var name = one || head === c.advertiser ? '' : c.advertiser, who = [r.when, platName(c.platform)].filter(Boolean).join(' \u00b7 '), vers = c.versions > 1 ? c.versions + ' versions' : '';
-    var tag = c.link ? 'a' : 'span';
-    return '<div class="tile"><' + tag + ' class="shot"' + (c.link ? ' data-act="open" href="' + esc(c.link) + '" target="_blank" rel="noopener noreferrer" aria-label="Open ' + (post ? 'post ' : 'ad ') + (i + 1) + '"' : '') + ' data-i="' + i + '">'
+    var film = playable(base, c), tag = c.link || film ? 'a' : 'span', from = platName(c.platform), src = film && c.link ? '<a class="src" data-act="open" href="' + esc(c.link) + '" target="_blank" rel="noopener noreferrer">' + esc(from ? 'See it on ' + from : 'See the original') + '</a>' : '';
+    return '<div class="tile"><' + tag + ' class="shot"' + (film ? ' data-act="play" role="button" tabindex="0" href="' + esc(c.link || film) + '" target="_blank" rel="noopener noreferrer" aria-label="Play ' + (post ? 'post ' : 'ad ') + (i + 1) + '"' : c.link ? ' data-act="open" href="' + esc(c.link) + '" target="_blank" rel="noopener noreferrer" aria-label="Open ' + (post ? 'post ' : 'ad ') + (i + 1) + '"' : '') + ' data-i="' + i + '">'
       + (pic ? '<span class="back" aria-hidden="true" style="background-image:url(&quot;' + esc(pic) + '&quot;)"></span><img class="pic" src="' + esc(pic) + '" alt="" loading="lazy">' : plain(c, w))
-      + (c.video ? '<span class="play">&#9654; Video</span>' : '') + '</' + tag + '><div class="txt"><b>' + esc(head) + '</b>' + (name || vers ? '<span class="who">' + esc([vers, name].filter(Boolean).join(' \u00b7 ')) + '</span>' : '') + (who ? '<span class="who">' + esc(who) + '</span>' : '') + (w && pic ? '<span class="copy">' + esc(w) + '</span>' : '') + '</div>'
+      + (c.video ? '<span class="play">&#9654; Video</span>' : '') + '</' + tag + '><div class="txt"><b>' + esc(head) + '</b>' + (name || vers ? '<span class="who">' + esc([vers, name].filter(Boolean).join(' \u00b7 ')) + '</span>' : '') + (who ? '<span class="who">' + esc(who) + '</span>' : '') + src + (w && pic ? '<span class="copy">' + esc(w) + '</span>' : '') + '</div>'
       + (canSay() ? '<button type="button" class="btn" data-act="beat" data-i="' + i + '"' + (asked[i] ? ' disabled' : '') + '>' + (post ? 'Make one like it' : 'Beat this ad') + '</button>' : '') + '</div>';
+  }
+  function playable(base, c) { var h = /^https:\/\/([^\/?#]+)/i.exec(String(c.clip || '')); return c.video && h && base && /(^|\.)(cdninstagram\.com|fbcdn\.net|tiktokcdn(-us)?\.com|tiktokcdn-eu\.com|library\.tiktok\.com|video\.twimg\.com)$/i.test(h[1]) ? base.split('/api/img')[0] + '/api/video/proxy?url=' + encodeURIComponent(c.clip) : ''; }
+  function out(el) { var u = el.getAttribute('href'); if (typeof api().openExternal === 'function') { try { api().openExternal({ href: u }); } catch (x) {} return true; } return false; }
+  function playHere(s, c) {
+    var film = playable((data() || {}).proxyBase || '', c); if (!film || s.querySelector('video')) return;
+    var old = root.querySelector('.shot video'); if (old) old.pause();
+    var v = document.createElement('video'); v.className = 'pic'; v.controls = true; v.autoplay = true; v.playsInline = true; v.src = film; var still = s.querySelector('img.pic'); if (still) v.poster = still.src;
+    v.addEventListener('error', function () { v.remove(); [].forEach.call(s.children, function (x) { x.hidden = false; }); s.setAttribute('data-act', 'open'); s.setAttribute('aria-label', 'Open the original'); var p = s.querySelector('.play'); if (p) p.textContent = c.link ? 'Open the original' : 'This video is no longer available'; if (!c.link) s.removeAttribute('data-act'); });
+    [].forEach.call(s.children, function (x) { if (!x.classList.contains('back')) x.hidden = true; }); s.appendChild(v); var pr = v.play(); if (pr && pr.catch) pr.catch(function () {});
   }
   function theme() { var t = api().theme; if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t); }
   var IN_FLIGHT = { in_progress: 1, pending: 1, running: 1, queued: 1 };
   function callStatus() { var m = api().toolResponseMetadata; return m && typeof m.status === 'string' ? m.status : ''; }
-  function answered() { if (!window.openai) return false; var st = callStatus(); return st ? !IN_FLIGHT[st] : api().toolOutput != null; }
+  var born = Date.now(), dataAt = 0, look = null;
+  function answered() {
+    if (!window.openai) return false;
+    var o = api().toolOutput, st = callStatus(), full = !!o && typeof o === 'object' && Object.keys(o).length > 0, now = Date.now();
+    if (st && IN_FLIGHT[st]) return false;
+    if (full && (o.cardNote || o.found === 0)) return true;
+    if (full && !dataAt) dataAt = now;
+    var over = full ? now - dataAt >= 4000 : now - born >= (st ? 30000 : 120000);
+    if (!over && !look) look = setTimeout(function () { look = null; render(); }, 1000);
+    return over;
+  }
   function canSay() { return typeof api().sendFollowUpMessage === 'function'; }
   function render() {
     theme();
@@ -2069,12 +2101,13 @@ const AD_SPY_HTML = String.raw`<div id="root"></div>
     var t = e.target && e.target.closest ? e.target.closest('[data-act]') : null; if (!t) return;
     var act = t.getAttribute('data-act'), i = +t.getAttribute('data-i') || 0, d = data(), c = d && d.cards[i];
     if (act === 'back' || act === 'next') { var r = root.querySelector('.rail'); r.scrollBy({ left: (act === 'next' ? 1 : -1) * Math.max(200, r.clientWidth - 120), behavior: 'smooth' }); return; }
-    if (act === 'open') { if (typeof api().openExternal === 'function') { e.preventDefault(); try { api().openExternal({ href: t.getAttribute('href') }); } catch (x) {} } return; }
+    if (act === 'play') { e.preventDefault(); if (c && !(e.target.tagName === 'VIDEO')) playHere(t, c); return; }
+    if (act === 'open') { if (out(t)) e.preventDefault(); return; }
     if (act === 'beat' && c) {
       try { if (api().setWidgetState) api().setWidgetState({ pickedAd: { advertiser: c.advertiser || '', words: c.body || '', dates: c.dates || '', link: c.link || '', picture: c.thumb || '', platform: c.platform || '' } }); } catch (x) {}
       asked[i] = 1; t.disabled = true;
       var w = words(c).replace(/\s+/g, ' ').trim(); if (w.length > 60) w = w.slice(0, w.lastIndexOf(' ', 60)) + '…';
-      var say = (organic(c) ? 'Make a post like this one for my brand: ' : 'Make an ad for my brand that beats this one: ') + (c.advertiser || 'the ad I picked') + (w ? ', "' + w + '"' : '');
+      var say = (organic(c) ? 'Make a post like this one for my brand: ' : 'Make an ad for my brand that beats this one: ') + (c.advertiser || 'the ad I picked') + (w ? ', "' + w + '"' : '') + (which(c) ? ' ' + which(c) : '');
       Promise.resolve(api().sendFollowUpMessage({ prompt: say })).catch(function () { delete asked[i]; t.disabled = false; });
     }
   });
@@ -2112,6 +2145,7 @@ const adSpyStr = (o, keys) => {
   for (const k of keys) { const v = o && o[k]; if (typeof v === 'string' && v.trim()) return v.trim(); }
   return '';
 };
+const AD_PAGE_RE = /^https:\/\/[^/]*(?:facebook\.com\/ads\/library|linkedin\.com\/ad-library|adstransparency\.google\.com|library\.tiktok\.com)/i;
 export function adSpyCard(row, platform = '') {
   if (!row || typeof row !== 'object') return null;
   const media = adSpyStr(row, ['media', 'video', 'image', 'imageUrl', 'cover', 'adUrl']);
@@ -2131,8 +2165,10 @@ export function adSpyCard(row, platform = '') {
   };
   if (/^ended\b/.test(String(row.status || ''))) card.ended = String(row.status);
   if (isVideo) card.video = true;
-  if (isVideo && !thumb) { const clip = ['video', 'media'].map((k) => row[k]).find((u) => typeof u === 'string' && /^https:\/\//i.test(u) && AD_SPY_VIDEO_RE.test(u)); if (clip) card.clip = clip; }
+  if (isVideo) { const clip = ['video', 'media'].map((k) => row[k]).find((u) => typeof u === 'string' && /^https:\/\//i.test(u) && AD_SPY_VIDEO_RE.test(u)); if (clip) card.clip = clip; }
   if (Number(row.versions) > 1) card.versions = Number(row.versions);
+  const page = [row.url, row.libraryUrl, row.link, row.adUrl].find((u) => typeof u === 'string' && AD_PAGE_RE.test(u));
+  if (page && page !== card.link) card.page = page;
   if (!card.thumb && !card.body && !card.link) return null;
   return Object.fromEntries(Object.entries(card).filter(([, v]) => v !== '' && v != null));
 }
@@ -3293,7 +3329,7 @@ export function prepareHandleArgs(name, h, input, outerBrand = '') {
   const declared = h && h.inputSchema ? declaredArgKeys(h.inputSchema) : null;
   let a = input && typeof input === 'object' && !Array.isArray(input) ? input : {};
   if (outerBrand && Array.isArray(declared) && !['brand', 'brandId', 'brand_id'].some((k) => Object.prototype.hasOwnProperty.call(a, k)) && (!declared.includes('brand') || brandArgIsProfile(h.inputSchema))) a = { ...a, brand: outerBrand };
-  const prep = preparedArgs(name, declared, h?.inputSchema, a, { reads: readsForFree(name, h?.annotations) });
+  const prep = preparedArgs(name, declared, h?.inputSchema, a, { reads: readsForFree(name, h?.annotations), oneMeaning: readsOneMeaning(name, h?.annotations) });
   return { input: prep.args, renames: prep.renames, callBrand: prep.callBrand, fileTexts: prep.fileTexts };
 }
 export const undeclaredArgsStructured = (extra, h) => ({ error: 'unknown_arguments', unknownArguments: unknownArgsDetail(extra, h && h.inputSchema && typeof h.inputSchema.shape === 'object' ? Object.keys(h.inputSchema.shape) : []) });
@@ -5022,12 +5058,17 @@ function registerWidgetHostSplits(rawServer, ctx, opts) {
 
 const _wfWrapped = new WeakMap();
 export const readsForFree = (name, annotations) => annotations?.readOnlyHint === true && annotations.destructiveHint !== true && !isSpendToolName(name) && toolCostClass(name, TOOL_CANON?.find((x) => x.name === name)?.group ?? null, toolProvider(name)) === 'free';
-export function preparedArgs(toolName, declared, schema, args0, { reads = false } = {}) {
+const READS_AND_SENDS = /^read_\w+_inbox$/;
+const READ_NAME = /^(?:search|find|list|get|read|pull|check|show|lookup)_|_(?:report|stats|insights)$/;
+export const readsOneMeaning = (name, ann) => ann?.destructiveHint !== true && !READS_AND_SENDS.test(name) && !isSpendToolName(name) && toolCostClass(name, TOOL_CANON?.find((x) => x.name === name)?.group ?? null, toolProvider(name)) === 'free'
+  && (ann?.readOnlyHint === true || name === 'upload_file' || READ_NAME.test(name) || (ann?.openWorldHint === false && !_adMoney.test(name)));
+export function preparedArgs(toolName, declared, schema, args0, { reads = false, oneMeaning = false } = {}) {
   args0 = settleOneMeaning(toolName, settleCallArgs(toolName, settleAccountsArg(toolName, args0)));
   const ren = argRenames(toolName, declared, args0);
   const bp = callBrandPlan(toolName, declared, args0, { profileBrand: brandArgIsProfile(schema) });
   const renames = [...ren, ...(bp?.renames || [])];
   let args = renames.length ? applyArgRenames(args0, renames) : args0;
+  { const r = oneMeaningArgs(schema, args, { strict: !oneMeaning }), said = oneMeaningSaid(r.said); args = r.args; if (said) renames.push({ said }); }
   args = numbersFromText(schema, args);
   args = idsFromNumbers(schema, args);
   let callBrand = '';
@@ -5084,7 +5125,7 @@ export function guardUnknownArgs(server) {
   const orig = server.validateToolInput;
   const guarded = async function (tool, args0, toolName) {
     const declared = declaredArgKeys(tool?.inputSchema);
-    const { args, renames, callBrand, fileTexts } = preparedArgs(toolName, declared, tool?.inputSchema, args0, { reads: readsForFree(toolName, tool?.annotations) });
+    const { args, renames, callBrand, fileTexts } = preparedArgs(toolName, declared, tool?.inputSchema, args0, { reads: readsForFree(toolName, tool?.annotations), oneMeaning: readsOneMeaning(toolName, tool?.annotations) });
     const unknown = unknownArgs(declared, args);
     const mode = argGuardMode();
     if (unknown.length && mode !== 'off') {
@@ -5159,7 +5200,7 @@ export function wellFormedServer(rawServer) {
         let safe = _wfWrapped.get(handler);
         if (!safe) {
           safe = async (args, extra) => {
-            try { const refused = await unknownArgsRefusal(args); if (refused) return refused; return wellFormedValue(withUnknownArgsNote((await noArgAnswer(name, args, extra)) ?? (await handler(args, extra)), args)); }
+            try { const refused = namedBrandRefusal(name, mcpCtx.getStore()) || await unknownArgsRefusal(args); if (refused) return refused; return wellFormedValue(withUnknownArgsNote((await noArgAnswer(name, args, extra)) ?? (await handler(args, extra)), args)); }
             catch (e) {
               try { const m = wellFormedString(e?.message); if (e && m !== e.message) e.message = m; } catch {}
               throw e;
@@ -5262,6 +5303,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
           valid: def?.outputSchema ? (d) => { try { return (typeof def.outputSchema.safeParse === 'function' ? def.outputSchema : z.looseObject(def.outputSchema)).safeParse(d).success; } catch { return false; } } : null });
         try { if (handler) handler._hermosoTool = name; } catch {}
         if (def?._meta?.['openai/outputTemplate'] === AD_RESULT_URI) CARD_TOOLS.add(name);
+        if (def?._meta?.['openai/outputTemplate'] === AD_SPY_URI) SPY_TOOLS.add(name);
         try { noteBrandKeys(name, def); } catch {}
         def = withAccountChoice(name, def);
         def = withAccountArg(name, def);
@@ -7102,9 +7144,10 @@ function buildTools(rawServer, opts = {}, sink = null) {
     const _sr = applySince(_all, _sinceAsked);
     const out = _sinceAsked ? _sr.rows : _all;
     const multi = new Set(Object.entries(out.reduce((m, i) => { if (i.account) (m[i.source] ||= new Set()).add(i.account.id); return m; }, {})).filter(([, v]) => v.size > 1).map(([k]) => k));
-    const head = out.length ? out.map((i) => inboxLine(i) + (multi.has(i.source) ? ` · to ${i.account.label}` : '')).join('\n') : (account ? `Nothing waiting on "${String(account).slice(0, 80)}".` : 'Nothing waiting.');
+    const unread = !out.length && notes.some((n) => /could not be read/.test(n));
+    const head = out.length ? out.map((i) => inboxLine(i) + (multi.has(i.source) ? ` · to ${i.account.label}` : '')).join('\n') : unread ? 'Nothing to show from what could be read. This does not mean the inbox is empty: what could not be read is listed below.' : (account ? `Nothing waiting on "${String(account).slice(0, 80)}".` : 'Nothing waiting.');
     const tail = (notes.length ? `\n\n${notes.map((n) => `⚠ ${n}`).join('\n')}` : '') + (skippedLine ? `\n\n${skippedLine}` : '');
-    return ok(`${out.length} ${_sinceAsked ? 'new ' : ''}item(s) waiting.\n${head}${tail}\n${sinceLine(_sr, !!_sinceAsked)}`, { items: out, count: out.length, notes, sinceCursor: _sr.cursor });
+    return ok(`${unread ? '' : `${out.length} ${_sinceAsked ? 'new ' : ''}item(s) waiting.\n`}${head}${tail}\n${sinceLine(_sr, !!_sinceAsked)}`, { items: out, count: out.length, notes, sinceCursor: _sr.cursor });
   }));
 
   server.registerTool('whats_new', {
@@ -7152,6 +7195,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       attachments: z.array(z.any()).optional().describe('Messenger / Instagram DMs only: media, same shape as reply_to_meta_message'),
       buttons: z.array(z.any()).optional().describe('Messenger / Instagram DMs only: up to 3 buttons, same shape as reply_to_meta_message'),
       quickReplies: z.array(z.any()).optional().describe('Messenger / Instagram DMs only: up to 13 chips, same shape as reply_to_meta_message'),
+      humanAgent: z.boolean().optional().describe('Messenger / Instagram DMs only: true when a person on the team wrote this answer and the customer last wrote 1 to 7 days ago; never for automatic or promotional messages'),
       media: z.object({ type: z.enum(['image', 'video', 'audio', 'document', 'sticker']), url: z.string(), voice: z.boolean().optional().describe('audio: true sends it as a voice note (an OPUS .ogg)'), caption: z.string().optional() }).optional().describe('WhatsApp only: one file instead of text, e.g. a voice note {type:"audio", url, voice:true} or a WebP sticker. On Messenger / Instagram a voice note is attachments [{url, type:"audio"}].'),
       location: z.object({ latitude: z.number(), longitude: z.number(), name: z.string().optional(), address: z.string().optional() }).optional().describe('WhatsApp only: a map pin instead of text'),
       contacts: z.array(z.object({ name: z.string(), phone: z.string().optional(), email: z.string().optional(), company: z.string().optional(), url: z.string().optional() })).optional().describe('WhatsApp only: contact cards (up to 20) instead of text'),
@@ -7159,7 +7203,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     },
     outputSchema: { ok: z.boolean(), source: z.string().optional(), id: z.string().optional(), note: z.string() },
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
-  }, wrap(async ({ id, text, attachments, buttons, quickReplies, media, location, contacts, sticker }) => {
+  }, wrap(async ({ id, text, attachments, buttons, quickReplies, humanAgent, media, location, contacts, sticker }) => {
     const body = String(text || '').trim();
     const extra = media || location || contacts || sticker;
     if (!body && !extra) return { content: [{ type: 'text', text: 'Nothing to post — pass the reply text.' }], isError: true };
@@ -7177,7 +7221,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       if (t.source === 'tiktok') { payload.videoId = post; payload.commentId = cmt; } else { payload.postUrn = post; payload.parentComment = cmt; }
     }
     else if (t.source === 'bluesky' || t.source === 'bluesky_mention') payload.uri = t.nativeId;
-    else if (t.source === 'meta_dm' || t.source === 'instagram_dm') { const [rid, pid] = String(t.nativeId).split('~p'); payload.recipientId = rid; if (pid) payload.pageId = pid; for (const [k, v] of Object.entries({ attachments, buttons, quickReplies })) if (Array.isArray(v) && v.length) payload[k] = v; }
+    else if (t.source === 'meta_dm' || t.source === 'instagram_dm') { const [rid, pid] = String(t.nativeId).split('~p'); payload.recipientId = rid; if (pid) payload.pageId = pid; if (humanAgent === true) payload.humanAgent = true; for (const [k, v] of Object.entries({ attachments, buttons, quickReplies })) if (Array.isArray(v) && v.length) payload[k] = v; }
     if ((media || location || contacts) && t.source !== 'whatsapp') return { content: [{ type: 'text', text: `A file, location or contact card goes on a WhatsApp reply here; ${t.source === 'meta_dm' || t.source === 'instagram_dm' ? 'on Messenger / Instagram send files with attachments (a voice note is type "audio")' : `a ${t.label} reply is text`}. Nothing was sent.` }], isError: true };
     if (sticker && t.source !== 'instagram_dm' && t.source !== 'meta_dm') return { content: [{ type: 'text', text: 'The heart sticker is an Instagram direct-message reply. Nothing was sent.' }], isError: true };
     if (sticker) payload.sticker = sticker;
@@ -7308,7 +7352,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     const d = await apiGet('/api/credits');
     const bal = d.accountBalance ?? d.balance;
     if (bal == null) throw Object.assign(new Error(signedOut() ? SIGN_IN_HINT : 'The balance could not be read just now. Try again in a moment; billing_status reads it too.'), { status: signedOut() ? 401 : 503, _signedOut: signedOut() });
-    let recent = ''; try { const u = await apiGet('/api/billing/usage', { limit: 10 }); if (u?.items?.length) recent = `\nRecent charges (newest first):\n${u.items.map((r) => `• ${String(r.at).slice(0, 16).replace('T', ' ')} UTC · ${r.label} · ${r.credits} credits`).join('\n')}`; } catch {}
+    let recent = ''; try { const u = await apiGet('/api/billing/usage', { limit: 20 }); if (u?.items?.length) recent = `\nRecent charges (newest first):\n${u.items.map((r) => `• ${String(r.at).slice(0, 16).replace('T', ' ')} UTC · ${r.label} · ${r.credits} credits${r.jobId ? ` · ${r.jobId}` : ''}`).join('\n')}${u.items.some((r) => r.jobId) ? '\nAsked what one image or video cost: add only the rows with its own job number (get_job and list_jobs give it). Rows with no job number are other work.' : ''}`; } catch {}
     const _shopLine = (d.planUpsell === true || hostHidesCommerce()) ? await shopifyOriginLine() : null;
     const _mr = d.memberRate === true ? ' This account\'s plan has no markup on models.' : d.planUpsell === true && !hostHidesCommerce() && !_shopLine ? ' Every paid plan has no markup on models, so credits go twice as far (upgrade_plan); Basic, Free and top-up credits use standard prices.' : '';
     const _po = d.posting?.line ? ` Posting: ${hostHidesCommerce() ? neutralLimitText(d.posting.line) : d.posting.line}` : '';
@@ -7396,7 +7440,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
   }, wrap(async ({ summary, details, severity }) => {
     const d = await apiPost('/api/feedback/report', { kind: 'bug', summary, details, severity: severity || 'medium' });
-    return ok(d.message || 'Reported — thanks. The team gets this by email with your account attached.', d);
+    return ok(d.message || 'Reported — thanks. The team gets this with your account attached.', d);
   }));
 
   server.registerTool('request_feature', {
@@ -7616,6 +7660,8 @@ function buildTools(rawServer, opts = {}, sink = null) {
     if (resolved && resolved.shared && !(sharedList || []).some(w => String(w.profileUuid) === String(resolved.profileId))) return { content: [{ type: 'text', text: `We couldn’t check which brand “${brand}” is right now, so use_brand did not switch. Try again in a moment.` }], isError: true };
     const hit = ownById || (resolved && !resolved.shared ? ((d.brands || []).find(b => String(b.id) === String(resolved.profileId || 'default')) || { id: String(resolved.profileId || 'default'), name: String(brand).trim() }) : null)
       || (!resolved && !shById ? ((d.brands || []).find(b => String(b.name || '').toLowerCase() === want) || (d.brands || []).filter(b => String(b.brandName || '').toLowerCase() === want).reduce((one, b, i, all) => (all.length === 1 ? b : one), null)) : null);
+    const _holds = namedBrandHolds(mcpCtx.getStore(), hit ? hit.id : shById ? shById.profileUuid : resolved?.shared ? resolved.profileId : '');
+    if (_holds && (hit || shById || resolved?.shared)) return { content: [{ type: 'text', text: `Nothing was switched. ${_holds}` }], isError: true };
     if (hit) {
       await apiPost('/api/keys/brand', { profileId: hit.id });
       settle(chatOf({ extra: toolCtx.getStore()?.extra, store: mcpCtx.getStore(), remote: isRemote() }));
@@ -7676,10 +7722,11 @@ function buildTools(rawServer, opts = {}, sink = null) {
     const d = await apiPost('/api/brands', { name: a.name });
     const b = d.brand || {};
     let active = false;
-    if (a.activate !== false) {
+    const _holds = namedBrandHolds(mcpCtx.getStore(), b.id);
+    if (a.activate !== false && !_holds) {
       try { await apiPost('/api/keys/brand', { profileId: b.id }); active = true; await setPinnedProfile(b.id, '');   forgetWorkspaceScope(); settle(chatOf({ extra: toolCtx.getStore()?.extra, store: mcpCtx.getStore(), remote: isRemote() })); } catch {}
     }
-    return ok(`${d.created ? 'Created' : 'That profile already exists:'} ${b.name} (id: ${b.id}).${active ? ' Now acting on it: brand details, memory, renders and Library all scope here.' : ' Call use_brand to switch to it.'}\nNext: draft_brand to research and fill it in.`, { ...d, active });
+    return ok(`${d.created ? 'Created' : 'That profile already exists:'} ${b.name} (id: ${b.id}).${active ? ' Now acting on it: brand details, memory, renders and Library all scope here.' : _holds ? ` This connection was not switched to it. ${_holds}` : ' Call use_brand to switch to it.'}${_holds ? '' : '\nNext: draft_brand to research and fill it in.'}`, { ...d, active });
   }));
   server.registerTool('delete_brand', {
     title: 'Delete or restore a profile',
@@ -8292,7 +8339,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
   }, wrap(async (a) => {
     const d = await apiGet('/api/threads/search', { q: a.q, searchType: a.searchType, ...Object.fromEntries(['searchMode', 'mediaType', 'since', 'until', 'limit', 'authorUsername', 'excludeReplies'].filter(k => a[k] != null && a[k] !== '').map(k => [k, a[k]])) });
-    const lines = (d.posts || []).map(p => `• @${p.username}${p.is_reply === true ? ' [reply]' : ''}${p.is_quote_post === true ? ' [quote]' : ''}: ${String(p.text || '').replace(/\s+/g, ' ').slice(0, 90)} — ${p.permalink || p.id}`);
+    const lines = (d.posts || []).map(p => `• @${p.username}${p.is_reply === true ? ' [reply]' : ''}${p.is_quote_post === true ? ' [quote]' : ''}${p.timestamp ? ` ${String(p.timestamp).slice(0, 10)}` : ''}: ${String(p.text || '').replace(/\s+/g, ' ').slice(0, 90)} — ${p.permalink || p.id}`);
     if (d.note) return ok(`⚠ ${d.note}${lines.length ? `\n\n${d.count} result(s) for "${d.q}":\n${lines.join('\n')}` : ''}`, d);
     return ok(`${d.count} result(s) for "${d.q}":\n${lines.join('\n') || '(none)'}`, d);
   }));
@@ -9283,10 +9330,10 @@ function buildTools(rawServer, opts = {}, sink = null) {
         ...(r.xArticle && r.xArticle.title ? { xArticle: { title: r.xArticle.title } } : {}),
         media: r.videoUrl ? 'video' : slides > 1 ? `carousel of ${slides}` : (r.imageUrl || slides) ? 'image' : 'none',
         ...((r.videoUrl || r.imageUrl) ? { mediaUrl: r.videoUrl || r.imageUrl } : {}),
-        ...(Array.isArray(r.results) ? { results: r.results.map(x => ({ channel: x?.channel, ok: x?.ok, ...(x?.held === true ? { held: true, ...(x.heldAs ? { heldAs: x.heldAs } : {})   } : {}), ...(x?.id ? { id: String(x.id) } : {}), ...(x?.url ? { url: x.url } : {}), ...(x?.urlStatus && x.urlStatus !== 'ready' ? { urlStatus: x.urlStatus, ...(x.urlNote ? { urlNote: x.urlNote } : {}) } : {}), ...(x?.thumbnailSet === false && (x.thumbnailFix || x.thumbnailLate) ? { thumbnailSet: false, thumbnailNote: String(x.thumbnailNote).slice(0, 300), ...(x.verifyUrl ? { verifyUrl: x.verifyUrl } : {}) } : {}), ...(x?.ok && x.note && (x.extrasQueued || x.channel === 'youtube') ? { note: String(x.note).slice(0, 400) } : {})  , ...(x?.error ? { error: String(x.error).slice(0, 300) } : {}) })) } : {}),
+        ...(Array.isArray(r.results) ? { results: r.results.map(x => ({ channel: x?.channel, ok: x?.ok, ...(x?.warning ? { warning: String(x.warning).slice(0, 300) } : {})  , ...(x?.held === true ? { held: true, ...(x.heldAs ? { heldAs: x.heldAs } : {})   } : {}), ...(x?.heldState ? { heldState: x.heldState, ...(x.heldUntil ? { heldUntil: x.heldUntil } : {}) } : {})  , ...(x?.id ? { id: String(x.id) } : {}), ...(x?.url ? { url: x.url } : {}), ...(x?.urlStatus && x.urlStatus !== 'ready' ? { urlStatus: x.urlStatus, ...(x.urlNote ? { urlNote: x.urlNote } : {}) } : {}), ...(x?.thumbnailSet === false && (x.thumbnailFix || x.thumbnailLate) ? { thumbnailSet: false, thumbnailNote: String(x.thumbnailNote).slice(0, 300), ...(x.verifyUrl ? { verifyUrl: x.verifyUrl } : {}) } : {}), ...(x?.ok && x.note && (x.extrasQueued || x.channel === 'youtube') ? { note: String(x.note).slice(0, 400) } : {})  , ...(x?.error ? { error: String(x.error).slice(0, 300) } : {}) })) } : {}),
         ...(r.error ? { error: String(r.error).slice(0, 300) } : {}),
         ...(Array.isArray(r.waitingForReconnect) && r.waitingForReconnect.length ? { waitingForReconnect: r.waitingForReconnect.map((w) => ({ channel: w.channel, provider: w.provider, label: w.label, ...(w.reason ? { reason: String(w.reason).slice(0, 200) } : {}), steps: w.steps })) } : {}),
-        ...(r.holdNote ? { holdNote: String(r.holdNote).slice(0, 400) } : {}), ...(r.planHold ? { planHold: r.planHold } : {}),
+        ...(r.youtubeWait ? { youtubeWait: r.youtubeWait } : {}), ...(r.holdNote ? { holdNote: String(r.holdNote).slice(0, 400) } : {}), ...(r.planHold ? { planHold: r.planHold } : {}),
         ...(r.needsAnswer ? { needsAnswer: r.needsAnswer } : {}),
         ...(r.postingHeld ? { postingHeld: { channel: r.postingHeld.channel, ...(r.postingHeld.who ? { who: r.postingHeld.who } : {}), note: String(r.postingHeld.note || '').slice(0, 300) } } : {}),
         ...(r.needsNewTime ? { needsNewTime: { ...(r.needsNewTime.wasDueAt ? { wasDueAt: r.needsNewTime.wasDueAt } : {}), ...(r.needsNewTime.reason ? { reason: r.needsNewTime.reason } : {}), ...(r.needsNewTime.draftId ? { draftId: r.needsNewTime.draftId } : {}), note: String(r.needsNewTime.note || '').slice(0, 400) } } : {}),
@@ -9338,7 +9385,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
         { queuedTotal: q, firedTotal: h, draftsTotal: dAll.length, needsNewTimeTotal: nntAll.length, ...(days ? { perDay: days, perDayTimezone: tz } : {}), complete: !!whole, ...(cutNote ? { leftOutHere: cutNote } : {}), ...about, ...(d.scope ? { scope } : {}), scheduled: Q.rows.map(row), history: fRows.map(row), drafts: D.rows.map(row),
           listed: Object.fromEntries(parts.map((p) => [p.word, { shown: p.shown, total: p.total, left: p.left, ...(p.left > 0 && p.after ? { nextAfter: p.after } : {}) }])) });
     };
-    return fitPage(page, nShow, (r) => { const L = r.structuredContent; return { d: L.drafts.length, f: L.history.length, q: L.scheduled.length }; }, chat ? { limit: Number(mcpCtx.getStore()?.replyMax) || PAGE_MAX   } : { limit: PAGE_MAX_WHOLE, steps: SCHED_STEPS.slice(0, 1) });
+    return fitPage(page, nShow, (r) => { const L = r.structuredContent; return { d: L.drafts.length, f: L.history.length, q: L.scheduled.length }; }, chat ? { limit: Number(mcpCtx.getStore()?.replyMax) || PAGE_MAX   } : { limit: mcpCtx.getStore()?.connectPromptQuiet ? Infinity   : PAGE_MAX_WHOLE, steps: SCHED_STEPS.slice(0, 1) });
   }));
   server.registerTool('reschedule_post', {
     title: 'Change a scheduled post',
@@ -9468,7 +9515,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       locationId: z.string().optional().describe('GOOGLE BUSINESS — a different listing (list_business_locations)'),
       visibility: z.enum(['public', 'unlisted', 'private', 'draft']).optional().describe('NOTE: changing this without also naming visibilityByChannel clears any per-channel overrides, so "make it all draft" is not a no-op'),
       visibilityByChannel: z.record(z.string()).optional().describe('per-channel visibility override, e.g. {tiktok: draft}; values public, unlisted, private or draft'),
-      accounts: z.record(z.union([z.array(z.string()), z.literal('all'), z.null()])).optional().describe('WHICH account on a channel holding several, as on schedule_post: {"x":["@brand"]} or "all"; null clears. Only the channels named change; checked against the connected accounts.'),
+      accounts: z.record(z.union([z.array(z.string()), z.literal('all'), z.null()], { message: SCHED_ACCOUNTS_SHAPE })).optional().describe('WHICH account on a channel holding several, as on schedule_post: {"x":["@brand"]} or "all"; null clears. Only the channels named change; checked against the connected accounts.'),
       labels: z.array(z.string()).optional().describe('your own labels (replaces the list; [] clears)'),
       externalId: z.string().optional().describe('your own id for the post ("" clears)'),
       metadata: z.record(z.union([z.string(), z.number(), z.boolean(), z.null()])).optional().describe('your own key/value notes (replaces them; {} clears)'),
@@ -9648,7 +9695,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       locationId: z.string().optional().describe('GOOGLE BUSINESS listing (list_business_locations). Omit if only one; with several, skipped until picked.'),
       linkedinOrganizationId: z.string().optional().describe('LINKEDIN company Page to post as (list_linkedin_pages). A single shared Page is used automatically; one not shared with this profile is ignored.'),
       pageId: z.string().optional().describe('FACEBOOK / INSTAGRAM / THREADS Page to publish from (list_meta_pages). Omit if only one.'),
-      accounts: z.record(z.union([z.array(z.string()), z.literal('all'), z.null()])).optional().describe('accounts to post to on a channel holding several: {"tiktok":["@a","@b"]} or "all"; null clears. A new setup must pick; an older one posts to the primary until it does.'),
+      accounts: z.record(z.union([z.array(z.string()), z.literal('all'), z.null()], { message: SCHED_ACCOUNTS_SHAPE })).optional().describe('accounts to post to on a channel holding several: {"tiktok":["@a","@b"]} or "all"; null clears. A new setup must pick; an older one posts to the primary until it does.'),
     },
     outputSchema: { enabled: z.boolean().optional(), mode: z.string().optional(), running: z.boolean().optional(), daysAhead: z.number().optional(), runDay: z.string().optional(), nextRunAt: z.number().optional() },
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
@@ -10052,7 +10099,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
   }, wrap(async (a) => {
     const d = await apiGet('/api/x/mentions', { maxResults: a.maxResults, sinceId: a.sinceId, paginationToken: a.paginationToken, ...sinceQuery(a) });
     if (!d.count) return ok(`Nothing ${sinceQuery(a).sinceCursor ? 'new is' : 'is'} mentioning ${d.account || 'that account'} in the window X returned.${sinceTail(d, 0, a)}`, d);
-    return ok(`${d.count} mention${d.count === 1 ? '' : 's'} of ${d.account}.\n${(d.mentions || []).map(m => `• ${m.author || 'someone'} (${m.id}): ${String(m.text || '').replace(/\s+/g, ' ').slice(0, 200)} — ${m.url}`).join('\n')}${sinceTail(d, d.count, a)}`, d);
+    return ok(`${d.count} mention${d.count === 1 ? '' : 's'} of ${d.account}.\n${(d.mentions || []).map(m => `• ${m.author || 'someone'} (${m.id}${m.postedAt ? `, ${String(m.postedAt).slice(0, 10)}` : ''}): ${String(m.text || '').replace(/\s+/g, ' ').slice(0, 200)} — ${m.url}`).join('\n')}${sinceTail(d, d.count, a)}`, d);
   }));
 
   server.registerTool('list_x_dms', {
@@ -12080,7 +12127,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
   }));
   server.registerTool('read_meta_conversation', {
     title: 'Read one Messenger / Instagram DM thread',
-    description: 'The messages in one DM thread, oldest to newest, each marked inbound or outbound — plus WHETHER A REPLY IS ALLOWED RIGHT NOW. Meta only permits a reply within 24 hours of the person acting, and the window is computed from their LAST MESSAGE rather than from the thread’s updated time (which includes the brand’s own replies and would show the window open for a day after the brand replied). Read this before drafting: "can I answer this?" is the question a person actually has, and finding out by being refused is the worst way to learn it. It also hands back `replyTo`, the id a reply goes to, so nobody has to guess which participant is the customer. EVERY MESSAGE SAYS WHAT IT IS: `kind` (text, story_mention, story_reply, share, image, video, audio, file, sticker, gif, template, unsupported, empty), a one-line `summary` to read out, and `attachments` / `story` / `share` / `inReplyTo` / `reactions`; content Meta withholds (unsupported, or a "use the latest app" placeholder) is `unavailable: true` with `unavailableReason`, never blank text. ON INSTAGRAM Meta serves only the 20 most recent messages — a truncated thread is unreachable history, not a short conversation, and the reply says so. Read-only, free.',
+    description: 'The messages in one DM thread, oldest to newest, each marked inbound or outbound — plus WHETHER A REPLY IS ALLOWED RIGHT NOW. Meta permits a reply within 24 hours of the person acting, or 7 days for a team member’s own answer, and the window is computed from their LAST MESSAGE rather than from the thread’s updated time (which includes the brand’s own replies and would show the window open for a day after the brand replied). Read this before drafting: "can I answer this?" is the question a person actually has, and finding out by being refused is the worst way to learn it. It also hands back `replyTo`, the id a reply goes to, so nobody has to guess which participant is the customer. EVERY MESSAGE SAYS WHAT IT IS: `kind` (text, story_mention, story_reply, share, image, video, audio, file, sticker, gif, template, unsupported, empty), a one-line `summary` to read out, and `attachments` / `story` / `share` / `inReplyTo` / `reactions`; content Meta withholds (unsupported, or a "use the latest app" placeholder) is `unavailable: true` with `unavailableReason`, never blank text. ON INSTAGRAM Meta serves only the 20 most recent messages — a truncated thread is unreachable history, not a short conversation, and the reply says so. Read-only, free.',
     inputSchema: {
       conversationId: z.string().describe('whole, as any list or search gave it'),
       platform: z.enum(['MESSENGER', 'INSTAGRAM']).optional().describe('so the Instagram 20-message ceiling can be stated when it applies'),
@@ -12088,17 +12135,17 @@ function buildTools(rawServer, opts = {}, sink = null) {
       account: z.string().optional().describe('which Instagram account — an @handle or id from list_connector_accounts("instagram"). The way a DIRECT (Instagram Login) account is reached; omit for the Page-linked one.'),
       pageId: z.string().optional().describe('Facebook Page that owns the DM thread; omit when only one Page is connected'),
     },
-    outputSchema: { conversationId: z.string().optional(), account: z.string().optional(), pageId: z.string().optional(), count: z.number().optional(), messages: z.array(z.any()).optional(), kinds: z.record(z.string(), z.number()).optional(), unavailableCount: z.number().optional(), kindsNote: z.string().optional(), replyTo: z.string().optional(), windowState: z.string().optional(), hoursLeft: z.number().nullable().optional(), window: z.string().optional(), historyNote: z.string().optional() },
+    outputSchema: { conversationId: z.string().optional(), account: z.string().optional(), pageId: z.string().optional(), count: z.number().optional(), messages: z.array(z.any()).optional(), kinds: z.record(z.string(), z.number()).optional(), unavailableCount: z.number().optional(), kindsNote: z.string().optional(), replyTo: z.string().optional(), windowState: z.string().optional(), hoursLeft: z.number().nullable().optional(), personalReply: z.string().optional(), window: z.string().optional(), historyNote: z.string().optional() },
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
   }, wrap(async (a) => {
     const d = await apiGet('/api/meta/conversation', a);
     const lines = (d.messages || []).map(m => `${m.inbound ? '←' : '→'} ${m.from}${m.kind && m.kind !== 'text' ? ` [${m.kind}${m.unavailable ? ', unavailable' : ''}]` : ''}: ${String(m.summary || m.text || '').replace(/\s+/g, ' ').slice(0, 300)}  [${String(m.at || '').slice(0, 16).replace('T', ' ')}]`);
-    const head = d.windowState === 'open' ? `You CAN reply (${d.hoursLeft}h left in Meta’s 24-hour window).` : d.windowState === 'closed' ? '⚠ You CANNOT reply — the 24-hour window is closed.' : '⚠ Could not tell whether the 24-hour window is open.';
+    const head = d.windowState === 'open' ? `You CAN reply (${d.hoursLeft}h left in Meta’s 24-hour window).` : d.windowState === 'closed' ? (d.personalReply ? `The 24-hour window is closed. A person on the team can still answer in their own words for about ${d.personalReply} (humanAgent: true); no automatic replies.` : '⚠ You CANNOT reply — this person last wrote more than 7 days ago.') : '⚠ Could not tell whether the 24-hour window is open.';
     return ok(`${head}\n${lines.join('\n') || '(no messages)'}\n${d.kindsNote ? `\n${d.kindsNote}\n` : ''}${d.replyTo ? `\nreplyTo: ${d.replyTo}` : ''}${d.window ? `\n\n${d.window}` : ''}${d.historyNote ? `\n\n${d.historyNote}` : ''}`, d);
   }));
   server.registerTool('reply_to_meta_message', {
     title: 'Reply to a Messenger / Instagram DM',
-    description: 'Send a text reply to someone who has messaged the brand. THIS REACHES A REAL PERSON — show the user the exact text and who it goes to, get a yes, then send. Pass `conversationId`: Hermoso checks Meta’s 24-hour window for free BEFORE sending, refuses with the real reason instead of letting Meta refuse it, and finds the person when `recipientId` is left out (several people in it: nothing is sent, and it asks which). With `recipientId` alone it sends and discloses that the window could not be checked. HERMOSO SENDS REPLIES ONLY: messaging_type is always RESPONSE, and proactive messages and message tags are not offered at all — that is a deliberate product boundary, not a gap. THE ONE PROACTIVE THING MESSENGER ALLOWS IS A MARKETING-MESSAGES SUBSCRIPTION: to ask a person in the inbox to SUBSCRIBE to marketing messages, call request_messenger_optin (Meta’s own opt-in template, in the ads group — enable_tools(["ads"]) or find_tools if it is not in your list). Never answer that with a plain-text reply asking them to say YES, and never say the capability does not exist. And a closed window is a RULE that only the person writing again reopens. `recipientId` is a PAGE-SCOPED ID on Messenger and an INSTAGRAM-SCOPED ID on Instagram (read_meta_conversation returns it as `replyTo`); a username or a handle is not one and cannot be turned into one. ACCEPTED IS NOT DELIVERED — never report it as delivered or read. RICH REPLIES: `attachments` (photos, video, voice notes, PDFs by https URL; upload_file turns a local file into one), `buttons` (up to 3 link or postback buttons under the text), `cards` (a carousel of up to 10), `quickReplies` (up to 13 tap-to-answer chips), `replyToMessageId` (answer one earlier message), `senderAction` (typing_on, typing_off or mark_seen, sent first). One reply can become several Meta messages, sent in order: the text, the media, the cards; the answer lists each part and, when one is refused, which parts went out. Limits are Meta’s and a reply over one is refused, never cut (Instagram text is 1000 bytes). 0 credits.',
+    description: 'Send a text reply to someone who has messaged the brand. THIS REACHES A REAL PERSON — show the user the exact text and who it goes to, get a yes, then send. Pass `conversationId`: Hermoso checks Meta’s 24-hour window for free BEFORE sending, refuses with the real reason instead of letting Meta refuse it, and finds the person when `recipientId` is left out (several people in it: nothing is sent, and it asks which). With `recipientId` alone it sends and discloses that the window could not be checked. HERMOSO SENDS REPLIES ONLY, never proactive messages: any reply inside 24 hours, and a person’s own reply for up to 7 days (`humanAgent: true`). THE ONE PROACTIVE THING MESSENGER ALLOWS IS A MARKETING-MESSAGES SUBSCRIPTION: to ask a person in the inbox to SUBSCRIBE to marketing messages, call request_messenger_optin (Meta’s own opt-in template, in the ads group — enable_tools(["ads"]) or find_tools if it is not in your list). Never answer that with a plain-text reply asking them to say YES, and never say the capability does not exist. And a closed window is a RULE that only the person writing again reopens. `recipientId` is a PAGE-SCOPED ID on Messenger and an INSTAGRAM-SCOPED ID on Instagram (read_meta_conversation returns it as `replyTo`); a username or a handle is not one and cannot be turned into one. ACCEPTED IS NOT DELIVERED — never report it as delivered or read. RICH REPLIES: `attachments` (photos, video, voice notes, PDFs by https URL; upload_file turns a local file into one), `buttons` (up to 3 link or postback buttons under the text), `cards` (a carousel of up to 10), `quickReplies` (up to 13 tap-to-answer chips), `replyToMessageId` (answer one earlier message), `senderAction` (typing_on, typing_off or mark_seen, sent first). One reply can become several Meta messages, sent in order: the text, the media, the cards; the answer lists each part and, when one is refused, which parts went out. Limits are Meta’s and a reply over one is refused, never cut (Instagram text is 1000 bytes). 0 credits.',
     inputSchema: {
       recipientId: z.string().optional().describe('the PSID (Messenger) or IGSID (Instagram) to reply to — `replyTo` from read_meta_conversation. Optional with conversationId'),
       text: z.string().optional().describe('the reply text; optional when sending only attachments, cards or a senderAction'),
@@ -12109,7 +12156,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       replyToMessageId: z.string().optional().describe('a message id from read_meta_conversation to answer inline'),
       senderAction: z.enum(['typing_on', 'typing_off', 'mark_seen']).optional().describe('shown to the person; can be sent on its own'),
 
-      humanAgent: z.boolean().optional().describe('HUMAN AGENT — true when a PERSON on the team is personally answering a customer\'s question more than 24 hours after they last wrote (up to 7 days): Meta\'s HUMAN_AGENT tag. Never for automated, promotional or unrelated messages. If Meta has not enabled the Human Agent feature for this app, Meta refuses the tag and the reply says so.'),
+      humanAgent: z.boolean().optional().describe('HUMAN AGENT — true when a PERSON on the team is personally answering a customer\'s question more than 24 hours after they last wrote (up to 7 days): Meta\'s HUMAN_AGENT tag. Never for automated, promotional or unrelated messages.'),
       conversationId: z.string().optional().describe('strongly recommended: it is what lets the 24-hour window be checked BEFORE sending rather than discovered by a refusal'),
       platform: z.enum(['MESSENGER', 'INSTAGRAM']).optional().describe('MESSENGER or INSTAGRAM; the channel the conversation is on'),
       account: z.string().optional().describe('which Instagram account — an @handle or id from list_connector_accounts("instagram"). The way a DIRECT (Instagram Login) account is reached; omit for the Page-linked one.'),
@@ -12617,7 +12664,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     title: 'AI auto-replies: try a message',
     description: 'What the brand\'s AI would answer to a sample message, with its current settings (or settings passed to try before saving): the reply, or why it would hand off or skip, with intent and confidence. Nothing is sent to anyone. Charged like one reply (about 1 credit; best quality about 4); a handoff keyword answers for free.',
     inputSchema: { message: z.string().describe('what a customer would write'), channel: z.enum(AIAR_CH).optional().describe('default instagram'), kind: z.enum(['dm', 'comment']).optional(), settings: z.record(z.string(), z.any()).optional().describe('unsaved settings to try, same fields as set_ai_replies') },
-    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   }, wrap(async (a) => { const d = await apiPost('/api/ai-replies/test', a); return ok(d.note, d); }));
   server.registerTool('undo_ai_reply', {
     title: 'AI auto-replies: remove a reply',
@@ -26888,7 +26935,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
 
   server.registerTool('create_tiktok_ads_campaign', {
     title: 'Create a TikTok campaign (forced paused)',
-    description: 'Create the top tier of a TikTok ad — the campaign, which fixes the OBJECTIVE everything under it optimises toward. CREATED PAUSED AND THERE IS NO OVERRIDE, and TikTok is the one platform where that is NOT the vendor’s own behaviour: TikTok creates ENABLED by default, so Hermoso forces operation_status DISABLE and overrides a caller who asks for ENABLE. It spends nothing until set_tiktok_ads_status(confirm:true). OBJECTIVES that create cleanly, each proven with a real create: TRAFFIC (the default), REACH, VIDEO_VIEWS, ENGAGEMENT, WEB_CONVERSIONS, LEAD_GENERATION, APP_INSTALL, PRODUCT_SALES, CONVERSIONS. RF_REACH (Reach & Frequency) also works but ONLY with budgetMode BUDGET_MODE_INFINITE — TikTok’s own words are "The budget type for Reach & Frequency must be unlimited". Five further values sit in TikTok’s schema enum and are REFUSED BY NAME with the reason (CATALOG_SALES is retired, SHOP_PURCHASES needs TikTok Shop on the advertiser, and APP_PROMOTION / RF_ENGAGEMENT / RF_APP_INSTALL are withheld) — the server owns that list, so a refusal names its cause and is TikTok’s restriction rather than a Hermoso fault. budgetMode is BUDGET_MODE_DAY (the default), BUDGET_MODE_TOTAL, BUDGET_MODE_DYNAMIC_DAILY_BUDGET or BUDGET_MODE_INFINITE. A campaign alone can never serve: build an ad group under it, then an ad. The result is READ BACK from TikTok and says so when the read-back could not be run. Before building on an account for the first time, run the ad account health check, which says whether it can run ads (status, payment method, spending limit, rejected ads).',
+    description: 'Create the top tier of a TikTok ad — the campaign, which fixes the OBJECTIVE everything under it optimises toward. CREATED PAUSED AND THERE IS NO OVERRIDE, and TikTok is the one platform where that is NOT the vendor’s own behaviour: TikTok creates ENABLED by default, so Hermoso forces operation_status DISABLE and overrides a caller who asks for ENABLE. It spends nothing until set_tiktok_ads_status(confirm:true). OBJECTIVES that create cleanly, each proven with a real create: TRAFFIC (the default), REACH, VIDEO_VIEWS, ENGAGEMENT, WEB_CONVERSIONS, LEAD_GENERATION, APP_INSTALL, PRODUCT_SALES, CONVERSIONS. FOR NEW SALES, LEAD OR APP ADS USE create_tiktok_smart_campaign: from January 1, 2027 TikTok accepts those only as Smart+. RF_REACH (Reach & Frequency) also works but ONLY with budgetMode BUDGET_MODE_INFINITE — TikTok’s own words are "The budget type for Reach & Frequency must be unlimited". Five further values sit in TikTok’s schema enum and are REFUSED BY NAME with the reason (CATALOG_SALES is retired, SHOP_PURCHASES needs TikTok Shop on the advertiser, and APP_PROMOTION / RF_ENGAGEMENT / RF_APP_INSTALL are withheld) — the server owns that list, so a refusal names its cause and is TikTok’s restriction rather than a Hermoso fault. budgetMode is BUDGET_MODE_DAY (the default), BUDGET_MODE_TOTAL, BUDGET_MODE_DYNAMIC_DAILY_BUDGET or BUDGET_MODE_INFINITE. A campaign alone can never serve: build an ad group under it, then an ad. The result is READ BACK from TikTok and says so when the read-back could not be run. Before building on an account for the first time, run the ad account health check, which says whether it can run ads (status, payment method, spending limit, rejected ads).',
     inputSchema: {
       advertiserId: z.string().optional().describe('from list_tiktok_ads_accounts; omit if only one'),
       name: z.string().optional().describe('the campaign name in TikTok Ads Manager; omit to use the ad account naming pattern (get_ad_account_conventions)'),
@@ -30967,8 +31014,8 @@ function buildTools(rawServer, opts = {}, sink = null) {
   server.group('create');
   const INSERTS_Z = z.array(z.object({
     image: z.string().describe('an https or upload_file URL, a Library id (L0, L1…) or a local path on the CLI'),
-    start: z.number().describe('second it appears, never before 1 s (the film opens on moving footage)'),
-    end: z.number().describe('second it ends: at most 2 s after start (2.5 s full-screen), never in the last 1.5 s of the film'),
+    start: z.number().nullish().describe('second it appears, never before 1 s (the film opens on moving footage). Omit start and end to have it placed'),
+    end: z.number().nullish().describe('second it ends: at most 2 s after start (2.5 s full-screen), never in the last 1.5 s of the film'),
     kind: z.enum(['screen', 'photo']).optional().describe("screen (default): an app, page, dashboard, document, review or chart. photo: a person, product or place, NOT laid over the video (a product photo goes in as the brand's product photo, a person as a saved creator)"),
     look: z.enum(['cutaway', 'card', 'full']).optional().describe("cutaway (default): a hard cut to the screen filling the frame, cropped to focus, held still, never enlarged past 1.25x its pixels (any gap is the screenshot's own background colour; a screen too small to read is left out and said). card: picture-in-picture over the playing footage, clear of the speaker's face. full: the whole picture uncropped on a blurred backdrop. card and full ONLY when the user asked"),
     corner: z.enum(['top-left', 'top-right', 'bottom-left', 'bottom-right', 'center']).optional().describe("look card only: the corner the user asked the card to sit in. Omit for the default wide band"),
@@ -31004,7 +31051,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
         image = String(a.url);
       } else image = await toRef(raw);
       if (!image) throw Object.assign(new Error(`The picture "${raw.slice(0, 80)}" could not be read: pass an https URL, an upload_file URL or a Library id (L0…). Nothing was planned, rendered or charged.`), { status: 400, _userInput: true });
-      out.push({ image: /^\/generated\//.test(image) ? abs(image) : image, start: +x.start, end: +x.end, ...(x.kind === 'photo' ? { kind: 'photo' } : {}), ...(x.look === 'full' || x.look === 'card' ? { look: x.look } : {}), ...(x.look === 'card' && x.corner ? { corner: x.corner } : {}), ...(x.look === 'card' && +x.size > 0 ? { size: +x.size } : {}), ...(x.focus && typeof x.focus === 'object' ? { focus: x.focus } : {}), ...(x.key === true ? { key: true } : {}) });
+      out.push({ image: /^\/generated\//.test(image) ? abs(image) : image, ...(x.start == null ? {} : { start: +x.start }), ...(x.end == null ? {} : { end: +x.end }), ...(x.kind === 'photo' ? { kind: 'photo' } : {}), ...(x.look === 'full' || x.look === 'card' ? { look: x.look } : {}), ...(x.look === 'card' && x.corner ? { corner: x.corner } : {}), ...(x.look === 'card' && +x.size > 0 ? { size: +x.size } : {}), ...(x.focus && typeof x.focus === 'object' ? { focus: x.focus } : {}), ...(x.key === true ? { key: true } : {}) });
     }
     return out;
   };
@@ -31022,11 +31069,23 @@ function buildTools(rawServer, opts = {}, sink = null) {
     if (c.concepts_mode === 'first_built' && cs.length > 1) return `${note}\n${cs.map((x, i) => `${i + 1}. ${x.concept}${i === 0 ? '  ← built' : ''}`).join('\n')}\nTo build another, call plan_ad with that concept as the product.`;
     return note || `You asked for ${c.concept_count}: ${c.variants || 1} render(s) of this plan.`;
   };
-  const planReply = async (c, say, extra = {}) => {
-    try { const k = await apiPost('/api/plans', { creative: { ...c, ...extra } }); if (k?.planId) c = { ...c, planId: k.planId }; } catch (e) { console.warn('[plan] not kept:', String(e?.message || e).slice(0, 120)); }
+  const planReply = async (c, say, extra = {}, brandObj = null) => {
+    const madeFor = brandObj && planRefs.get(brandObj);
+    try { const k = await apiPost('/api/plans', { creative: { ...c, ...extra }, ...(madeFor ? { madeFor } : {}) }); if (k?.planId) c = { ...c, planId: k.planId, ...(k.plan_brand ? { plan_brand: k.plan_brand } : {}) }; } catch (e) { console.warn('[plan] not kept:', String(e?.message || e).slice(0, 120)); }
     const script = planScript(c); return ok(`${say(c)}${script ? `\n\n${script}` : ''}`, { ...c, ...extra }, { more: false });
   };
-  const planArg = async (creative) => (creative && creative.planId && !(creative.video_storyboard?.scenes || []).length && !creative.image_concept?.prompt ? (await apiPost('/api/plans/resolve', { creative })).creative : creative);
+  const inPlanBrand = (fn) => async (a, extra) => {
+    const c = a?.creative, ref = !!c?.planId && !(c.video_storyboard?.scenes || []).length && !c.image_concept?.prompt;
+    if (!ref && !c?.plan_brand) return fn(a, extra);
+    const r = await apiPost('/api/plans/resolve', { creative: ref ? c : { plan_brand: c.plan_brand } });
+    if (r?.creative) a = { ...a, creative: r.creative };
+    if (!r?.brand?.id) return fn(a, extra);
+    const st = mcpCtx.getStore(), named = !!(brandScope.getStore()?.brand || toolCtx.getStore()?.quoteBrand || (st ? st.namedBrand || st.brandNamed : profileNamed()));
+    if (named) { const m = planBrandRefusal({ plan: r.brand, here: r.here }); return { content: [{ type: 'text', text: m }], structuredContent: { error: 'plan_brand_mismatch', message: m, brandId: r.brand.id }, isError: true }; }
+    const out = await brandScope.run({ brand: r.brand.id }, () => fn(a, extra)), say = `Brand: ${r.brand.name}. This plan was made for it, so it was used${r.here ? ` instead of ${r.here}, the brand this connection is on` : ''}. Pass brand: "${r.brand.id}" to get_job and the calls that follow.`;
+    const i = (out?.content || []).findIndex((x) => x?.type === 'text');
+    return i < 0 ? out : { ...out, content: out.content.map((x, k) => (k === i ? { ...x, text: `${say}\n${x.text}` } : x)) };
+  };
   server.registerTool('plan_ad', {
     title: 'Plan an ad concept',
     description: 'Plan an ad: turns a brand and a product or brief into an ad concept, with copy variants (headline, primary text, call to action) and either an image prompt or a timed video storyboard, plus the recipe and the model ids to render with. It renders nothing; pass its output to render_ad, generate_image or generate_video. For a single image ad it is optional: generate_image alone makes one from the saved brand, so skip this step unless the user wants concepts or copy options first. A named length ("a 30 second ad") goes in durationSeconds and the storyboard is written to it; a video with none is not planned: a free question comes back to ask the user (15s is one clip, or 30s, or any 4-180). The user\u2019s own screenshots or pictures to show inside the video go in `inserts`. The brand\u2019s SAVED product photo (get_brand / list_product_photos) is used automatically; never ask the user to upload it again. Uses credits for the planning step.',
@@ -31101,7 +31160,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
         + (_len && _planned && Math.abs(_planned - _len) > 1 ? ` — ⚠ this does NOT match the ${_len}s you asked for; tell the user before rendering, or re-plan` : '')
         + (!_askedLen && !(_draft && _draft.durationSeconds) && _planned && _struct !== 'carousel' ? `\nNo length was named${lengthAsked === true ? ' (the user chose not to pick one)' : ''}, so this is the default (15s for one person, 30s for a two-person format). Tell the user it is ${_planned}s and that 15s, 30s or any other length (4-180s) is theirs to pick; to change it, call plan_ad again with durationSeconds.` : '');
     }
-    return planReply(c, (c) => `Concept (${c.format}${c.recipe_label ? ' · ' + c.recipe_label : ''}): "${c.concept}"${adForText(c.ad_product, null, _none)}${c.ad_product_note ? `\n⚠ ${c.ad_product_note}` : ''}${c.format_note ? '\n' + c.format_note : ''}${c.presence_note ? '\n' + c.presence_note : ''}${c.concept_count > 1 ? `\n${conceptsLines(c)}` : ''}${refWatchedLine(c.reference_watched)}${_lenLine}${_hookLine}${_textLine}${c.for_fun ? '\nJust for fun: a plain picture of what they asked for, with no headline, button or ad copy. Render it as it is and do not call it an ad.' : `\nHeadline: ${c.copy?.[0]?.headline || ''}`}${insertsLine(c.inserts, 'are laid in by render_ad')}${c.inserts_note ? `\n${c.inserts_note}` : ''}${Array.isArray(inserts) && inserts.length && !(Array.isArray(c.inserts) && c.inserts.length) && !c.inserts_note ? (c.format === 'video' ? '\n⚠ None of the pictures could be kept on this plan; render_ad will not lay any in.' : '\nThe pictures were not used: this plan is an image, and cut-ins go into a video.') : ''}\nRender model: ${c.format === 'video' ? c.vmodel : c.imodel || '—'}. Next: ${planTemplateId(c) ? planTemplateNext(c).replace(/^.*?Next: /, '') + ' Not render_ad: this plan is a designed layout, not filmed scenes. ' : c.format === 'video' ? `call render_ad with ${planHandle(c)} (Studio quality pipeline; a storyboard that fits ONE clip of the render model renders as a single continuous pass, a longer plan renders as stitched acts automatically — never hand-stitch).${planEditLine(c)}` : `generate_image with the image prompt below (image_concept.prompt)${c.image_concept?.brand_free || c.for_fun ? '' : ' (useBrand:true if you also pass a model)'}`}.`);
+    return planReply(c, (c) => `Concept (${c.format}${c.recipe_label ? ' · ' + c.recipe_label : ''}): "${c.concept}"${adForText(c.ad_product, null, _none)}${c.ad_product_note ? `\n⚠ ${c.ad_product_note}` : ''}${c.format_note ? '\n' + c.format_note : ''}${c.presence_note ? '\n' + c.presence_note : ''}${c.concept_count > 1 ? `\n${conceptsLines(c)}` : ''}${refWatchedLine(c.reference_watched)}${_lenLine}${_hookLine}${_textLine}${c.for_fun ? '\nJust for fun: a plain picture of what they asked for, with no headline, button or ad copy. Render it as it is and do not call it an ad.' : `\nHeadline: ${c.copy?.[0]?.headline || ''}`}${insertsLine(c.inserts, 'are laid in by render_ad')}${c.inserts_note ? `\n${c.inserts_note}` : ''}${Array.isArray(inserts) && inserts.length && !(Array.isArray(c.inserts) && c.inserts.length) && !c.inserts_note ? (c.format === 'video' ? '\n⚠ None of the pictures could be kept on this plan; render_ad will not lay any in.' : '\nThe pictures were not used: this plan is an image, and cut-ins go into a video.') : ''}\nRender model: ${c.format === 'video' ? c.vmodel : c.imodel || '—'}. Next: ${planTemplateId(c) ? planTemplateNext(c).replace(/^.*?Next: /, '') + ' Not render_ad: this plan is a designed layout, not filmed scenes. ' : c.format === 'video' ? `call render_ad with ${planHandle(c)} (Studio quality pipeline; a storyboard that fits ONE clip of the render model renders as a single continuous pass, a longer plan renders as stitched acts automatically — never hand-stitch).${planEditLine(c)}` : `generate_image with the image prompt below (image_concept.prompt)${c.image_concept?.brand_free || c.for_fun ? '' : ' (useBrand:true if you also pass a model)'}`}.`, {}, brandObj);
   }));
 
   server.registerTool('clone_video', {
@@ -31142,7 +31201,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     const lenNote = _askedLen && _askedLen !== _len ? ` — you asked for ${_askedLen}s, outside the supported 4–180s, so it was clamped to ${_len}s` : (!_len && w?.lengthMatched ? (w.durationSeconds > w.lengthMatched + 1 ? ` — the original is ${w.durationSeconds}s; a clone matches its length up to 120s, so pass durationSeconds for a different length` : w.durationSeconds && w.durationSeconds < w.lengthMatched - 0.5 ? ` — the original is ${w.durationSeconds}s; the shortest clone is ${w.lengthMatched}s` : ' — matches the original') : '') + (!_len && w?.lengthMatched && planned && Math.abs(planned - w.lengthMatched) > 1 ? ` — ⚠ the plan came out at ${planned}s, not the ${w.lengthMatched}s asked for; say so before rendering` : '');
     if (planTemplateId(c)) return ok(`Clone plan: "${c.concept || ''}"${refWatchedLine(w)}\nHeadline: ${c.copy?.[0]?.headline || ''}\n${planTemplateNext(c)}`, c);
     if (!(c.video_storyboard?.scenes || []).length) return { content: [{ type: 'text', text: 'The plan came back without any scenes, so there is nothing to make from it and no video was started. Run clone_video once more, or give it a different video.' }], isError: true };
-    return planReply(c, (c) => `Clone plan: "${c.concept || ''}"${refWatchedLine(w)}${w ? '' : '\n⚠ The link was not watched — the plan is not grounded in the original video.'}\nLength: ${planned || '—'}s${lenNote}\nHeadline: ${c.copy?.[0]?.headline || ''}\nScenes: ${(c.video_storyboard?.scenes || []).length}. Render model: ${c.vmodel || '—'}.\nNext: call render_ad with ${planHandle(c)} to make the video.${planEditLine(c)} When the user asked for the finished video, do it now and tell them the concept and the price with it; when they asked only for a plan, show it and stop.`);
+    return planReply(c, (c) => `Clone plan: "${c.concept || ''}"${refWatchedLine(w)}${w ? '' : '\n⚠ The link was not watched — the plan is not grounded in the original video.'}\nLength: ${planned || '—'}s${lenNote}\nHeadline: ${c.copy?.[0]?.headline || ''}\nScenes: ${(c.video_storyboard?.scenes || []).length}. Render model: ${c.vmodel || '—'}.\nNext: call render_ad with ${planHandle(c)} to make the video.${planEditLine(c)} When the user asked for the finished video, do it now and tell them the concept and the price with it; when they asked only for a plan, show it and stop.`, {}, brandObj);
   }));
 
   const presetOut = { preset: z.any().optional(), presets: z.array(z.any()).optional(), count: z.number().optional() };
@@ -31286,8 +31345,8 @@ function buildTools(rawServer, opts = {}, sink = null) {
     },
     outputSchema: { ...JOB_OUT, steps: z.array(z.any()).optional().describe('the layers laid, in order, with each job id') },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
-  }, wrap(async ({ video, creative, fromStep }) => {
-    creative = await planArg(creative); const plan = await apiPost('/api/shorts/finish-steps', { creative });
+  }, wrap(inPlanBrand(async ({ video, creative, fromStep }) => {
+    const plan = await apiPost('/api/shorts/finish-steps', { creative });
     const steps = Array.isArray(plan?.steps) ? plan.steps : [];
     if (!steps.length) return ok(`This format lays nothing on the video, so it is already finished: ${video}${plan?.skipped?.length ? ` (not available yet: ${plan.skipped.join(', ')})` : ''}`, { steps: [] });
     let cur = String(video || '').trim(), last = null;
@@ -31306,7 +31365,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       cur = r.url; last = r;
     }
     return okVideo(`Short finished: ${cur}\nLaid: ${done.map((x) => x.layer === 'captions' ? 'captions' : x.layer === 'close_comment' ? 'the Comment card' : x.layer === 'tighten' ? 'the pauses cut' : x.layer.replace(/_/g, ' ')).join(', ')}.${plan?.skipped?.length ? ` Not available yet: ${plan.skipped.join(', ')}.` : ''}`, { ...(last || {}), url: cur, steps: done });
-  }));
+  })));
 
   server.registerTool('click_to_ad', {
     title: 'Plan a video ad from a product link',
@@ -31778,8 +31837,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
     _meta: openaiMeta(AD_RESULT_URI, 'Rendering your video ad…', 'Video ad ready'),
-  }, wrap(async (a) => {
-    a = { ...a, creative: await planArg(a.creative) };
+  }, wrap(inPlanBrand(async (a) => {
     if (planTemplateId(a.creative)) return ok(`Nothing was rendered or charged. ${planTemplateNext(a.creative)}`, { useTemplate: planTemplateId(a.creative) });
     const _askedLen = +a.durationSeconds > 0 ? Math.round(+a.durationSeconds) : 0;
     const _len = _askedLen ? clampAdSeconds(_askedLen) : 0;
@@ -31804,7 +31862,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     const _fd = renderPayload(r);
     if (_fd && _fd.foundationsOnly) { const F = _fd.foundations || {}; return ok(`Foundations painted [job ${r.jobId}]:\n${Object.entries(F).filter(([, v]) => typeof v === 'string').map(([k, v]) => `• ${k}: ${abs(v)}`).join('\n')}\n${_fd.note || ''}`, { ...r, foundations: F }); }
     return okVideo(`Ad video ready: ${r.url}${r.model ? `  (${r.model})` : ''}  [job ${r.jobId}]${_fd?.inserts?.laid ? insertsLine(_fd.inserts.windows) : ''}${_fd?.inserts?.failed && _fd.note ? `\nTELL THE USER: ${_fd.note}` : ''}${_clampNote}${switchNote(r)}${_castLine}${Array.isArray(_fd?.boards) && _fd.boards.length ? `\nStoryboard: ${_fd.boards.map((u) => abs(u)).join(' , ')}` : ''}\n${notes || ''}`, { ...r, ...(creator ? { creator } : {}), ...(adProduct ? { product: adProduct } : {}), ...(adProducts ? { products: adProducts } : {}), ...(noProduct ? { noProduct: true } : {}), ...(_bp ? { brandPhoto: _bp } : {}), ...(appScreens ? { appScreens } : {}) });
-  }));
+  })));
 
 
   server.registerTool('make_template_ad', {
@@ -32872,24 +32930,26 @@ function buildTools(rawServer, opts = {}, sink = null) {
   server.group('create');
   server.registerTool('plan_week', {
     title: 'Plan a week of posts',
-    description: 'Use this when the user wants a week of social posts planned, or answers yes or no to planning their week. It drafts 5 posts for the active brand: a new image or 3-picture carousel, a caption and a suggested time for each. Without confirm it returns the price and whether the batch fits the account’s posting allowance, and spends nothing. confirm:true starts the batch and bills credits; read the posts with get_job. With no channel connected it says what to connect and why, and the posts can still be made first. The posts stay drafts until the user approves them with run_post_refill; nothing is published. decline:true records that the user said no.',
+    description: 'Use this when the user wants a week of social posts planned, or answers yes or no to planning their week. It drafts 5 posts for the active brand: a new image or 3-picture carousel, a caption and a suggested time for each. Without confirm it returns a free written plan: each day with its channels, idea and example text, and the price of making the posts. It spends nothing, whatever is connected. confirm:true starts the batch and bills credits; read the posts with get_job. With no channel connected the plan says what to connect, and the posts can still be made first. The posts stay drafts until the user approves them with run_post_refill; nothing is published. decline:true records that the user said no.',
     inputSchema: {
-      confirm: z.boolean().optional().describe('true only after the user agreed to the price'),
+      confirm: z.boolean().optional().describe('true only after the user saw the plan and agreed to have the posts made'),
+      plan: z.array(z.object({ idea: z.string().optional(), text: z.string().optional() })).optional().describe('with confirm: the ideas and texts the user agreed to, in order'),
       format: z.enum(['image', 'carousel']).optional(),
       connectLater: z.boolean().optional().describe('true only after the user was told no channel is connected and chose to have the posts made first'),
       decline: z.boolean().optional().describe('true when the user said no'),
       timezone: z.string().optional().describe('the user’s IANA timezone when known, e.g. America/New_York; the suggested times use it'),
     },
     outputSchema: {
-      needsConfirm: z.boolean().optional(), noChannelYet: z.boolean().optional(), connectUrl: z.string().optional(), say: z.string().optional().describe('what to tell the user when no channel is connected'), started: z.boolean().optional(), running: z.boolean().optional(), waiting: z.boolean().optional(), declined: z.boolean().optional(), refused: z.boolean().optional(), tooFew: z.boolean().optional().describe('the balance covers fewer posts than the smallest batch; text says what would change it'),
+      planShown: z.boolean().optional().describe('true = the plan below was written, free; nothing was made'), plan: z.array(z.any()).optional().describe('{day, channels, format, idea, text} per post'), leftOut: z.string().optional().describe('channels that cannot take these posts, and why'), noChannelYet: z.boolean().optional(), connectUrl: z.string().optional(), say: z.string().optional().describe('what to tell the user when no channel is connected'), started: z.boolean().optional(), running: z.boolean().optional(), waiting: z.boolean().optional(), declined: z.boolean().optional(), refused: z.boolean().optional(), tooFew: z.boolean().optional().describe('the balance covers fewer posts than the smallest batch; text says what would change it'),
       jobId: z.string().optional().describe('the job to read with get_job'), quote: z.any().optional().describe('{credits, posts, channels}'), when: z.array(z.string()).optional().describe('the suggested times'), posts: z.array(z.any()).optional().describe('the drafts already waiting'), text: z.string().optional(),
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
     _meta: openaiMeta(AD_RESULT_URI, 'Planning your week\u2026', 'Your week is ready'),
   }, wrap(async (a) => {
     const store = mcpCtx.getStore();
-    const d = await apiPost('/api/week-plan', { confirm: a.confirm === true, connectLater: a.connectLater === true, decline: a.decline === true, timezone: a.timezone || '', format: a.format || '', client: store ? String(store.client || '') : 'hermoso' });
-    return ok(hostHidesCommerce() && d.neutral ? d.neutral : d.text, d);
+    const { quote, ...d } = await apiPost('/api/week-plan', { confirm: a.confirm === true, ...(a.plan ? { plan: a.plan } : {}), connectLater: a.connectLater === true, decline: a.decline === true, timezone: a.timezone || '', format: a.format || '', client: store ? String(store.client || '') : 'hermoso' });
+    const words = (hostHidesCommerce() && d.neutral) || d.text || (d.jobId && (d.started || d.running) ? `The posts are being made [job ${d.jobId}]. Call get_job with that id until it is done.` : 'The week plan came back without its text. Call plan_week without confirm to see where the week stands.');
+    return ok(words, { ...d, ...(quote ? { quote: { credits: quote.credits, posts: quote.posts } } : {}) });
   }));
   server.registerTool('list_skills', {
     title: 'List skills',
@@ -34470,9 +34530,9 @@ function memoryNoteVerdict(text) {
   server.group('research');
   server.registerTool('find_competitors', {
     title: 'Find competitors',
-    description: "Use this when the user asks who a brand's competitors are, or for similar brands to learn from, and gives its website. It finds competitor / similar / adjacent brands from the domain (an AI model grounded by the site's own homepage and a web search). mode=competitors (default, excludes the searched company), inspiration (best relevant ads incl. it), or company. Usually costs 2 to 6 credits; free during a new account's first brand setup.",
+    description: "Use this when the user asks who their or a brand's competitors are, or for similar brands to learn from. It finds competitor / similar / adjacent brands (an AI model grounded by the brand's homepage and a web search). With no domain it uses the saved brand: no website, city or other detail is needed. mode=competitors (default, excludes the searched company), inspiration (best relevant ads incl. it), or company. Usually costs 2 to 6 credits; free during a new account's first brand setup.",
     inputSchema: {
-      domain: z.string().describe('the brand domain, e.g. flourish.com'),
+      domain: z.string().optional().describe('the brand domain, e.g. flourish.com; omit = the saved brand'),
       mode: z.enum(['competitors', 'inspiration', 'company']).optional().describe("'competitors' (default, excludes the searched company), 'inspiration' (best relevant ads incl. it), or 'company'"),
     },
     outputSchema: {
@@ -34482,10 +34542,11 @@ function memoryNoteVerdict(text) {
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
   }, wrap(async ({ domain, mode = 'competitors' }) => {
+    if (!String(domain || '').trim()) { const b = await activeBrand(); domain = b?.domain || b?.name || ''; if (!domain) throw Object.assign(new Error('Whose competitors? No brand is saved here yet: pass domain (the website, or the business name).'), { status: 400, _userInput: true }); }
     const d = await apiPost('/api/inspire/competitors', { domain, mode });
     if (!(d.candidates || []).length && d.note) return ok(`${d.diagnostics?.reason === 'search_failed' ? '' : mode === 'competitors' ? 'No competitors found. ' : 'No brands found. '}${d.note} NEXT: ask the user for one ${mode === 'competitors' ? 'competitor' : 'brand'} they know and call pull_competitor_ads with it, or call search_meta_ads with a keyword for what the business sells.`, d);
     const list = (d.candidates || []).map(c => `${c.name} (${c.domain || '—'}, ${c.kind})`).join('; ');
-    return ok(`Found ${d.candidates?.length || 0}: ${list}`, d);
+    return ok(`Found ${d.candidates?.length || 0}: ${list}${list ? '\nTo see what one is running: pull_competitor_ads with its companyName and domain. Asked what they are running, pull two or three of these and show the ads.' : ''}`, d);
   }));
 
   const adRunLine = (ad, now = Date.now()) => {
@@ -34542,6 +34603,7 @@ function memoryNoteVerdict(text) {
     }
     const who = d.resolved?.companyName || a.companyName || a.company || a.brand || a.name || a.domain || a.website || a.url;
     const resolvedNote = d.resolved?.note ? ` (${d.resolved.note})` : '';
+    const _page = d.facebook?.matched, _byName = _page?.nameOnly && d.facebook.ads?.length ? `These ads are from the Facebook page "${_page.name}", found by name alone. Check it is the company meant; if not, call again with its domain.` : '';
     const platforms = ['facebook', 'google', 'linkedin'];
     const rows = [], urls = [];
     for (const p of platforms) {
@@ -34575,7 +34637,7 @@ function memoryNoteVerdict(text) {
     const digest = {
       advertiser: who,
       showing: rows.length,
-      ...(_where ? { where: _where } : {}),
+      ...(_where ? { where: _where } : {}), ...(_byName ? { page: _byName } : {}),
       ...(a.status === 'ALL' && rows.some((r) => /^ended/.test(r.status || '')) ? { ended: `${rows.filter((r) => /^ended/.test(r.status || '')).length} of these ${rows.length} have ended; the rest run now.` } : {}),
       platforms: [...new Set(rows.map((r) => r.platform))],
       sample_copy: angles,
@@ -34584,7 +34646,7 @@ function memoryNoteVerdict(text) {
     };
     const text = widget
       ? JSON.stringify(digest)
-      : JSON.stringify({ advertiser: who, showing: rows.length, ...(_where ? { where: _where } : {}), ...(d.resolved?.note ? { resolved: d.resolved.note } : {}), ads: modelRows }) + (links.length ? '\n\nCreative URLs (share as clickable links):\n' + links.join('\n') : '') + (rows.length ? `\n\n${ADS_PROOF_LINE}` : '');
+      : JSON.stringify({ advertiser: who, showing: rows.length, ...(_where ? { where: _where } : {}), ...(_byName ? { page: _byName } : {}), ...(d.resolved?.note ? { resolved: d.resolved.note } : {}), ads: modelRows }) + (links.length ? '\n\nCreative URLs (share as clickable links):\n' + links.join('\n') : '') + (rows.length ? `\n\n${ADS_PROOF_LINE}` : '');
     return { content: [{ type: 'text', text }, ...blocks], structuredContent: { ...d, ...(widget ? adSpyBlock('ads', rows.length, cards) : {}) } };
   }));
 
@@ -34675,7 +34737,7 @@ function memoryNoteVerdict(text) {
     },
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
   }, wrap(inBrand(async (a) => {
-    const d = await apiGet('/api/watch/latest');
+    const d = await apiGet('/api/watch/latest', undefined, { nullMeans: true });
     if (!d) return ok('No market radar has ever been set for this brand. set_competitor_watch({auto:true}) sets one up.', { watching: false, findings: [], total: 0 });
     const want = String(a.competitor || '').trim().toLowerCase();
     const all = Array.isArray(d.newAds) ? d.newAds : [];
@@ -34825,20 +34887,22 @@ function memoryNoteVerdict(text) {
     const widget = hostRendersWidgets();
     const blocks = (await Promise.all(urls.map((u) => imageBlock(u).catch(() => null)))).filter(Boolean);
     const links = widget ? [] : res.slice(0, 6).map((r, i) => { const u = r?.media || r?.video || r?.ad?.adUrl || r?.ad?.snapshot?.link_url || imgUrl(r) || r?.link; return u ? `ad ${i + 1}: ${u}` : null; }).filter(Boolean);
-    const cards = adSpyCards(res.map((r) => {
+    const found = res.map((r) => {
       const sn = r?.ad?.snapshot || {};
       return {
         advertiser: r?.advertiser || r?.ad?.page_name || r?.ad?.advertiserName || r?.ad?.advertiser || r?.author || r?.tiktok?.author || '',
         body: r?.body || r?.copy || r?.desc || r?.tiktok?.desc || (typeof sn.body === 'string' ? sn.body : sn.body?.text) || r?.ad?.headline || r?.ad?.title || '',
         cta: sn.cta_text || r?.ad?.cta || '',
         dates: adRunLine(r?.ad), status: adRunState(r?.ad),
-        link: r?.link || r?.tiktok?.link || r?.ad?.adUrl || sn.link_url || r?.ad?.destinationUrl || r?.ad?.link || '',
+        link: r?.link || r?.tiktok?.link || r?.ad?.adUrl || (r?.ad?.ad_archive_id ? `https://www.facebook.com/ads/library?id=${r.ad.ad_archive_id}` : '') || sn.link_url || r?.ad?.destinationUrl || r?.ad?.link || '',
         media: r?.media || r?.video || (r?.platform === 'tiktok_ads' ? r?.ad?.video : '') || '',
         thumb: imgUrl(r) || '',
         platform: r?.platform || r?.source || '',
       };
-    }));
-    const text = `${d.reply || ''}\n\n(${res.length} ads found)` + (links.length ? '\n\nCreative URLs (share as clickable links):\n' + links.join('\n') : '') + (res.length ? `\n\n${ADS_PROOF_LINE}` : '');
+    });
+    const cards = adSpyCards(found);
+    const listed = widget || !res.length ? '' : (found.length > 12 ? `\nShown here: the first 12 of ${found.length}.` : '') + '\n\n' + jsonWords({ ads: found.slice(0, 12).map(({ media, thumb, ...r }) => ({ ...r, body: trunc(r.body, 160) })) }, 5000);
+    const text = `${d.reply || ''}\n\n(${res.length} ads found)` + listed + (links.length ? '\n\nCreative URLs (share as clickable links):\n' + links.join('\n') : '') + (res.length ? `\n\n${ADS_PROOF_LINE}` : '');
     const rows = widget ? stripAdMedia(res) : res;
     return { content: [{ type: 'text', text }, ...blocks], structuredContent: { reply: d.reply, results: rows, actions: d.actions, ...(widget ? adSpyBlock('ads', res.length, cards) : {}) } };
   }));
@@ -34846,6 +34910,7 @@ function memoryNoteVerdict(text) {
   server.group('research');
   const qp = (o) => Object.fromEntries(Object.entries(o || {}).filter(([, v]) => v != null && v !== ''));
   const trunc = (s, n = 200) => { const t = String(s || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
+  const isoDay = (v) => { const n = typeof v === 'string' && !/^\d+(\.\d+)?$/.test(v) ? Date.parse(v) : Number(v) * (Number(v) < 1e12 ? 1000 : 1); return n > 0 ? new Date(n).toISOString() : undefined; };
   const nAds = (n) => Math.min(25, Math.max(1, Math.round(+n) || 8));
   const EMPTY_AD_SEARCH_MSG = 'Give a brand name, domain or keyword to search.';
   const searchFields = (a, keys) => {
@@ -35011,6 +35076,7 @@ function memoryNoteVerdict(text) {
       found: z.number().optional().describe('total ads TikTok reports for this search'),
       ads: z.array(z.any()).optional().describe('the compact ad objects ({advertiser, title, kind, cover, video, link, dates, audience})'),
       matched: z.any().optional().describe('{advertiser, advertiserId, via, confident, tried}: which TikTok advertiser the brand was matched to, and how'),
+      note: z.string().optional().describe('when the advertiser may be another company, or what the library left out'),
       next: z.any().optional().describe('pass these fields back for the next page; absent on the last page'),
       ad: z.any().optional().describe('one ad in detail, when adId was given'),
     },
@@ -35026,9 +35092,10 @@ function memoryNoteVerdict(text) {
     }
     const ads = (d.ads || []).slice(0, nAds(a.limit)).map(row);
     const m = d.matched;
-    const head = m ? `\n\nTikTok advertiser matched: "${m.advertiser}" (${m.via === 'site' ? "named on the brand's own site" : m.via === 'ai' ? 'proposed by AI and found in the library' : m.via === 'suffix' ? 'the brand name with a company suffix' : m.via === 'given' ? 'as given' : 'by name'}${m.confident === false ? ', by name only' : ''}).` : '';
+    const unsure = ads.length && m?.confident === false ? `CHECK THE COMPANY FIRST: these ads are from "${m.advertiser}", which only has a similar name and may be another company. Say so, or leave them out.` : '';
+    const head = unsure ? `\n\n${unsure}` : m ? `\n\nTikTok advertiser matched: "${m.advertiser}" (${m.via === 'site' ? "named on the brand's own site" : m.via === 'ai' ? 'proposed by AI and found in the library' : m.via === 'suffix' ? 'the brand name with a company suffix' : m.via === 'given' ? 'as given' : 'by name'}${m.confident === false ? ', by name only' : ''}).` : '';
     const note = `${head}${d.note ? `\n\n${d.note}` : ''}\n\nCoverage: ${d.scope || "Europe and Turkey only"}.`;
-    return adsOut('ads', d.total ?? ads.length, ads, note, 'tiktok_ads', { guide: '', structured: qp({ matched: m || undefined, next: d.next || undefined }) });
+    return adsOut('ads', d.total ?? ads.length, ads, note, 'tiktok_ads', { guide: '', structured: qp({ matched: m || undefined, note: [unsure, d.note].filter(Boolean).join(' ') || undefined, next: d.next || undefined }) });
   }));
 
   server.registerTool('find_creators', {
@@ -35080,7 +35147,7 @@ function memoryNoteVerdict(text) {
     if (!d.shown) return ok(`${d.summary} Nothing matched — try broader words or add platforms.`, d);
     const fmt = (v) => v >= 1e6 ? `${(v / 1e6).toFixed(1)}M` : v >= 1e3 ? `${(v / 1e3).toFixed(v >= 1e5 ? 0 : 1)}K` : String(v);
     const lines = [];
-    for (const p of d.platforms) for (const t of (d.byPlatform?.[p] || [])) lines.push(`• [${p}] ${t.handle ? '@' + t.handle : ''}${t.plays ? ` ${fmt(t.plays)} views` : t.likes ? ` ${fmt(t.likes)} likes` : ''}: ${String(t.desc || '').slice(0, 120)}${t.link ? ` — ${t.link}` : ''}`);
+    for (const p of d.platforms) for (const t of (d.byPlatform?.[p] || [])) lines.push(`• [${p}] ${t.handle ? '@' + t.handle : ''}${t.plays ? ` ${fmt(t.plays)} views` : t.likes ? ` ${fmt(t.likes)} likes` : ''}${t.postedAt ? ` · ${String(t.postedAt).slice(0, 10)}` : ''}: ${String(t.desc || '').slice(0, 120)}${t.link ? ` — ${t.link}` : ''}`);
     return ok(`${d.note}\n${lines.join('\n')}`, d);
   }));
   const LEAD_FILTER_ARGS = {
@@ -35379,7 +35446,7 @@ function memoryNoteVerdict(text) {
     const d = await apiGet('/api/social/run', { platform: 'reddit', operation: 'search', query, sort: 'relevance' });
     const all = (d.posts || d.results || []).map((p) => qp({
       desc: trunc([p.title, p.selftext].filter(Boolean).join(' — '), 260),
-      subreddit: p.subreddit ? `r/${p.subreddit}` : '', upvotes: p.ups ?? p.score, comments: p.num_comments,
+      subreddit: p.subreddit ? `r/${p.subreddit}` : '', upvotes: p.ups ?? p.score, comments: p.num_comments, postedAt: isoDay(p.created_utc ?? p.created_at_iso),
       link: p.permalink ? (/^https?:/.test(p.permalink) ? p.permalink : `https://www.reddit.com${p.permalink}`) : p.url,
     })).filter((x) => x.desc || x.link);
     return adsOut('posts', all.length, all.slice(0, nAds(limit)), '', 'reddit');
@@ -35436,7 +35503,7 @@ function memoryNoteVerdict(text) {
       const u = p.user || {};
       return qp({
         desc: trunc((p.caption && (p.caption.text || (typeof p.caption === 'string' ? p.caption : ''))) || p.accessibility_caption),
-        author: u.full_name || u.username, handle: u.username, likes: p.like_count,
+        author: u.full_name || u.username, handle: u.username, likes: p.like_count, postedAt: isoDay(p.taken_at),
         replies: p.text_post_app_info?.direct_reply_count, reposts: p.text_post_app_info?.repost_count,
         link: p.code && u.username ? `https://www.threads.net/@${u.username}/post/${p.code}` : '',
         cover: p.image_versions2?.candidates?.[0]?.url,
@@ -36851,7 +36918,7 @@ function memoryNoteVerdict(text) {
     description: "HOOK CHECK: a vision read of a short clip's opening (first 15 s): a hook score, what a viewer takes away in the first second, the predicted attention peak and drop, a per-second attention curve and the one fix. The curve is a prediction from the pictures and on-screen words, not a measurement, and the sound is not heard. Priced by length; dryRun returns it.",
     inputSchema: { url: z.string().describe('the video: a file URL, a post link, a Library id or a local path on the CLI'), dryRun: z.boolean().optional().describe('price only: nothing read, nothing charged') },
     outputSchema: { score: z.number().optional(), verdict: z.string().optional(), firstSecond: z.string().optional(), peakSecond: z.number().optional(), dropSecond: z.number().optional(), hold: z.array(z.any()).optional(), fix: z.string().optional() },
-    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
   }, wrap(async (a) => {
     const url = await anyRef(a.url, 'video');
     const d = await apiPost('/api/score/hook', { url, ...(a.dryRun ? { dryRun: true } : {}) });
@@ -36863,7 +36930,7 @@ function memoryNoteVerdict(text) {
     description: "TIKTOK SCRIPT + HOOKS: a product and an audience in; ten hooks, each on a named hook mechanic, and one ready-to-film TikTok ad script (timed beats with visual, voiceover and on-screen text, CTA, caption, hashtags) built on the strongest. Words only, nothing rendered. A small price by length; dryRun returns it.",
     inputSchema: { product: z.string().describe('what is sold, in a line'), audience: z.string().optional(), offer: z.string().optional(), seconds: z.union([z.literal(15), z.literal(30), z.literal(60)]).optional().describe('default 30'), style: z.enum(['creator', 'faceless']).optional().describe("default 'creator'"), dryRun: z.boolean().optional().describe('price only: nothing written, nothing charged') },
     outputSchema: { hooks: z.array(z.any()).optional(), best: z.any().optional(), bestWhy: z.string().optional(), script: z.any().optional() },
-    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
   }, wrap(async (a) => {
     const d = await apiPost('/api/hooks/script', { product: a.product, audience: a.audience, offer: a.offer, seconds: a.seconds, style: a.style, ...(a.dryRun ? { dryRun: true } : {}) });
     if (a.dryRun) return ok(syncQuote(d, `A ${d?.quote?.seconds || a.seconds || 30} s script`), {});
@@ -36875,7 +36942,7 @@ function memoryNoteVerdict(text) {
     description: "AD HOOKS + HEADLINES FROM A LINK: a website or product page is read (free), then ten ad hooks, each on a named hook mechanic, and ten ad headlines on distinct angles are written from what the page says. Each headline is at most 40 characters and is marked when it also fits Google's 30. Words only, nothing rendered. A small fixed price; dryRun returns it.",
     inputSchema: { url: z.string().describe('the website or product page link, e.g. allbirds.com or a product page'), audience: z.string().optional().describe('who the ads are for'), notes: z.string().optional().describe('anything the copy must respect'), dryRun: z.boolean().optional().describe('price only: nothing read, nothing written, nothing charged') },
     outputSchema: { name: z.string().optional(), summary: z.string().optional(), hooks: z.array(z.any()).optional(), headlines: z.array(z.any()).optional(), url: z.string().optional() },
-    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
   }, wrap(async (a) => {
     const d = await apiPost('/api/hooks/headlines', { url: a.url, audience: a.audience, notes: a.notes, ...(a.dryRun ? { dryRun: true } : {}) });
     if (a.dryRun) return ok(syncQuote(d, 'Ten hooks and ten headlines'), {});
@@ -37222,7 +37289,7 @@ function memoryNoteVerdict(text) {
       const hit = (list.brands || []).find(b => b.id.toLowerCase() === want) || (_byName.length === 1 ? _byName[0] : null);
       if (!hit && _byName.length > 1) throw Object.assign(new Error(`"${brandId}" matches ${_byName.length} profiles: ${_byName.map(b => `${b.name} (id: ${b.id})`).join(', ')}. Nothing was done. Pass the id of the one you mean as brandId.`), { status: 400, _userInput: true });
       if (!hit) throw Object.assign(new Error(`No profile matching "${brandId}" — call list_brands for the available profiles.`), { status: 400, _userInput: true });
-      const _qs = toolCtx.getStore(); if (_qs?.quoteOnly || ((dryRun || once) && _qs)) { _qs.quoteBrand = hit.id; const _c = await apiGet('/api/brand/current').catch(() => null); return _c?.hasBrand ? _c.brand : null; }
+      const _qs = toolCtx.getStore(); if (_qs?.quoteOnly || ((dryRun || once || namedBrandHolds(mcpCtx.getStore(), hit.id)) && _qs)) { _qs.quoteBrand = hit.id; const _c = await apiGet('/api/brand/current').catch(() => null); return _c?.hasBrand ? _c.brand : null; }
       await apiPost('/api/keys/brand', { profileId: hit.id });
       await setPinnedProfile(hit.id, '');
       forgetWorkspaceScope();
@@ -37396,7 +37463,7 @@ function memoryNoteVerdict(text) {
     description: "Write a ready llms.txt and JSON-LD structured data for any site from its own pages (the home page plus a few key pages robots.txt allows) and, for the brand's own site, its profile: Organization or LocalBusiness and WebSite for every page, FAQPage only from questions answered on a page, Product only where a page states a price. Types the site already has are not written twice. It detects the platform (WordPress, Shopify, Webflow, Wix, Squarespace, Framer, GoDaddy, Cloudflare Pages, Vercel, Netlify, Hermoso) and returns step-by-step install instructions for it, plus a filesId for apply_llms_txt_and_schema, which can put them on a Hermoso-hosted project or a linked WordPress site. Spends credits: one short writing call; reading the site is free.",
     inputSchema: { url: z.string().optional().describe("the site address; omit for the brand's own website"), page: z.string().optional().describe('a Hermoso-hosted project name instead of url') },
     outputSchema: { filesId: z.string().optional(), site: z.string().optional(), name: z.string().optional(), platform: z.string().optional(), llmsTxt: z.string().optional(), jsonLd: z.any().optional(), snippets: z.any().optional().describe('the <script type="application/ld+json"> tags to paste: siteWide, and pages [{url, html}]'), autoApply: z.any().optional().describe('which parts Hermoso can apply on this platform'), install: z.any().optional().describe('install steps for this platform: llmsTxt, siteWideSchema, pageSchema'), hostedPage: z.string().nullable().optional(), note: z.string().optional() },
-    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
   }, wrap(async ({ url, page }) => { const d = await apiPost('/api/seo/site-files', { ...(url ? { url } : {}), ...(page ? { page } : {}) }); return ok(`${d.note}\n\nfilesId: ${d.filesId}\n\nllms.txt:\n${d.llmsTxt}\nSite-wide structured data:\n${d.snippets?.siteWide || '(the site already has it)'}${(d.snippets?.pages || []).map((p) => `\nFor ${p.url}:\n${p.html}`).join('')}`, d); }));
   server.registerTool('apply_llms_txt_and_schema', {
     title: 'Put llms.txt and structured data on a site',
