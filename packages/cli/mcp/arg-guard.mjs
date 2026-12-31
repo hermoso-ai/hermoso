@@ -209,6 +209,7 @@ export function missingArgsText(tool, schema, args, issues) {
   const at = (p) => p.reduce((o, k) => (o != null && typeof o === 'object' ? o[k] : undefined), args ?? {});
   const missing = issues.filter((i) => i.path?.length && i.code !== 'custom' && at(i.path) == null), rest = issues.filter((i) => !missing.includes(i));
   if (!missing.length) return { text: '', rest: issues };
+  if (tool === 'call_tool' && missing.some((i) => i.path.length === 1 && i.path[0] === 'name')) return { text: noToolNameText(args), rest };
   try {
     const seen = new Map(); for (const i of missing) seen.set(i.path.map((k, n) => (typeof k === 'number' ? `[${k}]` : `${n ? '.' : ''}${k}`)).join(''), i.path);
     const max = seen.size > 2 ? 50 : 110, fields = [...seen].slice(0, 6).map(([name, path]) => {
@@ -240,6 +241,7 @@ export function unknownArgsNote(tool, unknown = [], declared = [], { rejected = 
 }
 
 export const ARG_RENAMES = Object.freeze({
+  list_tiktok_comments: Object.freeze({ limit: 'maxCount', count: 'maxCount' }),
   call_tool: Object.freeze({ arguments: 'args', params: 'args', parameters: 'args', input: 'args' }),
   upload_file: Object.freeze({ filename: 'name', fileName: 'name', file_name: 'name' }),
 });
@@ -269,7 +271,20 @@ export function callArgsKey(tool, args) {
   if (!args || typeof args !== 'object' || Object.prototype.hasOwnProperty.call(args, 'args')) return 'args';
   return Object.keys(ARG_RENAMES[String(tool || '')] || {}).find((k) => Object.prototype.hasOwnProperty.call(args, k)) || 'args';
 }
+export const CALL_NAME_WORDS = Object.freeze(['tool', 'tool_name', 'toolName']);
+export function settleCallName(tool, args) {
+  if (tool !== 'call_tool' || !args || typeof args !== 'object' || Array.isArray(args) || (args.name != null && args.name !== '')) return args;
+  const sent = CALL_NAME_WORDS.filter((k) => Object.prototype.hasOwnProperty.call(args, k) && args[k] != null), said = new Set(sent.map((k) => (typeof args[k] === 'string' ? args[k].trim() : '')));
+  if (said.size !== 1 || said.has('')) return args;
+  const out = { ...args, name: [...said][0] }; for (const k of CALL_NAME_WORDS) delete out[k];
+  return out;
+}
+export function noToolNameText(args) {
+  const own = Object.keys(args && typeof args === 'object' ? args : {}).filter((k) => !['name', 'args', 'revision', 'context', ...CALL_NAME_WORDS].includes(k) && /^[A-Za-z][\w-]{0,39}$/.test(k)).slice(0, 4);
+  return `call_tool did not run: it needs the name of the tool to run, in \`name\`.${own.length ? ` That tool's own arguments (${own.map((k) => `\`${k}\``).join(', ')}) go inside \`args\`.` : ''} Example: call_tool({"name":"list_library","args":{"limit":5}}). find_tools({query}) finds the name.`;
+}
 export function settleCallArgs(tool, args) {
+  args = settleCallName(tool, args);
   if (!CALL_ARGS_TOOLS.includes(String(tool || '')) || !args || typeof args !== 'object' || Array.isArray(args)) return args;
   const key = callArgsKey(tool, args);
   if (typeof args[key] !== 'string') return args;
@@ -295,6 +310,7 @@ export function otherNameRenames(tool, declared, args) {
     read(['message', 'text', 'body', 'comment'].find((k) => declared.includes(k)), t.startsWith('comment_on_') ? [...REPLY_WORDS, 'comment'] : REPLY_WORDS);
     read('commentId', ['comment_id']);
   }
+  if (t === 'manage_google_ads_campaign_negatives' && args.action === 'add') read('keywords', ['negatives', 'negativeKeywords', 'negative_keywords'], undefined, Array.isArray);
   if (TT_COMMENT_TOOLS.includes(t)) read('videoId', declared.includes('commentId') ? TT_POST_WORDS : [...TT_POST_WORDS, 'id'], 'tiktok_post', (v) => !!tiktokPostIdOf(v));
   return out;
 }
@@ -305,10 +321,9 @@ export const retiredArgs = (tool, declared, args) => (args && typeof args === 'o
 export function argRenames(tool, declared, args) {
   const gone = retiredArgs(tool, declared, args); if (gone.length) return gone;
   const posts = postArgRenames(tool, declared, args); if (posts.length) return posts;
-  const other = otherNameRenames(tool, declared, args); if (other.length) return other;
+  const out = otherNameRenames(tool, declared, args);
   const map = ARG_RENAMES[String(tool || '')];
-  if (!map || !Array.isArray(declared) || !args || typeof args !== 'object' || Array.isArray(args)) return [];
-  const out = [];
+  if (!map || !Array.isArray(declared) || !args || typeof args !== 'object' || Array.isArray(args)) return out;
   for (const [from, to] of Object.entries(map)) {
     if (!Object.prototype.hasOwnProperty.call(args, from) || declared.includes(from) || !declared.includes(to)) continue;
     if (Object.prototype.hasOwnProperty.call(args, to) || out.some((r) => r.to === to)) continue;
@@ -540,13 +555,17 @@ export const NO_ARG_ANSWERS = Object.freeze({
   x_user: { field: 'username', kind: 'own', run: 'x_account', say: 'No handle was given, so this is your own connected X account. For any other account, pass `username`.' },
   instagram_profile: { field: 'handle', kind: 'own', run: 'instagram_insights', say: 'No handle was given, so this is your own connected Instagram account. For any other account, pass `handle`.' },
 });
+const HOW_MANY = ['limit', 'maxCount', 'count', 'pageSize', 'maxResults'], isCount = (v) => /^\s*\d{1,4}\s*$/.test(String(v ?? ''));
+const HOW_LISTED = Object.freeze({ status: /^(PUBLIC|ALL)$/, sortField: /^(likes|replies|create_time)$/, sortOrder: /^(asc|desc)$/, includeReplies: /^(true|false)$/ });
+const namesNothing = (row, k, v) => row.kind === 'list' && ((HOW_MANY.includes(k) && isCount(v)) || (Object.hasOwn(HOW_LISTED, k) && HOW_LISTED[k].test(String(v))));
 export function fillNoArg(tool, args) {
   const row = Object.prototype.hasOwnProperty.call(NO_ARG_ANSWERS, tool) ? NO_ARG_ANSWERS[tool] : null;
   if (!row || (args != null && (typeof args !== 'object' || Array.isArray(args)))) return args;
   const a = args || {}, v = a[row.field];
   if (!(v == null || (typeof v === 'string' && !v.trim()))) return args;
-  if (!row.any && Object.keys(a).some((k) => k !== row.field && !['context', ...(row.pass || [])].includes(k))) return args;
-  return { ...a, [row.field]: row.fill ?? NOT_GIVEN };
+  if (!row.any && Object.keys(a).some((k) => k !== row.field && !['context', ...(row.pass || [])].includes(k) && !namesNothing(row, k, a[k]))) return args;
+  const rest = { ...a }; for (const k of HOW_MANY) if (!(row.pass || []).includes(k) && k in rest && namesNothing(row, k, rest[k])) delete rest[k];
+  return { ...rest, [row.field]: row.fill ?? NOT_GIVEN };
 }
 export const noArgGiven = (row, args) => { const v = args?.[row?.field]; return v === NOT_GIVEN || (Array.isArray(v) && v[0] === NOT_GIVEN); };
 
@@ -570,7 +589,32 @@ function siteOf(v) {
   if (!address && !SITE_ENDING.test(h)) return null;
   return { domain: h, name: !address && /[A-Z]/.test(t) && !/[/?#:]/.test(t) ? t : parts[i] };
 }
+const GR_WINDOW = ['dateRange', 'date_range', 'date_preset', 'timeRange', 'time_range', 'period'], GR_SINCE = ['since', 'startDate', 'start_date', 'start', 'from'], GR_UNTIL = ['until', 'endDate', 'end_date', 'end', 'to'], GR_IDS = ['campaignId', 'campaign_id', 'campaign_ids'];
+function settleGoogleReport(args) {
+  const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k) && o[k] != null && o[k] !== '';
+  if (has(args, 'query') && String(args.query).trim()) return args;
+  const out = { ...args }, one = (o, words) => { const k = words.filter((x) => has(o, x)); return k.length === 1 ? k[0] : ''; };
+  delete out.query;
+  const w = one(out, GR_WINDOW), dated = ['datePreset', ...GR_SINCE, ...GR_UNTIL].some((k) => has(out, k));
+  if (w && !dated) {
+    let v = out[w]; if (typeof v === 'string' && v.trim().startsWith('{')) { try { v = JSON.parse(v); } catch {} }
+    if (typeof v === 'string') { out.datePreset = v; delete out[w]; }
+    else if (v && typeof v === 'object' && !Array.isArray(v)) {
+      const a = one(v, GR_SINCE), b = one(v, GR_UNTIL), keys = Object.keys(v);
+      if (a && b && keys.length === 2 && typeof v[a] === 'string' && typeof v[b] === 'string') { out.since = v[a]; out.until = v[b]; delete out[w]; }
+      else { out.datePreset = JSON.stringify(v).slice(0, 80); delete out[w]; }
+    }
+  } else if (!w) for (const [to, words] of [['since', GR_SINCE], ['until', GR_UNTIL]]) { const k = one(out, words); if (k && k !== to && typeof out[k] === 'string') { out[to] = out[k]; delete out[k]; } }
+  const left = [...GR_WINDOW, ...GR_SINCE, ...GR_UNTIL].filter((k) => k !== 'since' && k !== 'until' && has(out, k));
+  if (left.length) { out.datePreset = [...(has(out, 'datePreset') ? ['datePreset'] : []), ...left].join(' + '); for (const k of left) delete out[k]; }
+  const c = has(out, 'campaignIds') ? '' : one(out, GR_IDS);
+  if (c && (typeof out[c] === 'string' || typeof out[c] === 'number' || Array.isArray(out[c]))) { out.campaignIds = out[c]; delete out[c]; }
+  if (typeof out.campaignIds === 'string' && !out.campaignIds.trim().startsWith('[')) out.campaignIds = out.campaignIds.split(',').map((x) => x.trim()).filter(Boolean);
+  else if (typeof out.campaignIds === 'number') out.campaignIds = [out.campaignIds];
+  return out;
+}
 export function settleOneMeaning(tool, args) {
+  if (tool === 'google_ads_report' && args && typeof args === 'object' && !Array.isArray(args)) return settleGoogleReport(args);
   if (tool !== 'competitor_teardown' || !args || typeof args !== 'object' || Array.isArray(args)) return args;
   let c = args.competitor;
   if (typeof c === 'string' && c.trim().startsWith('{')) { try { c = JSON.parse(c); } catch { return args; } }

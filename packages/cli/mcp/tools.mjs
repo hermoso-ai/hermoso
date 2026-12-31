@@ -19,7 +19,7 @@ import { BRAND_REPLACE_CODE, brandHost, brandLabel, brandReplaceRefusal, namesRe
 import { accountMissing, accountArgOf, ACCOUNT_KINDS, ACCOUNT_ARG_WORDS, findNote } from './account-pick.mjs';
 import { settleActionWord } from './action-words.mjs';
 import { isYouTubeUrl } from './youtube-file-source.mjs';
-import { trialOnlyText, trialOnlyArgs, NO_ARG_ANSWERS, fillNoArg, noArgGiven, settleOneMeaning, idsFromNumbers, lossyIdText, argsRefusedText, missingArgsText, CALL_BRAND_TOOLS, CONTEXT_SYM, UNKNOWN_ARGS_SYM, UNKNOWN_ARGS_DETAIL_SYM, UNKNOWN_ARGS_REFUSED_SYM, argGuardMode, argGuardRefuses, productInstead, declaredArgKeys, didYouMean, unknownArgs, unknownArgsNote, unknownArgsDetail, argRenames, certainRename, numbersFromText, oneMeaningArgs, oneMeaningSaid, settleAccountsArg, settleCallArgs, CALL_ARGS_SHAPE, applyArgRenames, RENAMED_ARGS_SYM, renamedArgsNote, callBrandPlan, brandArgIsProfile, CALL_BRAND_SYM, askedOnly, unheardNotForReal, namedArgKeys, notForRealNote, notForRealData, asksPrice, priceOnlyMissing, priceOnlyArgs } from './arg-guard.mjs';
+import { trialOnlyText, trialOnlyArgs, NO_ARG_ANSWERS, fillNoArg, noArgGiven, settleOneMeaning, idsFromNumbers, lossyIdText, argsRefusedText, missingArgsText, noToolNameText, CALL_BRAND_TOOLS, CONTEXT_SYM, UNKNOWN_ARGS_SYM, UNKNOWN_ARGS_DETAIL_SYM, UNKNOWN_ARGS_REFUSED_SYM, argGuardMode, argGuardRefuses, productInstead, declaredArgKeys, didYouMean, unknownArgs, unknownArgsNote, unknownArgsDetail, argRenames, certainRename, numbersFromText, oneMeaningArgs, oneMeaningSaid, settleAccountsArg, settleCallArgs, CALL_ARGS_SHAPE, applyArgRenames, RENAMED_ARGS_SYM, renamedArgsNote, callBrandPlan, brandArgIsProfile, CALL_BRAND_SYM, askedOnly, unheardNotForReal, namedArgKeys, notForRealNote, notForRealData, asksPrice, priceOnlyMissing, priceOnlyArgs } from './arg-guard.mjs';
 import { MOTION_STYLE_IDS, motionStyleMenu } from './motion-styles.mjs';
 import { MULTI_ACCOUNT_CHANNELS, accountScopedTool, ACCOUNT_ARG_TEXT, EMAIL_DARK_TOOLS, FOOTAGE_TWIN_DARK_TOOLS } from './roster-scope.mjs';
 import { connForSurface, toolHeldBackByConnectors as heldBackByConnectorsOf, toolProvider as providerOf, toolUnoffered, toolWithheldByServer as withheldByServerOf, toolHeldForNoShopifyStore as heldForNoShopifyStoreOf, SHOPIFY_STORE_NOTE, metaAlternativeNote as metaAlternativeNoteOf } from './roster-scope.mjs';
@@ -563,6 +563,10 @@ async function videoPosterBlock(videoUrl) {
     return { type: 'image', data: b64, mimeType: head.slice(5).split(';')[0] };
   } catch (e) { console.error('[mcp] video poster failed:', String(e?.message || e).slice(0, 160)); return null; }
 }
+async function captionedPictures(items, max) {
+  const got = await Promise.all(pictureRows(items, max).map(async (r) => [r, await imageBlock(r.url).catch(() => null)]));
+  return got.flatMap(([r, blk]) => (blk ? [{ type: 'text', text: r.caption }, blk] : []));
+}
 async function imageBlock(url) {
   if (hostRendersWidgets()) return null;
   try {
@@ -695,7 +699,7 @@ export const withSpendArgs = (name, def, group) => {
   return Object.keys(add).length ? { ...def, inputSchema: { ...s, ...add } } : def;
 };
 export const isSpendToolName = (n) => SPEND_TOOL_NAMES.has(String(n || ''));
-export const ALLOW_DUPLICATE_TOOLS = new Set(['generate_image', 'twin_say', 'hook_variants', 'recast_hook', 'reangle_video', 'make_static_ads', 'finish_short', 'render_ad', 'make_template_ad', 'make_motion_film', 'finish_video', 'post_edit', 'edit_timeline', 'fix_beat', 'clip_video', 'add_subtitles', 'make_explainer', 'resume_job', 'make_series', 'advance_story_film', 'make_effect', 'product_sizzle', 'generate_video', 'generate_avatar', 'stitch_video', 'reframe_video', 'repurpose_video', 'repurpose_image', 'layerize_image', 'product_move', 'add_presenter', 'insert_scene', 'upscale_video', 'finish_draft', 'restyle_video', 'edit_video', 'multiply_ad', 'rewrite_ad_line', 'dub_video', 'change_voice', 'recast_motion', 'face_swap_video', 'track_objects', 'hide_faces', 'photo_to_model', 'cut_out_video_background', 'reangle_image', 'make_singing_ad', 'boost_fps', 'make_dialogue_scene', 'add_sound_effects']);
+export const ALLOW_DUPLICATE_TOOLS = new Set(['generate_image', 'twin_say', 'hook_variants', 'recast_hook', 'reangle_video', 'make_static_ads', 'finish_short', 'render_ad', 'make_template_ad', 'make_motion_film', 'finish_video', 'post_edit', 'edit_timeline', 'fix_beat', 'clip_video', 'add_subtitles', 'make_explainer', 'resume_job', 'make_series', 'advance_story_film', 'make_effect', 'product_sizzle', 'generate_video', 'generate_avatar', 'stitch_video', 'reframe_video', 'repurpose_video', 'repurpose_image', 'layerize_image', 'product_move', 'make_room_tour', 'add_presenter', 'insert_scene', 'upscale_video', 'finish_draft', 'restyle_video', 'edit_video', 'multiply_ad', 'rewrite_ad_line', 'dub_video', 'change_voice', 'recast_motion', 'face_swap_video', 'track_objects', 'hide_faces', 'photo_to_model', 'cut_out_video_background', 'reangle_image', 'make_singing_ad', 'boost_fps', 'make_dialogue_scene', 'add_sound_effects']);
 const ALLOW_DUPLICATE_TEXT = 'true only after ALREADY RUNNING, when the user wants another copy';
 export const withAllowDuplicateArg = (name, def) => {
   if (!ALLOW_DUPLICATE_TOOLS.has(name)) return def;
@@ -787,7 +791,8 @@ export async function finishToolKey(claim, st, r, err) {
     } else await toolCtx.run({ tool: claim.tool }, () => apiPost('/api/tool-idempotency/release', { tool: claim.tool, key: claim.key, hash: claim.hash }));
   } catch {   }
 }
-const noPitchOnWidget = (r) => { const o = hostHidesCommerce() ? withoutPurchaseLinks(withoutPlanPitch(r)) : r; return hostRendersWidgets() ? withoutCharge(o) : o; };
+const chatReadsData = () => { const s = mcpCtx.getStore() || {}; return hostRendersWidgets() || claudeAppHost({ client: s.client, ua: s.ua }); };
+const noPitchOnWidget = (r) => { const o = hostHidesCommerce() ? withoutPurchaseLinks(withoutPlanPitch(r)) : r; return chatReadsData() ? withoutCharge(o) : o; };
 async function brokenConnectorNotes(pick = null) {
   try {
     const a = await apiGet('/api/connectors/attention');
@@ -873,6 +878,13 @@ export function instagramDateWord(raw) {
 }
 const SCHED_ACCOUNTS_SHAPE = 'accounts maps each channel to a LIST of its account ids, e.g. accounts: { instagram: ["<id>"] }, or to "all"; list_connector_accounts gives the ids';
 const _keysSaid = (ks, known) => { const k = ks.filter((x) => known.has(x)).slice(0, 8); const u = ks.length - ks.filter((x) => known.has(x)).length; return [k.join(','), u ? `${k.length ? '+ ' : ''}${u} unknown field${u > 1 ? 's' : ''}` : ''].filter(Boolean).join(' '); };
+let _fieldWords = null, _fieldWordsOf = null;
+const _wordsOf = (k) => String(k).replace(/([a-z])([A-Z])/g, '$1_$2').toLowerCase().split('_').filter(Boolean);
+export function ownFieldWord(k) {
+  if (!Array.isArray(TOOL_CANON) || !/^[A-Za-z][A-Za-z_]{1,39}$/.test(k)) return false;
+  if (_fieldWordsOf !== TOOL_CANON) { _fieldWords = new Set(TOOL_CANON.flatMap((e) => declaredArgKeys(e.def?.inputSchema) || []).flatMap(_wordsOf)); _fieldWordsOf = TOOL_CANON; }
+  return _wordsOf(k).every((w) => _fieldWords.has(w));
+}
 export function valueShape(v, known = new Set()) {
   if (v === undefined) return 'missing';
   if (v === null) return 'null';
@@ -894,7 +906,8 @@ export function schemaRefusalDetail(schema, args) {
     const v = at(i.path || []);
     return `${path}: ${i.code || 'invalid'}${want}, got ${lost && i.expected === 'string' && typeof v === 'number' && !Number.isSafeInteger(v) ? 'a number too long to keep an id whole (asked to send it as text)' : valueShape(v, known)}`;
   });
-  const sent = args && typeof args === 'object' && !Array.isArray(args) ? _keysSaid(Object.keys(args), known) : '';
+  const keys = args && typeof args === 'object' && !Array.isArray(args) ? Object.keys(args) : [], named = keys.filter((k) => !known.has(k) && ownFieldWord(k)).slice(0, 4);
+  const sent = [_keysSaid(keys.filter((k) => !named.includes(k)), known), named.length ? `unknown field${named.length > 1 ? 's' : ''} ${named.join(',')}` : ''].filter(Boolean).join(' + ');
   return `schema refused: ${lines.join('; ')}${r.error.issues.length > 4 ? ` (and ${r.error.issues.length - 4} more)` : ''}; sent keys: ${sent || 'none'}`.slice(0, 300);
 }
 function logToolFailure(tool, info = {}) {
@@ -1395,6 +1408,8 @@ const AD_RESULT_HTML = String.raw`<div id="root"></div>
     note: function (o) { try { if (oa) { if (oa.setWidgetState) oa.setWidgetState(o); } else if (caps.updateModelContext) rpc('ui/update-model-context', { content: [{ type: 'text', text: JSON.stringify(o) }] }).catch(function () {}); } catch (e) {} },
     about: function (url) { try { if (oa) { if (oa.setWidgetState) oa.setWidgetState({ selectedFile: url }); } else if (caps.updateModelContext) rpc('ui/update-model-context', { content: [{ type: 'text', text: 'The file this card shows: ' + url }] }).catch(function () {}); } catch (e) {} },
     open: function (url) { if (oa && typeof oa.openExternal === 'function') { try { oa.openExternal({ href: url }); return true; } catch (e) {} } if (!oa && caps.openLinks) { rpc('ui/open-link', { url: url }).catch(function () {}); return true; } return false; },
+    canSave: function () { return false; },
+    page: function (path) { try { if (path !== H.on && oa && typeof oa.setOpenInAppUrl === 'function') { H.on = path; oa.setOpenInAppUrl({ href: 'https://app.hermoso.ai/?tab=' + path }); } } catch (e) {} },
     size: function (h) { try { if (oa) { if (typeof oa.notifyIntrinsicHeight === 'function') oa.notifyIntrinsicHeight(h); } else if (shook) send({ jsonrpc: '2.0', method: 'ui/notifications/size-changed', params: { height: h } }); } catch (e) {} }
   };
   var CALL_IN_FLIGHT = { in_progress: 1, pending: 1, running: 1, queued: 1 };
@@ -1631,7 +1646,7 @@ const AD_RESULT_HTML = String.raw`<div id="root"></div>
     var name = /([^\/?#]+)(?:[?#]|$)/.exec(String(u || '').replace(/^https:\/\/[^\/]+/i, ''));
     return mouse && isOwn(u) ? 'https://app.hermoso.ai/api/download?url=' + encodeURIComponent(u) + (name ? '&name=' + encodeURIComponent('hermoso-' + name[1]) : '') : u;
   }
-  function dl(u, label) { return '<a class="btn dl" href="' + esc(/^https:/i.test(u) && label === 'Download' ? saveUrl(u) : u) + '" download target="_blank" rel="noopener">' + esc(label) + '</a>'; }
+  function dl(u, label) { return '<a class="btn dl"' + (label === 'Download' && isOwn(u) ? ' data-file="' + esc(u) + '"' : '') + ' href="' + esc(/^https:/i.test(u) && label === 'Download' ? saveUrl(u) : u) + '" download target="_blank" rel="noopener">' + esc(label) + '</a>'; }
   function postBtn(v) { return postLinks.length || H.canSay() ? '<button type="button" class="btn main" data-act="post" data-kind="' + esc(v.kind) + '" data-url="' + esc(v.video || v.image || '') + '">Post it</button>' : ''; }
   function nextRow() { return postLinks.length ? '<div class="next" hidden><span>Connect where you want to post it</span><div>' + postLinks.map(function (l) { return '<a class="btn dl" href="' + esc(l.url) + '" target="_blank" rel="noopener">' + esc(l.label) + '</a>'; }).join('') + (H.canSay() ? '<button type="button" class="btn" data-act="channels">More</button>' : '') + '</div></div>' : ''; }
   function soundCard(v) {
@@ -1740,9 +1755,11 @@ const AD_RESULT_HTML = String.raw`<div id="root"></div>
   }
   var sent = -1;
   function ideas() { var out = H.output(); return '%%WELCOME%%' !== 'off' && out && Array.isArray(out.options) && !out.app ? out.options.filter(function (o) { return o && o.title && o.say; }).slice(0, 4) : []; }
+  var EXAMPLE = { beat_competitors: 'x-thumb-product', plan_week: 'x-demo', viral_remake: 'x-ugc', find_creators: 'x-dayinlife', ads_check: 'x-fooh', launch_campaign: 'x-asmr', launch: 'x-founder' };
+  function ideaPic(o) { return o.picture && isOwn(o.picture) ? o.picture : EXAMPLE.hasOwnProperty(o.id) ? 'https://app.hermoso.ai/format-loops/' + EXAMPLE[o.id] + '.jpg' : ''; }
   function hello(os) {
     return '<div class="hello"><h2>What should we do first?</h2>' + os.map(function (o, i) {
-      return '<div class="idea"><div class="pic">' + (o.picture && isOwn(o.picture) ? '<img src="' + esc(o.picture) + '" alt="">' : svg(/video|viral/.test(o.id) ? 'video' : /week/.test(o.id) ? 'calendar' : /creator/.test(o.id) ? 'people' : /ads_check|campaign/.test(o.id) ? 'chart' : 'image')) + '</div><div class="what"><b>' + esc(o.title) + '</b>' + (o.get ? '<span>' + esc(o.get) + '</span>' : '') + '</div>'
+      return '<div class="idea"><div class="pic">' + (ideaPic(o) ? '<img src="' + esc(ideaPic(o)) + '" alt="">' : svg(/video|viral/.test(o.id) ? 'video' : /week/.test(o.id) ? 'calendar' : /creator/.test(o.id) ? 'people' : /ads_check|campaign/.test(o.id) ? 'chart' : 'image')) + '</div><div class="what"><b>' + esc(o.title) + '</b>' + (o.get ? '<span>' + esc(o.get) + '</span>' : '') + '</div>'
         + (H.canSay() ? '<button type="button" class="btn' + (i ? '' : ' main') + '" data-act="idea" data-i="' + i + '"' + (sent === -1 ? '' : ' disabled') + '>' + (sent === i ? 'Sent' : 'Try it') + '</button>' : '') + '</div>';
     }).join('') + '</div>';
   }
@@ -1802,6 +1819,7 @@ const AD_RESULT_HTML = String.raw`<div id="root"></div>
     if (!b) b = fallback(vs);
     if (!b) b = early();
     paint('<div class="card">' + b + '</div>');
+    H.page(ideas().length ? 'create' : vs.some(function (v) { return v.week && v.week.length; }) ? 'schedule' : vs.length ? 'library' : 'create');
     var live = pendingJobs().length > 0;
     if (live && !tick && H.canCall()) tick = setInterval(function () { if (seen && !document.hidden) soften(); }, 1000);
     if (!live && tick) { clearInterval(tick); tick = null; }
@@ -1822,12 +1840,19 @@ const AD_RESULT_HTML = String.raw`<div id="root"></div>
   document.addEventListener('volumechange', function (e) { var b = root.querySelector('.sound'); if (b && e.target && !e.target.muted) b.remove(); }, true);
   document.addEventListener('error', function (e) {
     var el = e && e.target; if (!el || (el.tagName !== 'IMG' && el.tagName !== 'VIDEO' && el.tagName !== 'AUDIO')) return;
+    if (el.closest('.idea .pic')) { el.outerHTML = svg('image'); return; }
     if (el.closest('.strip, .pic, .sq')) { el.style.visibility = 'hidden'; return; }
     if (!el.closest('.stage, .voice')) return;
     painted = '<div class="card"><div class="end">' + svg('clock') + '<div><b>This file is no longer available</b><p>' + (H.canSay() ? 'You can have it made again.' : 'Ask me to make it again.') + '</p></div></div>' + askFoot('remake', 'Make it again') + '</div>'; root.innerHTML = painted; paint(painted);
   }, true);
   document.addEventListener('click', function (e) {
     var t = e.target && e.target.closest ? e.target.closest('a.dl, [data-act]') : null; if (!t) return;
+    if (t.matches('a.dl[data-file]') && H.canSave()) {
+      e.preventDefault(); if (t.getAttribute('aria-busy')) return;
+      var file = t.getAttribute('data-file'), was = t.textContent, back = function () { t.removeAttribute('aria-busy'); t.textContent = was; };
+      t.setAttribute('aria-busy', 'true'); t.textContent = 'Getting it\u2026';
+      H.save(file, 'hermoso-' + ((/([^\/?#]+)(?:[?#]|$)/.exec(file.replace(/^https:\/\/[^\/]+/i, '')) || [])[1] || 'file')).then(function (ok) { back(); if (!ok) H.open(t.getAttribute('href')); }, back); return;
+    }
     if (t.matches('a.dl')) { if (H.open(t.getAttribute('href'))) e.preventDefault(); return; }
     var act = t.getAttribute('data-act'), kind = t.getAttribute('data-kind') || 'ad';
     if (act === 'play') { var au = root.querySelector('.voice audio'); if (au) { if (au.paused) { var pr = au.play(); if (pr && pr.catch) pr.catch(function () {}); } else au.pause(); } return; }
@@ -2006,6 +2031,7 @@ const AD_SPY_HTML = String.raw`<div id="root"></div>
 (function () {
   var root = document.getElementById('root'), asked = {}, sigOf = '';
   function api() { return window.openai || {}; }
+  try { if (typeof api().setOpenInAppUrl === 'function') api().setOpenInAppUrl({ href: 'https://app.hermoso.ai/?tab=inspire' }); } catch (e) {}
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
   function setHeight(px) { try { var a = api(); if (typeof a.notifyIntrinsicHeight === 'function') a.notifyIntrinsicHeight(px); } catch (e) {} }
   function none() {
@@ -2192,8 +2218,14 @@ export function welcomeCardOff(env = process.env) { return String(env?.HERMOSO_W
 export function weekCardOff(env = process.env) { return String(env?.HERMOSO_WEEK_CARD || '').trim().toLowerCase() === 'off'; }
 const AD_RESULT_SERVED = renderCardHtml();
 const AD_RESULT_URI = widgetAlias('ad-result', String(process.env.HERMOSO_CARD_ADDRESS || '').trim().toLowerCase() === 'new' ? AD_RESULT_SERVED : OLD_AD_RESULT_HTML);
+const CLAUDE_SAVE = String.raw`canSave: function () { return !oa && !!caps.downloadFile && typeof fetch === 'function' && typeof FileReader === 'function'; },
+    save: function (url, name) {
+      return fetch(url, { credentials: 'omit' }).then(function (r) { if (!r.ok || +(r.headers.get('content-length') || 0) > 6e7) throw new Error('not here'); return r.blob(); })
+        .then(function (b) { return new Promise(function (ok, no) { var f = new FileReader(); f.onload = function () { ok([b.type, String(f.result).split(',')[1] || '']); }; f.onerror = no; f.readAsDataURL(b); }); })
+        .then(function (x) { if (!x[1]) throw new Error('empty'); return rpc('ui/download-file', { contents: [{ type: 'resource', resource: { uri: 'file:///' + name, mimeType: x[0] || 'application/octet-stream', blob: x[1] } }] }, 600000).then(function () { return true; }, function (e) { return /no answer/.test(e && e.message); }); }, function () { return false; });
+    },`;
 export const RENDER_CARD_HTML = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Your ad</title><style>.card { border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }</style></head><body style="margin:0">'
-  + withoutNotes(AD_RESULT_HTML).replace('%%WEEK%%', weekCardOff() ? 'off' : 'on').replace('%%WELCOME%%', welcomeCardOff() ? 'off' : 'on').replace("'%%MARKS%%'", () => JSON.stringify(CHANNEL_MARKS).replace(/</g, '\\u003c')).replace("var PLANS_URL = ''", "var PLANS_URL = 'https://app.hermoso.ai/buy?src=claude_card'") + '</body></html>';
+  + withoutNotes(AD_RESULT_HTML).replace('%%WEEK%%', weekCardOff() ? 'off' : 'on').replace('%%WELCOME%%', welcomeCardOff() ? 'off' : 'on').replace("'%%MARKS%%'", () => JSON.stringify(CHANNEL_MARKS).replace(/</g, '\\u003c')).replace("var PLANS_URL = ''", "var PLANS_URL = 'https://app.hermoso.ai/buy?src=claude_card'").replace('canSave: function () { return false; },', () => CLAUDE_SAVE) + '</body></html>';
 export const RENDER_CARD_APP_MIME = 'text/html;profile=mcp-app';
 export const RENDER_CARD_APP_URI = `ui://hermoso/render-${createHash('sha1').update(RENDER_CARD_HTML).digest('hex').slice(0, 10)}.html`;
 const CAPABILITIES_URI = widgetAlias('capabilities', CAPABILITIES_HTML);
@@ -2750,7 +2782,7 @@ const APP_EMAIL_SET = new Set(APP_EMAIL_TOOLS);
 export const APP_EMAIL_FAMILY = /hubspot|salesforce/;
 export const GADS_ADS_APP_OPS = Object.freeze(['list_google_ads_app_campaigns', 'create_google_ads_app_campaign', 'update_google_ads_app_campaign', 'get_google_ads_app_report', 'list_google_ads_experiments', 'create_google_ads_experiment', 'start_google_ads_experiment', 'get_google_ads_experiment_results', 'end_google_ads_experiment', 'remove_google_ads_experiment', 'list_google_ads_value_rules', 'create_google_ads_value_rules', 'enable_google_ads_value_rules', 'pause_google_ads_value_rules', 'remove_google_ads_value_rules', 'get_google_ads_value_rules_report', 'list_google_ads_data_exclusions', 'create_google_ads_data_exclusion', 'remove_google_ads_data_exclusion']);
 export const WIDGET_APP_OFFERS = Object.freeze({
-  create: new Set([...STORY_FILM_TOOLS, 'search_companies', 'find_proven_formats', 'find_ad_formats', 'layerize_image', 'product_move', 'save_location', 'delete_location', ...APP_ACCOUNT_OFFERS]),
+  create: new Set([...STORY_FILM_TOOLS, 'search_companies', 'find_proven_formats', 'find_ad_formats', 'layerize_image', 'product_move', 'make_room_tour', 'save_location', 'delete_location', ...APP_ACCOUNT_OFFERS]),
   ads: new Set([...APP_ACCOUNT_OFFERS, ...SHOPIFY_ACTIVITY_TOOLS, 'get_linkedin_boost', 'update_linkedin_boost', 'list_linkedin_boost_audiences', 'manage_linkedin_boost_audience', 'update_linkedin_ads_campaign', ...GADS_ADS_APP_OPS]),
   social: new Set(['repost_on_x', 'bookmark_x_post', 'follow_x_account', ...APP_ACCOUNT_OFFERS]),
   research: new Set(['find_proven_formats', 'find_ad_formats', ...APP_ACCOUNT_OFFERS]),
@@ -2860,6 +2892,8 @@ export const WIDGET_WITHHELD_WHY = Object.freeze({
   list_automations: AGENCY_WIDGET_WHY, get_automation: AGENCY_WIDGET_WHY, set_automation_status: AGENCY_WIDGET_WHY, update_automation: AGENCY_WIDGET_WHY, delete_automation: AGENCY_WIDGET_WHY, automation_runs: AGENCY_WIDGET_WHY, test_automation: AGENCY_WIDGET_WHY, backtest_automation: AGENCY_WIDGET_WHY, automation_controls: AGENCY_WIDGET_WHY, manage_automation_templates: AGENCY_WIDGET_WHY, create_boost_automation: AGENCY_WIDGET_WHY,
   manage_google_ads_campaign_negatives: AGENCY_WIDGET_WHY,
   manage_google_ads_shared_budgets: AGENCY_WIDGET_WHY,
+  manage_google_ads_brand_lists: AGENCY_WIDGET_WHY,
+  manage_google_ads_customizers: AGENCY_WIDGET_WHY,
   update_google_ads_keyword: AGENCY_WIDGET_WHY,
   tiktok_smart_review: AGENCY_WIDGET_WHY,
   tiktok_smart_material_report: AGENCY_WIDGET_WHY,
@@ -2917,6 +2951,7 @@ export const WIDGET_WITHHELD_WHY = Object.freeze({
   save_location: 'a place is saved from the Hermoso app (the location picker) or the CLI; here list_elements reads the saved places and any @name in a prompt uses one',
   delete_location: 'a place is removed in the Hermoso app (the location picker) or the CLI; here list_elements reads the saved places',
   layerize_image: 'the published ChatGPT app has a reviewed tool list at its cap, and a new tool would push a whole ranked family off it; a picture is split into layers in the Hermoso app or on any other MCP host',
+  make_room_tour: 'the published ChatGPT app has a reviewed tool list at its cap; generate_video films photos of a place on this host, and every other MCP host runs this tool',
   product_move: 'the published ChatGPT app has a reviewed tool list at its cap, and a new tool would push a whole ranked family off it; generate_video makes a product clip from a photo on this host, and every other MCP host runs this tool',
   get_credit_limits: 'the published ChatGPT app has a reviewed tool list at its cap, and a new tool would push a whole ranked family off it; a brand\'s monthly credit limit is read in the Hermoso app (Settings ▸ Monthly credit limit) or on any other MCP host, and hermoso_credits states it here',
   set_credit_limit: 'the published ChatGPT app has a reviewed tool list at its cap, and a new tool would push a whole ranked family off it; the account owner sets a brand\'s monthly credit limit in the Hermoso app (Settings ▸ Monthly credit limit) or on any other MCP host',
@@ -3236,7 +3271,7 @@ export const WIDGET_SPLIT_OF = Object.freeze(Object.fromEntries(Object.entries(W
 export const widgetHostHides = (name, widgetHost, app = null) => (widgetHost
   ? ((APP_ONLY_TOOLS.has(name) && !app) || (WITHHELD_FROM_WIDGET_HOSTS.has(name) && !widgetAppOffers(name, app)) || EXECUTOR_TOOLS.has(name) || Object.prototype.hasOwnProperty.call(WIDGET_HOST_RENAMES, name) || Object.prototype.hasOwnProperty.call(WIDGET_HOST_RETIRED_NAMES, name) || Object.prototype.hasOwnProperty.call(WIDGET_HOST_SPLITS, name))
   : (Object.prototype.hasOwnProperty.call(WIDGET_HOST_ALIAS_OF, name) || Object.prototype.hasOwnProperty.call(WIDGET_SPLIT_OF, name)));
-export const ON_DEMAND_TOOLS = new Set(['generate_llms_txt_and_schema', 'apply_llms_txt_and_schema', 'list_highlevel_social_accounts', 'post_to_highlevel', 'delete_highlevel_post', 'upload_to_highlevel_media', 'hermoso_other_capabilities', 'get_credit_limits', 'set_credit_limit', 'find_proven_formats', 'layerize_image', 'split_image', 'product_move', 'list_story_cards', 'get_story_card', 'start_story_film', 'advance_story_film', 'submit_to_gallery', 'list_gallery_submissions', 'withdraw_from_gallery', 'save_location', 'delete_location', 'edit_timeline', 'video_frames', 'recast_hook', 'face_check', 'list_templates', 'finish_draft', 'make_static_ads', 'make_listing_set', 'reangle_video', 'repurpose_transcript', 'tiktok_ideas', 'generate_sfx', 'repurpose_image', 'add_presenter', 'list_products', 'add_product', 'refresh_products', 'update_product', 'remove_product', 'make_short', 'finish_short', 'rewrite_ad_line', 'save_video_preset', 'list_video_presets', 'update_video_preset', 'delete_video_preset', 'make_from_preset', 'find_leads', 'find_company_contacts', 'search_companies', 'saved_lead_searches', 'list_winning_ads', 'view_images', 'product_photoshoot', 'face_swap_video', 'track_objects', 'hide_faces', 'face_match_cut', 'photo_to_model', 'upscale_image', 'split_vocals', 'video_filter', 'cut_out_background', 'vectorize_image', 'depth_map', 'best_still', 'cut_out_video_background', 'reangle_image', 'make_singing_ad', 'check_hook', 'write_video_ad_script', 'write_hooks_and_headlines', 'update_page', 'list_pages', 'get_page', 'unpublish_page', 'connect_domain', 'domain_status', 'disconnect_domain', 'set_site_secret', 'delete_site_secret', 'rollback_page', 'list_site_usage', 'set_site_spend_cap', 'find_domain', 'buy_domain', 'list_domains', 'get_domain', 'set_domain_autorenew', 'renew_domain', 'transfer_out', 'set_email_forwarding', 'list_dns_records', 'set_dns_record', 'delete_dns_record', 'connect_email_provider', 'set_page_access', 'create_review_link', 'audit_page', 'connect_page_to_search_console', 'create_domain_address', 'list_domain_mail', 'get_domain_mail', 'reply_domain_mail', 'send_domain_mail', 'start_payments_onboarding', 'payments_status', 'list_site_payments', 'get_site_payment', 'refund_site_payment', 'payouts_status', 'set_site_payments_mode']);
+export const ON_DEMAND_TOOLS = new Set(['generate_llms_txt_and_schema', 'apply_llms_txt_and_schema', 'list_highlevel_social_accounts', 'post_to_highlevel', 'delete_highlevel_post', 'upload_to_highlevel_media', 'hermoso_other_capabilities', 'get_credit_limits', 'set_credit_limit', 'find_proven_formats', 'layerize_image', 'split_image', 'product_move', 'make_room_tour', 'list_story_cards', 'get_story_card', 'start_story_film', 'advance_story_film', 'submit_to_gallery', 'list_gallery_submissions', 'withdraw_from_gallery', 'save_location', 'delete_location', 'edit_timeline', 'video_frames', 'recast_hook', 'face_check', 'list_templates', 'finish_draft', 'make_static_ads', 'make_listing_set', 'reangle_video', 'repurpose_transcript', 'tiktok_ideas', 'generate_sfx', 'repurpose_image', 'add_presenter', 'list_products', 'add_product', 'refresh_products', 'update_product', 'remove_product', 'make_short', 'finish_short', 'rewrite_ad_line', 'save_video_preset', 'list_video_presets', 'update_video_preset', 'delete_video_preset', 'make_from_preset', 'find_leads', 'find_company_contacts', 'search_companies', 'saved_lead_searches', 'list_winning_ads', 'view_images', 'product_photoshoot', 'face_swap_video', 'track_objects', 'hide_faces', 'face_match_cut', 'photo_to_model', 'upscale_image', 'split_vocals', 'video_filter', 'cut_out_background', 'vectorize_image', 'depth_map', 'best_still', 'cut_out_video_background', 'reangle_image', 'make_singing_ad', 'check_hook', 'write_video_ad_script', 'write_hooks_and_headlines', 'update_page', 'list_pages', 'get_page', 'unpublish_page', 'connect_domain', 'domain_status', 'disconnect_domain', 'set_site_secret', 'delete_site_secret', 'rollback_page', 'list_site_usage', 'set_site_spend_cap', 'find_domain', 'buy_domain', 'list_domains', 'get_domain', 'set_domain_autorenew', 'renew_domain', 'transfer_out', 'set_email_forwarding', 'list_dns_records', 'set_dns_record', 'delete_dns_record', 'connect_email_provider', 'set_page_access', 'create_review_link', 'audit_page', 'connect_page_to_search_console', 'create_domain_address', 'list_domain_mail', 'get_domain_mail', 'reply_domain_mail', 'send_domain_mail', 'start_payments_onboarding', 'payments_status', 'list_site_payments', 'get_site_payment', 'refund_site_payment', 'payouts_status', 'set_site_payments_mode']);
 for (const t of LAUNCH_ADMIN_TOOLS) ON_DEMAND_TOOLS.add(t);
 for (const t of ['affiliate_status', 'join_affiliate_program', 'affiliate_payout_setup', 'withdraw_affiliate_earnings', 'claim_referral_code']) ON_DEMAND_TOOLS.add(t);
 ON_DEMAND_TOOLS.add('get_creator_profile');
@@ -4064,7 +4099,7 @@ export const WIDGET_HOST_DESCRIPTIONS = Object.freeze({
   send_email_draft: (t) => t.replace(/Sends real email\. Free\.$/, 'Sends real email, so confirm the words and who it goes to with the user first. Free.'),
   reply_to_email: (t) => t.replace(/Sends real email\. Free\.$/, 'Sends real email, so confirm the words and who it goes to with the user first. Free.'),
   forward_email: (t) => t.replace(/Sends real email\. Free\.$/, 'Sends real email, so confirm the words and who it goes to with the user first. Free.'),
-  set_email_sequence_status: (t) => { const s = ' Resuming starts emails going out again, so confirm with the user first; pausing is always safe.'; return t.includes(s) ? t : t.replace(/ Free\.$/, s + ' Free.'); },
+  set_email_sequence_status: (t) => { const s = ' Resuming starts emails going out again, so confirm with the user first; pausing stops them.'; return t.includes(s) ? t : t.replace(/ Free\.$/, s + ' Free.'); },
   run_email_sequences: (t) => { const s = ' It can send real email at once, so confirm with the user first.'; const x = t.replace(/ now instead of waiting for their next timed run/i, ' now, ahead of their next timed run'); return x.includes(s) ? x : x.replace(/ Free\.$/, s + ' Free.'); },
   set_email_reply_settings: (t) => { const s = ' autoSend:true lets answers go out with nobody reviewing them, so set it only when the user asks for it.'; return t.includes(s) ? t : t.replace(/ Pass nothing to read them\. Free\.$/, s + ' Pass nothing to read them. Free.'); },
   create_calendar_event: (t) => { const s = ' The calendar emails the guests at once, so confirm the time and the guest list with the user before creating an event with guests.'; return t.includes(s) ? t : t.replace(/ Free\.$/, s + ' Free.'); },
@@ -5111,9 +5146,9 @@ export async function priceOnlyAnswer(name, missing = [], said = '') {
   const known = price !== PRICE_UNKNOWN;
   return noPitchOnWidget({ content: [{ type: 'text', text: `PRICE (nothing ran, nothing was charged): ${known ? `${name} costs ${price}` : `what ${name} costs depends on the call, so there is no single figure`}. For the price of one exact call, send get_cost: true with that call's arguments${missing.length ? ` (it needs ${missing.map((k) => `\`${k}\``).join(', ')})` : ''}.${said ? ` The tool's own answer without them: ${said}` : ''}` }], structuredContent: { getCost: true, credits: null, ...(known ? { price } : {}), needs: missing } });
 }
-function schemaRefused(e, tool, args, toolName) {
-  try { if (isRemote()) recordToolUsage(toolName, { ok: false, reason: schemaRefusalDetail(tool?.inputSchema, args) || 'arguments refused by the schema' }); logToolFailure(toolName, { text: `arguments refused by the schema: ${String(e?.message || e).replace(/\s+/g, ' ').slice(0, 300)}` }); } catch {}
-  try { const d = schemaRefusalDetail(tool?.inputSchema, args); if (d) reportDeadEnd('schema_refused', toolName, d); } catch {}
+function schemaRefused(e, tool, args, toolName, sent = args) {
+  try { if (isRemote()) recordToolUsage(toolName, { ok: false, reason: schemaRefusalDetail(tool?.inputSchema, sent) || 'arguments refused by the schema' }); logToolFailure(toolName, { text: `arguments refused by the schema: ${String(e?.message || e).replace(/\s+/g, ' ').slice(0, 300)}` }); } catch {}
+  try { const d = schemaRefusalDetail(tool?.inputSchema, sent); if (d) reportDeadEnd('schema_refused', toolName, d); } catch {}
   try {
     if (/more than the maximum of \d+ elements/.test(String(e?.message))) return { text: '', missing: false };
     const issues = tool.inputSchema.safeParse(args ?? {}).error?.issues || [];
@@ -5133,7 +5168,7 @@ export function guardUnknownArgs(server) {
       const instead = chatReplyHost(mcpCtx.getStore(), isRemote()) ? productInstead(toolName, unknown) : '';
       if (instead || argGuardRefuses(mode, unknown, declared)) {
         const known = Object.fromEntries(Object.entries(args || {}).filter(([k]) => !unknown.includes(k))); let lacks = '';
-        try { await orig.call(this, tool, known, toolName); } catch (e) { const said = schemaRefused(e, tool, known, toolName); if (!said.text) throw e; lacks = ` ${said.text}`; }
+        try { await orig.call(this, tool, known, toolName); } catch (e) { const said = schemaRefused(e, tool, known, toolName, args); if (!said.text) throw e; lacks = ` ${said.text}`; }
         const marker = {};
         Object.defineProperty(marker, UNKNOWN_ARGS_REFUSED_SYM, { value: { text: (instead || unknownArgsNote(toolName, unknown, declared, { rejected: true })) + lacks, detail: unknownArgsDetail(unknown, declared) }, enumerable: false });
         return marker;
@@ -5746,6 +5781,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       const asked = n.replace(/["'`]/g, '').slice(0, 60) || '(empty)';
       if (pointedAt) reportDeadEnd('unknown_tool_answered', 'call_tool', `call_tool guessed a tool name and was pointed at ${pointedAt}: ${asked}`, { name: n, pointedAt });
       else reportDeadEnd('unknown_tool', 'call_tool', `call_tool asked for a tool that does not exist: ${asked}`, { name: n });
+      if (!n) return { content: [{ type: 'text', text: noToolNameText(null) }], isError: true };
       if (ctx.widgetHost) return { content: [{ type: 'text', text: `No tool named "${n}" in your Hermoso list. Call one of the tools in your list directly.` }], isError: true };
       const closest = byTask.length ? ` Closest by task: ${byTask.map((r) => `${r.name} (${String(r.description || '').slice(0, 90).trim()}…)`).join('; ')}. Run one with call_tool({name, args}).` : '';
       return { content: [{ type: 'text', text: `No tool named "${n}".${near.length ? ` Did you mean: ${near.join(', ')}?` : ''}${closest} find_tools({query}) searches every tool by name or task.` }], isError: true };
@@ -10939,7 +10975,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
   server.registerTool('update_youtube_video', {
     title: 'Update a YouTube video’s details',
     description: 'Edit an existing video on the connected channel: title, description, tags, privacy (unlisted | public | private), category, schedule (publishAt; "" clears it), madeForKids, aiGenerated, licence, embedding, stats visibility, languages + per-language translations, paid-placement disclosure and brand partner. THIS IS HOW YOU FLIP AN UNLISTED UPLOAD PUBLIC. Making a video PUBLIC puts it on the channel where anyone can find it, so show the user exactly what will change and get an explicit yes before calling with privacy:"public". Fields you omit are left untouched; every change is read back from YouTube and any field it did not apply is named. Needs a connected YouTube channel.',
-    inputSchema: { ...MANAGE_BRAND, videoId: z.string().describe('the YouTube video id'), title: z.string().optional().describe('≤100 chars'), description: z.string().optional().describe('≤5000 chars'), tags: z.array(z.string()).optional().describe('video tags, up to 30; omit to leave the current tags'), privacy: z.enum(['unlisted', 'public', 'private']).optional().describe('public = live on the channel; confirm with the user first'),
+    inputSchema: { ...MANAGE_BRAND, videoId: z.string().describe('the YouTube video id'), title: z.string().optional().describe('≤100 chars'), description: z.string().optional().describe('≤5000 chars'), tags: z.array(z.string()).optional().describe('video tags, ≤500 chars in all, ≤100 in one; omit to leave the current tags'), privacy: z.enum(['unlisted', 'public', 'private']).optional().describe('public = live on the channel; confirm with the user first'),
       categoryId: z.string().optional().describe('numeric YouTube category id'), publishAt: z.string().optional().describe('ISO date-time to go public; keeps it private until then; "" clears a schedule'), madeForKids: z.boolean().optional().describe('true = made for kids; false = not made for kids'), aiGenerated: z.boolean().optional().describe('YouTube’s “altered or synthetic content” label. OMIT IT and the value already on the post stays; a post that never had one is decided from provenance (a Hermoso render is declared, real footage from upload_file or an external URL is not). true/false overrides.'), ...YT_EXTRA },
     outputSchema: { videoId: z.string().optional(), title: z.string().optional(), privacy: z.string().optional(), url: z.string().optional(), changed: z.array(z.string()).optional(), applied: z.any().optional(), notApplied: z.array(z.string()).optional(), verified: z.boolean().optional(), note: z.string().optional() },
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
@@ -11952,7 +11988,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
   }));
   server.registerTool('set_meta_campaign_status', {
     title: 'Activate or pause a Meta campaign',
-    description: 'Turn a campaign ON (ACTIVE) or OFF (PAUSED). ACTIVATING (status:"ACTIVE") STARTS REAL AD SPEND. Follow the user’s preference: if they’ve told you to act on your own, go ahead; otherwise check in first (show the campaign name and daily budget) before sending confirm:true. Pausing is always safe. Needs ads-management permission.',
+    description: 'Turn a campaign ON (ACTIVE) or OFF (PAUSED). ACTIVATING (status:"ACTIVE") STARTS REAL AD SPEND. Follow the user’s preference: if they’ve told you to act on your own, go ahead; otherwise check in first (show the campaign name and daily budget) before sending confirm:true. Pausing stops the spend. Needs ads-management permission.',
     inputSchema: {
       campaignId: z.string().describe('the campaign id (from create_meta_campaign)'),
       status: z.enum(['ACTIVE', 'PAUSED']).describe('ACTIVE = start spending; PAUSED = stop'),
@@ -14817,10 +14853,12 @@ function buildTools(rawServer, opts = {}, sink = null) {
   }));
   server.registerTool('google_ads_report', {
     title: 'Google Ads GAQL report',
-    description: 'Run a GAQL (Google Ads Query Language) report for detailed performance breakdowns — ad groups, ads, keywords, search terms, demographics, geo. Pass customerId + a GAQL query (SELECT … FROM <resource> WHERE segments.date DURING LAST_30_DAYS). FROM takes any GAQL resource (campaign, ad_group, ad_group_ad, keyword_view, ad_group_criterion, search_term_view, asset_group, …); fields must exist on it, and a query error returns Google’s reason plus the field reference. Campaign network settings (Search partners / Display) are readable here as campaign.network_settings.* and changed with set_google_ads_networks. cost_micros is micros — divide by 1,000,000 for the account currency. Reach (metrics.unique_users, unique_users_two_plus…ten_plus, cross_device_conversions) reads FROM campaign or customer and is never summed across rows; the reply notes its window limits. Lead form submissions: list_google_ads_lead_submissions. Read-only, free.',
+    description: 'Run a GAQL (Google Ads Query Language) report for detailed performance breakdowns — ad groups, ads, keywords, search terms, demographics, geo. Without query: each campaign’s spend, clicks and conversions, last 30 days. Or pass a GAQL query (SELECT … FROM <resource> WHERE segments.date DURING LAST_30_DAYS). FROM takes any GAQL resource (campaign, ad_group, ad_group_ad, keyword_view, ad_group_criterion, search_term_view, asset_group, …); fields must exist on it, and a query error returns Google’s reason plus the field reference. Campaign network settings (Search partners / Display) are readable here as campaign.network_settings.* and changed with set_google_ads_networks. cost_micros is micros — divide by 1,000,000 for the account currency. Reach (metrics.unique_users, unique_users_two_plus…ten_plus, cross_device_conversions) reads FROM campaign or customer and is never summed across rows; the reply notes its window limits. Lead form submissions: list_google_ads_lead_submissions. Read-only, free.',
     inputSchema: {
       customerId: z.string().optional().describe('omit for the brand’s default account'),
-      query: z.string().describe('GAQL, e.g. "SELECT ad_group.name, metrics.clicks, metrics.cost_micros FROM ad_group WHERE segments.date DURING LAST_7_DAYS"'),
+      query: z.string().optional().describe('GAQL, e.g. "SELECT ad_group.name, metrics.clicks, metrics.cost_micros FROM ad_group WHERE segments.date DURING LAST_7_DAYS"'),
+      datePreset: z.string().optional().describe('without query, e.g. LAST_7_DAYS'), since: z.string().optional().describe('YYYY-MM-DD'), until: z.string().optional().describe('YYYY-MM-DD'),
+      campaignIds: z.array(z.string()).optional().describe('without query'),
       loginCustomerId: z.string().optional().describe('manager id, if managed through one'),
     },
     outputSchema: { customerId: z.string().optional(), count: z.number().optional(), rows: z.array(z.any()).optional(), note: z.string().optional() },
@@ -15034,7 +15072,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
   }));
   server.registerTool('set_google_ads_status', {
     title: 'Enable, pause or remove a Google Ads campaign / ad group / ad',
-    description: 'Turn a campaign, AD GROUP, AD or one KEYWORD ON (ENABLED), OFF (PAUSED) or REMOVED. Pass level:"campaign" + campaignId, level:"adGroup" + adGroupId, level:"ad" + BOTH adGroupId and adId (Google keys an ad by adGroupId~adId), or level:"keyword" + BOTH adGroupId and keywordId. ENABLING (status:"ENABLED") STARTS REAL AD SPEND. Follow the user’s preference: if they’ve told you to act on your own, go ahead; otherwise check in first (show the campaign name and daily budget) before sending confirm:true. Pausing is always safe. REMOVED is PERMANENT in Google Ads and is handled by the same gate as delete_google_ads_object — call it once WITHOUT confirm to see what goes with it, and expect to echo back the object’s name and child count when it has children, is live, or has spent. The resulting status is READ BACK from Google before you are told it took.',
+    description: 'Turn a campaign, AD GROUP, AD or one KEYWORD ON (ENABLED), OFF (PAUSED) or REMOVED. Pass level:"campaign" + campaignId, level:"adGroup" + adGroupId, level:"ad" + BOTH adGroupId and adId (Google keys an ad by adGroupId~adId), or level:"keyword" + BOTH adGroupId and keywordId. ENABLING (status:"ENABLED") STARTS REAL AD SPEND. Follow the user’s preference: if they’ve told you to act on your own, go ahead; otherwise check in first (show the campaign name and daily budget) before sending confirm:true. Pausing stops the spend. REMOVED is PERMANENT in Google Ads and is handled by the same gate as delete_google_ads_object — call it once WITHOUT confirm to see what goes with it, and expect to echo back the object’s name and child count when it has children, is live, or has spent. The resulting status is READ BACK from Google before you are told it took.',
     inputSchema: {
       customerId: z.string().optional().describe('omit for the brand’s default account'),
       level: z.enum(['campaign', 'adGroup', 'ad', 'keyword']).optional().describe('what to change — default campaign'),
@@ -15234,6 +15272,43 @@ function buildTools(rawServer, opts = {}, sink = null) {
     },
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
   }, wrap(async (a) => { const d = await apiPost('/api/google-ads/campaign-negatives', a); return ok(d.summary || d.note || 'Done.', d); }));
+  server.registerTool('manage_google_ads_brand_lists', {
+    title: "Google Ads brand lists",
+    description: "BRAND LISTS on Google Ads: keep campaigns off searches for chosen brands (use exclude: Search and Performance Max), or show ONLY on them (use only: Search). action list (default) | search (query: finds Google's brands and their ids) | create (name, brands, optional campaignIds + use) | add / remove_brands (brandListId, brands) | attach (brandListId, campaignIds, use) | detach | delete. brands are names or ids; a name that is not exactly one of Google's brands comes back with the choices. On Search, Google takes a new list only while AI Max is on (set_google_ads_asset_automation aiMax). Narrowing where ads show never asks; a change that widens it on a LIVE campaign needs confirm:true, and delete always does. dryRun:true has Google check it. Read back from Google. Free.",
+    inputSchema: {
+      action: z.enum(["search", "list", "create", "add", "remove_brands", "attach", "detach", "delete"]).optional().describe("default list"),
+      query: z.string().optional().describe("search: the start of a brand name"),
+      brandListId: z.string().optional().describe("the list (from action list)"),
+      name: z.string().optional().describe("create: the list's name"),
+      brands: z.array(z.string()).optional().describe("brand names, or ids from search"),
+      campaignIds: z.array(z.string()).optional().describe("campaigns to attach or detach"),
+      use: z.enum(["exclude", "only"]).optional().describe("exclude: never show on these brands; only: show only on them"),
+      customerId: z.string().optional().describe("omit for the brand's default account"),
+      confirm: z.boolean().optional().describe("true only after the user approved a wider reach on a LIVE campaign, or a delete"),
+      dryRun: z.boolean().optional().describe("true = Google validates it and nothing changes"),
+      loginCustomerId: z.string().optional().describe("manager (MCC) account id when acting through one"),
+    },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
+  }, wrap(async (a) => { const d = await apiPost('/api/google-ads/brand-lists', a); return ok(d.note || 'Done.', d); }));
+  server.registerTool('manage_google_ads_customizers', {
+    title: "Google Ads ad customizers",
+    description: "AD CUSTOMIZERS on Google Ads: one search ad shows a different price, offer or word per campaign, ad group or keyword. An ad writes {CUSTOMIZER.Name:default words} in a headline or description; the default counts for the 30 / 90 characters. action list (default) | create (name, type, optional value + where) | set (name, value, where) | clear (name, where) | delete (confirm:true). where: accountLevel, campaignIds, adGroupIds or keywords; the most specific value wins. A PRICE carries its currency, like $100. Changes ad words, never spend. dryRun:true has Google check it. Read back from Google. Free.",
+    inputSchema: {
+      action: z.enum(["list", "create", "set", "clear", "delete"]).optional().describe("default list"),
+      name: z.string().optional().describe("the customizer's name, as ads write it"),
+      type: z.enum(["TEXT", "NUMBER", "PRICE", "PERCENT"]).optional().describe("create: default TEXT"),
+      value: z.string().optional().describe("what ads show there"),
+      accountLevel: z.boolean().optional().describe("the whole account"),
+      campaignIds: z.array(z.string()).optional().describe("campaigns that show this value"),
+      adGroupIds: z.array(z.string()).optional().describe("ad groups that show this value"),
+      keywords: z.array(z.object({ adGroupId: z.string(), keywordId: z.string() })).optional().describe("keywords that show this value"),
+      customerId: z.string().optional().describe("omit for the brand's default account"),
+      confirm: z.boolean().optional().describe("true only after the user approved the delete"),
+      dryRun: z.boolean().optional().describe("true = Google validates it and nothing changes"),
+      loginCustomerId: z.string().optional().describe("manager (MCC) account id when acting through one"),
+    },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
+  }, wrap(async (a) => { const d = await apiPost('/api/google-ads/customizers', a); return ok(d.note || 'Done.', d); }));
   server.registerTool('manage_google_ads_shared_budgets', {
     title: "Google Ads shared budgets",
     description: "SHARED BUDGETS on Google Ads: one daily amount several campaigns draw from. action list (default): every shared budget with its daily amount and the campaigns on it. create: name + dailyBudget (the account currency); it spends nothing until a campaign draws from it. attach: budgetId + campaignIds moves those campaigns onto it; a LIVE campaign moved onto a budget with a HIGHER daily amount than it has now can spend more, so it needs confirm:true (check in with the user first unless they’ve told you to act on your own; a lower one never asks). A campaign's own budget is changed with set_google_ads_budget. dryRun:true has Google check a write. Read back from Google. Free.",
@@ -15252,7 +15327,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
   }, wrap(async (a) => { const d = await apiPost('/api/google-ads/shared-budgets', a); return ok(d.summary || d.note || 'Done.', d); }));
   server.registerTool('update_google_ads_keyword', {
     title: "Change one Google Ads keyword's bid or status",
-    description: "Change ONE Google Search keyword: its own max CPC (cpcBidUsd, the account currency), clearBid:true (it bids the ad group's default again), and / or status ENABLED or PAUSED. Find adGroupId and keywordId (the criterion id) with google_ads_report over keyword_view. Pausing or lowering is always safe. Raising the bid, or switching the keyword on, under a LIVE campaign and ad group raises real spend: show the user, get a yes, then confirm:true. On automated bidding (Maximize conversions, target CPA, \u2026) Google sets bids itself and the reply says a keyword bid is not used. Removing a keyword is delete_google_ads_object level keyword. Read back from Google. Free.",
+    description: "Change ONE Google Search keyword: its own max CPC (cpcBidUsd, the account currency), clearBid:true (it bids the ad group's default again), and / or status ENABLED or PAUSED. Find adGroupId and keywordId (the criterion id) with google_ads_report over keyword_view. Pausing stops the spend, and a lower bid spends less per click. Raising the bid, or switching the keyword on, under a LIVE campaign and ad group raises real spend: show the user, get a yes, then confirm:true. On automated bidding (Maximize conversions, target CPA, \u2026) Google sets bids itself and the reply says a keyword bid is not used. Removing a keyword is delete_google_ads_object level keyword. Read back from Google. Free.",
     inputSchema: {
       adGroupId: z.string().describe("the keyword's ad group"),
       keywordId: z.string().describe("the keyword's criterion id"),
@@ -15710,15 +15785,18 @@ function buildTools(rawServer, opts = {}, sink = null) {
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
   }, wrap(async (a) => { const d = await apiPost('/api/google-ads/demand-gen', a); return ok(d.note || 'Done.', d); }));
   server.registerTool('set_google_ads_asset_automation', {
-    title: 'Read or change what Google may make from the creative (text on videos, video cuts, written text)',
-    description: 'What Google Ads is allowed to generate from the user’s own creative: text laid over videos (OVERLAY_TEXT_ON_VIDEOS), vertical and shorter video cuts, generated videos and animated images, image crops and enhancements, written headlines and landing-page text. Pass campaignId for campaign-level automation (Performance Max, Search), or adGroupId + adId for one ad: a Demand Gen video ad keeps OVERLAY_TEXT_ON_VIDEOS, GENERATE_VERTICAL_YOUTUBE_VIDEOS and GENERATE_SHORTER_YOUTUBE_VIDEOS there, and Google turns them ON by default. With no settings it READS what is set. settings is {TYPE: true|false}; a type you do not name keeps its current value, and one that was never set follows Google’s default. Turning a type OFF needs nothing more; turning one ON for something live needs confirm:true, because Google then serves versions it generated. The reply is what Google stored, read back. Free.',
+    title: 'Read or change what Google’s AI may do in a campaign (AI Max, words to avoid, text on videos)',
+    description: 'What Google Ads is allowed to generate from the user’s own creative: text laid over videos (OVERLAY_TEXT_ON_VIDEOS), vertical and shorter video cuts, generated videos and animated images, image crops and enhancements, written headlines and landing-page text. Pass campaignId for campaign-level automation (Performance Max, Search), or adGroupId + adId for one ad: a Demand Gen video ad keeps OVERLAY_TEXT_ON_VIDEOS, GENERATE_VERTICAL_YOUTUBE_VIDEOS and GENERATE_SHORTER_YOUTUBE_VIDEOS there, and Google turns them ON by default. With no settings it READS what is set. settings is {TYPE: true|false}; a type you do not name keeps its current value, and one that was never set follows Google’s default. Turning a type OFF needs nothing more; turning one ON for something live needs confirm:true, because Google then serves versions it generated. On a campaign it also switches AI Max (aiMax, Search and Shopping) and sets the words and claims Google’s AI must not write (avoidWords, avoidClaims, Search and Performance Max). AI Max can make a campaign spend more of its budget, because ads show for more searches: say so and get a clear yes before confirm:true. The reply is what Google stored, read back. Free.',
     inputSchema: {
       customerId: z.string().optional().describe("omit for the brand's default account"),
       campaignId: z.string().optional().describe('campaign id, for campaign-level automation; or pass adGroupId + adId for one ad'),
       adGroupId: z.string().optional().describe('ad group id of the ad (with adId)'), adId: z.string().optional().describe('ad id (google_ads_report FROM ad_group_ad lists ad_group.id and ad_group_ad.ad.id)'),
       settings: z.record(z.string(), z.boolean()).optional().describe('{TYPE: true to opt in, false to opt out}. Types: TEXT_ASSET_AUTOMATION, GENERATE_VERTICAL_YOUTUBE_VIDEOS, GENERATE_SHORTER_YOUTUBE_VIDEOS, GENERATE_LANDING_PAGE_PREVIEW, GENERATE_LANDING_PAGE_TEXT, GENERATE_ENHANCED_YOUTUBE_VIDEOS, GENERATE_IMAGE_ENHANCEMENT, GENERATE_IMAGE_EXTRACTION, GENERATE_DESIGN_VERSIONS_FOR_IMAGES, FINAL_URL_EXPANSION_TEXT_ASSET_AUTOMATION, GENERATE_VIDEOS_FROM_OTHER_ASSETS, GENERATE_ANIMATED_IMAGES_FROM_OTHER_ASSETS, AUTOMATED_VIDEO_CRAWL, OVERLAY_TEXT_ON_VIDEOS. Omit to read.'),
+      aiMax: z.boolean().optional().describe('AI Max on or off for a Search or Shopping campaign. true needs confirm:true.'),
+      avoidWords: z.array(z.string()).optional().describe('words or phrases Google’s AI must not write, at most 25 of 30 characters. Replaces the stored list; [] clears it.'),
+      avoidClaims: z.array(z.string()).optional().describe('claims it must not make, one sentence each, at most 40 of 300 characters. Replaces the stored list; [] clears it.'),
       videoCrawlSources: z.array(z.object({ url: z.string().describe('full http(s) URL Google may look for videos at'), platform: z.enum(['LANDING_PAGE', 'SOCIAL', 'YOUTUBE']).describe('what kind of source the URL is'), enabled: z.boolean().optional().describe('default true') })).optional().describe('only with settings.AUTOMATED_VIDEO_CRAWL: where Google may find videos'),
-      confirm: z.boolean().optional().describe('true to turn an automation ON for a campaign or ad that is live'), dryRun: z.boolean().optional().describe('only check it with Google'), loginCustomerId: z.string().optional().describe('manager id, if managed through one'),
+      confirm: z.boolean().optional().describe('true to turn AI Max ON, or an automation ON for something live'), dryRun: z.boolean().optional().describe('only check it with Google'), loginCustomerId: z.string().optional().describe('manager id, if managed through one'),
     },
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
   }, wrap(async (a) => { const d = await apiPost('/api/google-ads/asset-automation', a); return ok(d.note || 'Done.', d); }));
@@ -18541,10 +18619,10 @@ function buildTools(rawServer, opts = {}, sink = null) {
   const useOut = { ok: z.boolean().optional(), month: z.string().optional(), sites: z.array(z.any()).optional(), credits: z.number().optional(), cap: z.number().nullable().optional(), state: z.string().optional(), charging: z.boolean().optional(), note: z.string().optional() };
   server.registerTool('list_site_usage', {
     title: 'Hosting usage of hosted projects',
-    description: "This month's hosting usage per hosted project (publish_page): requests and bytes served, bytes stored, publishes, form leads, and the credits it comes to, beside the monthly spend cap. Read-only. Hosting is paid in advance from the credit balance, a block at a time; reading this is free.",
+    description: "This month's hosting usage per hosted project (publish_page): requests and bytes served, bytes stored, publishes, form leads, and the credits it comes to, beside the monthly spend cap. Hosting is paid in advance from the credit balance, a block at a time. Asking for this month also runs the regular hosting check: it can charge the next block that is due, and pause or resume hosted projects by the cap or the balance. The report itself is free.",
     inputSchema: { name: z.string().optional().describe('one project; default all'), month: z.string().optional().describe('YYYY-MM; default this month') },
     outputSchema: useOut,
-    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   }, wrap(async (a = {}) => { const d = await apiGet('/api/sites/usage', a); return ok(d.note, d); }));
   server.registerTool('set_site_spend_cap', {
     title: 'Cap hosting spend',
@@ -22070,7 +22148,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
   }));
   server.registerTool('set_microsoft_ads_status', {
     title: 'Activate or pause a Microsoft Advertising campaign / ad group / ad',
-    description: 'Turn a Microsoft Advertising campaign, AD GROUP or AD on (Active) or off (Paused). Pass level:"campaign" + campaignId, level:"adGroup" + adGroupId, or level:"ad" + BOTH adGroupId and adId. ACTIVATING (status:"Active") STARTS REAL AD SPEND. Follow the user’s preference: if they’ve told you to act on your own, go ahead; otherwise check in first (show the campaign name and daily budget) before sending confirm:true. Pausing is always safe. Microsoft has only these two statuses — its Deleted state is internal-only and cannot be SET — so to remove something use delete_microsoft_ads_object, which is a real delete operation, not a status. The resulting status is READ BACK from Microsoft before you are told it took — and Microsoft may report BudgetPaused / BudgetAndManualPaused / Suspended instead, which the note names explicitly.',
+    description: 'Turn a Microsoft Advertising campaign, AD GROUP or AD on (Active) or off (Paused). Pass level:"campaign" + campaignId, level:"adGroup" + adGroupId, or level:"ad" + BOTH adGroupId and adId. ACTIVATING (status:"Active") STARTS REAL AD SPEND. Follow the user’s preference: if they’ve told you to act on your own, go ahead; otherwise check in first (show the campaign name and daily budget) before sending confirm:true. Pausing stops the spend. Microsoft has only these two statuses — its Deleted state is internal-only and cannot be SET — so to remove something use delete_microsoft_ads_object, which is a real delete operation, not a status. The resulting status is READ BACK from Microsoft before you are told it took — and Microsoft may report BudgetPaused / BudgetAndManualPaused / Suspended instead, which the note names explicitly.',
     inputSchema: {
       ...msAcct,
       level: z.enum(['campaign', 'adGroup', 'ad']).optional().describe('what to change — default campaign'),
@@ -22422,7 +22500,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
   }, wrap(async (a) => { const d = await apiPost('/api/amazon-ads/product-ads', a); return ok(d.note, d); }));
   server.registerTool('set_amazon_ads_status', {
     title: 'Enable or pause Amazon campaigns, ad groups, keywords, targets or ads',
-    description: 'The one switch that arms Amazon spend: ENABLED or PAUSED for Sponsored Products campaigns, ad groups, keywords, product ads or product targets, and Sponsored Brands campaigns, ad groups or ads, read back. ENABLED needs confirm:true; without it nothing changes and the answer says what would start spending, to show the user. Pausing is always safe. Free.',
+    description: 'The one switch that arms Amazon spend: ENABLED or PAUSED for Sponsored Products campaigns, ad groups, keywords, product ads or product targets, and Sponsored Brands campaigns, ad groups or ads, read back. ENABLED needs confirm:true; without it nothing changes and the answer says what would start spending, to show the user. Pausing stops the spend. Free.',
     inputSchema: { amazonProfileId: amzProfile, level: z.enum(['campaign', 'ad_group', 'keyword', 'product_ad', 'target', 'sb_campaign', 'sb_ad_group', 'sb_ad']).optional().describe('default campaign'), ids: amzIds.describe('the ids to change'), status: z.enum(['ENABLED', 'PAUSED']).describe('ENABLED starts real spend; PAUSED stops it'), confirm: z.boolean().optional().describe('required true for ENABLED') },
     outputSchema: { ...amzOut, changed: z.boolean().optional(), needsConfirm: z.boolean().optional(), results: z.array(z.any()).optional() },
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
@@ -22536,7 +22614,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
   }, wrap(async (a) => { const d = await apiPost('/api/applovin-ads/campaign/update', a); return ok(d.note, d); }));
   server.registerTool('set_applovin_ads_status', {
     title: 'Turn an AppLovin campaign or creative set live or paused',
-    description: 'LIVE or PAUSED for an AppLovin campaign (campaignId) or creative set (creativeSetId), read back. LIVE starts real ad spend: follow the user’s preference: if they’ve told you to act on your own, go ahead; otherwise check in first (show the campaign name and budget) before sending confirm:true. Pausing is always safe. AppLovin’s API has no delete; pause instead.' + AL_CM_NOTE,
+    description: 'LIVE or PAUSED for an AppLovin campaign (campaignId) or creative set (creativeSetId), read back. LIVE starts real ad spend: follow the user’s preference: if they’ve told you to act on your own, go ahead; otherwise check in first (show the campaign name and budget) before sending confirm:true. Pausing stops the spend. AppLovin’s API has no delete; pause instead.' + AL_CM_NOTE,
     inputSchema: { level: z.enum(['campaign', 'creative_set']).optional().describe('inferred from the id you pass'), campaignId: z.string().optional().describe('AppLovin campaign id; pass this or creativeSetId'), creativeSetId: z.string().optional().describe('AppLovin creative set id; pass this or campaignId'), status: z.enum(['LIVE', 'PAUSED']).describe('LIVE starts real spend; PAUSED stops delivery'), confirm: z.boolean().optional().describe('required true for LIVE') },
     outputSchema: { ...alOut, level: z.string().optional(), status: z.string().nullable().optional(), unchanged: z.boolean().optional() },
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
@@ -24352,7 +24430,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
   }, wrap(async (a) => { const d = await apiPost('/api/openai-ads/account', a); return ok(d.note, d); }));
   server.registerTool('set_openai_ads_status', {
     title: 'Activate, pause or archive a ChatGPT Ads account / campaign / ad group / ad',
-    description: 'Turn a ChatGPT Ads AD ACCOUNT, campaign, AD GROUP or AD on (active), off (paused), or ARCHIVE it. Pass level:"account" (NO id — the connection IS the account), level:"campaign" + campaignId, level:"adGroup" + adGroupId, or level:"ad" + adId. LEVEL "account" IS THE EMERGENCY STOP AND BEHAVES DIFFERENTLY FROM EVERY OTHER LEVEL: BOTH directions take confirm:true, because pausing it stops ALL ChatGPT Ads delivery for the brand at once and activating it un-suppresses EVERY active campaign underneath — Hermoso cannot tell you in advance which of them will start spending. An account cannot be archived. ACTIVATING (status:"active") STARTS REAL AD SPEND. Follow the user’s preference: if they’ve told you to act on your own, go ahead; otherwise check in first (show the object’s name and budget) before sending confirm:true. Pausing is always safe and stops all spend. ARCHIVING IS IRREVERSIBLE: it is this platform’s only teardown (there is no delete and no un-archive, and OpenAI’s own guidance is "only archive objects you have no further use for"), so it ALSO requires confirm:true — prefer pausing unless the user is certain. Remember an ad only serves when the ad, its ad group AND its campaign are all active and the ad has passed OpenAI’s review. The resulting status is READ BACK from OpenAI before you are told it took.',
+    description: 'Turn a ChatGPT Ads AD ACCOUNT, campaign, AD GROUP or AD on (active), off (paused), or ARCHIVE it. Pass level:"account" (NO id — the connection IS the account), level:"campaign" + campaignId, level:"adGroup" + adGroupId, or level:"ad" + adId. LEVEL "account" IS THE EMERGENCY STOP AND BEHAVES DIFFERENTLY FROM EVERY OTHER LEVEL: BOTH directions take confirm:true, because pausing it stops ALL ChatGPT Ads delivery for the brand at once and activating it un-suppresses EVERY active campaign underneath — Hermoso cannot tell you in advance which of them will start spending. An account cannot be archived. ACTIVATING (status:"active") STARTS REAL AD SPEND. Follow the user’s preference: if they’ve told you to act on your own, go ahead; otherwise check in first (show the object’s name and budget) before sending confirm:true. Pausing stops the spend. ARCHIVING IS IRREVERSIBLE: it is this platform’s only teardown (there is no delete and no un-archive, and OpenAI’s own guidance is "only archive objects you have no further use for"), so it ALSO requires confirm:true — prefer pausing unless the user is certain. Remember an ad only serves when the ad, its ad group AND its campaign are all active and the ad has passed OpenAI’s review. The resulting status is READ BACK from OpenAI before you are told it took.',
     inputSchema: {
       level: z.enum(['account', 'campaign', 'adGroup', 'ad']).optional().describe('inferred from which id you pass — default campaign. "account" is the whole ad account and takes no id.'),
       campaignId: z.string().optional().describe('campaign id to change; use with level campaign'), adGroupId: z.string().optional().describe('ad group id to change; use with level adGroup'), adId: z.string().optional().describe('ad id to change; use with level ad'),
@@ -24761,7 +24839,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
   }, wrap(async (a) => { const d = await apiPost('/api/pinterest/ads-budget', a); return ok(d.note, d); }));
   server.registerTool('set_pinterest_ads_status', {
     title: 'Activate, pause or archive a Pinterest campaign / ad group / ad',
-    description: 'Turn a Pinterest campaign, AD GROUP or AD on (ACTIVE) or off (PAUSED) — and, because Pinterest has NO DELETE anywhere in its API, this is also the only way to retire one (ARCHIVED). Pass level:"campaign" + campaignId, level:"adGroup" + adGroupId, or level:"ad" + adId. ACTIVATING STARTS REAL AD SPEND and ARCHIVING is effectively a delete, so both need confirm:true. To ARCHIVE, show the user exactly what goes and get an explicit yes first; to ACTIVATE, follow the user’s preference: if they’ve told you to act on your own, go ahead; otherwise check in first (show the campaign name and daily budget) before sending confirm:true. Pausing is always safe. The resulting status is READ BACK from Pinterest before you are told it took.',
+    description: 'Turn a Pinterest campaign, AD GROUP or AD on (ACTIVE) or off (PAUSED) — and, because Pinterest has NO DELETE anywhere in its API, this is also the only way to retire one (ARCHIVED). Pass level:"campaign" + campaignId, level:"adGroup" + adGroupId, or level:"ad" + adId. ACTIVATING STARTS REAL AD SPEND and ARCHIVING is effectively a delete, so both need confirm:true. To ARCHIVE, show the user exactly what goes and get an explicit yes first; to ACTIVATE, follow the user’s preference: if they’ve told you to act on your own, go ahead; otherwise check in first (show the campaign name and daily budget) before sending confirm:true. Pausing stops the spend. The resulting status is READ BACK from Pinterest before you are told it took.',
     inputSchema: {
       adAccountId: z.string().optional().describe('from list_pinterest_ads_campaigns'),
       level: z.enum(['campaign', 'adGroup', 'ad']).optional().describe('what to change — default campaign'),
@@ -25521,7 +25599,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
   }));
   server.registerTool('set_reddit_ads_status', {
     title: 'Activate, pause, archive or delete a Reddit campaign / ad group / ad',
-    description: 'The one switch that arms real money on Reddit. Pass kind ("campaign", "ad_group" or "ad") plus the object id. ACTIVE starts real spend as soon as Reddit approves — follow the user’s preference: if they’ve told you to act on your own, go ahead; otherwise check in first (show exactly what will run and its budget) before sending confirm:true. PAUSED is always safe and never gated. REDDIT HAS NO DELETE OPERATION for these three: removal is a status, and ARCHIVED/DELETED here run the SAME blast-radius gate as delete_reddit_ads_object (call that one instead when you mean to remove something — it is the same code path and its unconfirmed call reports what goes with it). Remember Reddit’s three tiers all have to be ACTIVE for a single impression to serve: activating the campaign alone does nothing if its ad group and ad are still paused. The resulting status is READ BACK from Reddit.',
+    description: 'The one switch that arms real money on Reddit. Pass kind ("campaign", "ad_group" or "ad") plus the object id. ACTIVE starts real spend as soon as Reddit approves — follow the user’s preference: if they’ve told you to act on your own, go ahead; otherwise check in first (show exactly what will run and its budget) before sending confirm:true. PAUSED stops the spend and takes no confirm. REDDIT HAS NO DELETE OPERATION for these three: removal is a status, and ARCHIVED/DELETED here run the SAME blast-radius gate as delete_reddit_ads_object (call that one instead when you mean to remove something — it is the same code path and its unconfirmed call reports what goes with it). Remember Reddit’s three tiers all have to be ACTIVE for a single impression to serve: activating the campaign alone does nothing if its ad group and ad are still paused. The resulting status is READ BACK from Reddit.',
     inputSchema: {
       adAccountId: z.string().optional().describe('a2_...; omit if only one is shared'),
       kind: z.enum(['campaign', 'ad_group', 'ad']).describe('campaign, ad_group or ad: which type the id refers to'),
@@ -26935,7 +27013,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
 
   server.registerTool('create_tiktok_ads_campaign', {
     title: 'Create a TikTok campaign (forced paused)',
-    description: 'Create the top tier of a TikTok ad — the campaign, which fixes the OBJECTIVE everything under it optimises toward. CREATED PAUSED AND THERE IS NO OVERRIDE, and TikTok is the one platform where that is NOT the vendor’s own behaviour: TikTok creates ENABLED by default, so Hermoso forces operation_status DISABLE and overrides a caller who asks for ENABLE. It spends nothing until set_tiktok_ads_status(confirm:true). OBJECTIVES that create cleanly, each proven with a real create: TRAFFIC (the default), REACH, VIDEO_VIEWS, ENGAGEMENT, WEB_CONVERSIONS, LEAD_GENERATION, APP_INSTALL, PRODUCT_SALES, CONVERSIONS. FOR NEW SALES, LEAD OR APP ADS USE create_tiktok_smart_campaign: from January 1, 2027 TikTok accepts those only as Smart+. RF_REACH (Reach & Frequency) also works but ONLY with budgetMode BUDGET_MODE_INFINITE — TikTok’s own words are "The budget type for Reach & Frequency must be unlimited". Five further values sit in TikTok’s schema enum and are REFUSED BY NAME with the reason (CATALOG_SALES is retired, SHOP_PURCHASES needs TikTok Shop on the advertiser, and APP_PROMOTION / RF_ENGAGEMENT / RF_APP_INSTALL are withheld) — the server owns that list, so a refusal names its cause and is TikTok’s restriction rather than a Hermoso fault. budgetMode is BUDGET_MODE_DAY (the default), BUDGET_MODE_TOTAL, BUDGET_MODE_DYNAMIC_DAILY_BUDGET or BUDGET_MODE_INFINITE. A campaign alone can never serve: build an ad group under it, then an ad. The result is READ BACK from TikTok and says so when the read-back could not be run. Before building on an account for the first time, run the ad account health check, which says whether it can run ads (status, payment method, spending limit, rejected ads).',
+    description: 'Create the top tier of a TikTok ad — the campaign, which fixes the OBJECTIVE everything under it optimises toward. CREATED PAUSED AND THERE IS NO OVERRIDE, and TikTok is the one platform where that is NOT the vendor’s own behaviour: TikTok creates ENABLED by default, so Hermoso forces operation_status DISABLE and overrides a caller who asks for ENABLE. It spends nothing until set_tiktok_ads_status(confirm:true). OBJECTIVES that create cleanly, each proven with a real create: TRAFFIC (the default), REACH, VIDEO_VIEWS, ENGAGEMENT, WEB_CONVERSIONS, LEAD_GENERATION, APP_INSTALL, PRODUCT_SALES, CONVERSIONS. FOR NEW SALES, LEAD OR APP ADS USE create_tiktok_smart_campaign: from January 1, 2027 TikTok accepts those only as Smart+ (Search campaigns excepted). RF_REACH (Reach & Frequency) also works but ONLY with budgetMode BUDGET_MODE_INFINITE — TikTok’s own words are "The budget type for Reach & Frequency must be unlimited". Five further values sit in TikTok’s schema enum and are REFUSED BY NAME with the reason (CATALOG_SALES is retired, SHOP_PURCHASES needs TikTok Shop on the advertiser, and APP_PROMOTION / RF_ENGAGEMENT / RF_APP_INSTALL are withheld) — the server owns that list, so a refusal names its cause and is TikTok’s restriction rather than a Hermoso fault. budgetMode is BUDGET_MODE_DAY (the default), BUDGET_MODE_TOTAL, BUDGET_MODE_DYNAMIC_DAILY_BUDGET or BUDGET_MODE_INFINITE. A campaign alone can never serve: build an ad group under it, then an ad. The result is READ BACK from TikTok and says so when the read-back could not be run. Before building on an account for the first time, run the ad account health check, which says whether it can run ads (status, payment method, spending limit, rejected ads).',
     inputSchema: {
       advertiserId: z.string().optional().describe('from list_tiktok_ads_accounts; omit if only one'),
       name: z.string().optional().describe('the campaign name in TikTok Ads Manager; omit to use the ad account naming pattern (get_ad_account_conventions)'),
@@ -29979,7 +30057,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
   }, wrap(async (a) => { const d = await apiPost('/api/linkedin/ads-budget', a); return ok(d.note, d); }));
   server.registerTool('set_linkedin_ads_status', {
     title: 'Activate or pause a LinkedIn campaign group / campaign / ad',
-    description: 'Turn a LinkedIn campaign group, campaign or CREATIVE (the ad itself) on (ACTIVE) or off (PAUSED). Pass level:"campaign" + campaignId, level:"campaignGroup" + campaignGroupId, or level:"creative" + creativeId. All three tiers must be ACTIVE for an ad to serve — activating only the campaign leaves a DRAFT creative sitting there showing nothing. ACTIVATING (status:"ACTIVE") STARTS REAL AD SPEND. Follow the user’s preference: if they’ve told you to act on your own, go ahead; otherwise check in first (show the campaign name and its budget) before sending confirm:true. Pausing is always safe. The resulting status is READ BACK from LinkedIn along with its servingStatuses before you are told it took: LinkedIn defers validation on drafts, so activation is exactly where a hidden problem surfaces, and the note reports what LinkedIn actually says rather than what was requested.',
+    description: 'Turn a LinkedIn campaign group, campaign or CREATIVE (the ad itself) on (ACTIVE) or off (PAUSED). Pass level:"campaign" + campaignId, level:"campaignGroup" + campaignGroupId, or level:"creative" + creativeId. All three tiers must be ACTIVE for an ad to serve — activating only the campaign leaves a DRAFT creative sitting there showing nothing. ACTIVATING (status:"ACTIVE") STARTS REAL AD SPEND. Follow the user’s preference: if they’ve told you to act on your own, go ahead; otherwise check in first (show the campaign name and its budget) before sending confirm:true. Pausing stops the spend. The resulting status is READ BACK from LinkedIn along with its servingStatuses before you are told it took: LinkedIn defers validation on drafts, so activation is exactly where a hidden problem surfaces, and the note reports what LinkedIn actually says rather than what was requested.',
     inputSchema: {
       adAccountId: z.string().optional().describe('from list_linkedin_ads_campaigns'),
       level: z.enum(['campaign', 'campaignGroup', 'creative']).optional().describe('default campaign'),
@@ -30194,7 +30272,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
   }, wrap(async (a) => { const d = await apiPost('/api/linkedin/ads-conversions', a); return ok(d.note, d); }));
   server.registerTool('update_meta_object', {
     title: 'Edit a Meta campaign / ad set / ad',
-    description: 'Update an EXISTING campaign, ad set, or ad — rename, change its daily or lifetime budget, bid strategy, bid or cost cap, minimum ROAS, end time or optimization goal, the CONVERSION EVENT an ad set optimizes for (promotedObject: pixel standard event or custom conversion) and its ATTRIBUTION SETTING (attributionSpec), retarget (ad sets), swap an ad\'s creative (creativeId, or imageHash / videoId from upload_meta_asset), its UTMs (urlTags), its button (cta), link, primary text (message), headline or description (Meta keeps creatives fixed, so a new one is built with everything else kept, including enhancements and the Page/Instagram identity, and the ad points at it; the old one is kept), or change status (PAUSED / ACTIVE / ARCHIVED). Budget and bid fields go on one object per call, creative fields on an ad. Everything changed is read back. Pass objectId (from list_meta_ads) + adAccountId. Setting something ACTIVE can start REAL AD SPEND — follow the user’s preference: if they’ve told you to act on your own, go ahead; otherwise check in first (show what will run and its budget) before sending confirm:true. Pausing and renaming are always safe and always reversible. ARCHIVING IS NOT: Meta treats an archived object as DELETED and refuses to bring it back — every later edit answers "This campaign has been deleted, so you can only edit the name", archiving a campaign takes its ad sets and ads down with it, and the only way back is to duplicate it as a new object. Use PAUSED unless the user has said they are finished with it for good.',
+    description: 'Update an EXISTING campaign, ad set, or ad — rename, change its daily or lifetime budget, bid strategy, bid or cost cap, minimum ROAS, end time or optimization goal, the CONVERSION EVENT an ad set optimizes for (promotedObject: pixel standard event or custom conversion) and its ATTRIBUTION SETTING (attributionSpec), retarget (ad sets), swap an ad\'s creative (creativeId, or imageHash / videoId from upload_meta_asset), its UTMs (urlTags), its button (cta), link, primary text (message), headline or description (Meta keeps creatives fixed, so a new one is built with everything else kept, including enhancements and the Page/Instagram identity, and the ad points at it; the old one is kept), or change status (PAUSED / ACTIVE / ARCHIVED). Budget and bid fields go on one object per call, creative fields on an ad. Everything changed is read back. Pass objectId (from list_meta_ads) + adAccountId. Setting something ACTIVE can start REAL AD SPEND — follow the user’s preference: if they’ve told you to act on your own, go ahead; otherwise check in first (show what will run and its budget) before sending confirm:true. Pausing stops the spend, and pausing and renaming can both be undone. ARCHIVING CANNOT: Meta treats an archived object as DELETED and refuses to bring it back — every later edit answers "This campaign has been deleted, so you can only edit the name", archiving a campaign takes its ad sets and ads down with it, and the only way back is to duplicate it as a new object. Use PAUSED unless the user has said they are finished with it for good.',
     inputSchema: {
       objectId: z.string().describe('the campaign / ad set / ad id (from list_meta_ads)'),
       adAccountId: z.string().describe('ad account id (for auth + scope)'),
@@ -32649,7 +32727,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
 
   server.registerTool('generate_video', {
     title: 'Generate video',
-    description: 'Use this when the user asks for a video clip, b-roll or a shot from a description, or names a video model. For a finished video ad, Reel, TikTok ad or UGC video for their business, use render_ad. A GIF is generate_image format gif. It renders one continuous clip on a real video model and returns its mp4 URL. A clip runs up to the model’s longest listed duration (the longest takes a multi-beat 30s spot in ONE take with native audio), so never assume an 8–10s cap or stitch what fits one clip. NAME A MODEL in `model` to get it: an unnamed render uses a narrower auto-pool. 1–3 min. refImage anchors the first frame; ttsScript adds a voiceover. NO MUSIC UNLESS ASKED: the clip ships with the model’s own sound (a silent model or mute take stays silent); musicMood lays a bed under it, post_edit op music adds one later. refVideo (a clip URL) EDITS that clip instead, keeping its canvas and length. RAW MODEL ACCESS: by default small guards are added (label safety with no reference image, a negative prompt where the model takes one, reference lines) and hex colours become names; ' + RAW_TOOL_NOTE + ' Spends credits. A real person\'s photo needs a paid plan or bought credits.',
+    description: 'Use this when the user asks for a video clip, b-roll or a shot from a description, or names a video model. For a finished video ad, Reel, TikTok ad or UGC video for their business, use render_ad. A GIF is generate_image format gif. It renders one continuous clip on a real video model and returns its mp4 URL. A clip runs up to the model’s longest listed duration (the longest takes a multi-beat 30s spot in ONE take with native audio), so never assume an 8–10s cap or stitch what fits one clip. NAME A MODEL in `model` to get it: an unnamed render uses a narrower auto-pool. 1–3 min. refImage anchors the first frame; ttsScript adds a voiceover. NO MUSIC UNLESS ASKED: the clip ships with the model’s own sound (a silent model or mute take stays silent); musicMood lays a bed under it, post_edit op music adds one later. refVideo (a clip URL) EDITS that clip instead, keeping its canvas and length. RAW MODEL ACCESS: by default small guards are added (label safety with no reference image, a negative prompt where the model takes one, reference lines) and hex colours become names; ' + RAW_TOOL_NOTE + ' An over-long prompt is still trimmed or refused. Spends credits. A real person\'s photo needs a paid plan or bought credits.',
     inputSchema: {
       dryRun: z.boolean().optional().describe('true = render NOTHING and return the credits this exact clip would hold (an estimate; the final charge is its actual cost). Free. Call this to price a clip before running it: without it the call renders and bills.'),
       prompt: z.string().optional().describe('the video prompt / shot description (for a refVideo edit, this is the transformation instruction); optional with `shots`'),
@@ -32659,10 +32737,10 @@ function buildTools(rawServer, opts = {}, sink = null) {
       speak: z.string().optional().describe('A PERSON SAYING THESE EXACT WORDS TO CAMERA — the default for any "make my photo talk" / spokesperson / talk-to-camera ask. Pass with `creator` or a portrait as `refImage`: the video model films them saying it in their own voice, matched to who they are, and the length follows the words (leave durationSeconds out). `prompt` is then the staging (e.g. "natural", "walking in a park"). Real footage, not an animated photo; generate_avatar is the animated-photo look, only when asked for by name'),
       creator: z.string().optional().describe('STAR A SAVED CREATOR in this clip — their id from list_creators, or the name you know them by, or a PRESET AI creator from list_creators presets (exact name or id; free, no generation). Their saved portrait rides first among the references as the on-camera person, with their saved consent, exactly as render_ad casts them; a real person saved from a photo keeps their real face on camera. An unknown name is refused by name, nothing charged.'),
       angles: z.boolean().optional().describe('OFF BY DEFAULT, only when asked: with `creator`, also send their saved extra views (pose plates, up to 2) beside the portrait. A test showed no visible gain, and each view adds ~25 s before the render starts. Skipped when the face library is busy; the render always goes ahead on the portrait.'),
-      refImages: z.array(z.string()).optional().describe('images (paths or URLs) that must all appear, up to `refs.max` (one-image models: the first); with `refs.promptAddressed`, name them Image 1, Image 2… in order. With `refImage` as well, that frame is Image 1 and these follow it: kling-4, kling-4-flash and minimax-h3-max-ref open exactly on the frame and keep the others as references; kling-3 keeps them as subjects; Seedance, Wan 3.0, HappyWan, FLUX 3.1, Magi and Muse take a first frame alone, so the others are left out.'),
+      refImages: z.array(z.string()).optional().describe('reference images (paths or URLs), up to `refs.max` (one-image models: the first); with `refs.promptAddressed`, name them Image 1, Image 2… in order. With `refImage` as well, that frame is Image 1 and these follow it: kling-4, kling-4-flash and minimax-h3-max-ref open exactly on the frame and keep the others as references; kling-3 keeps them as subjects; Seedance, Wan 3.0, HappyWan, FLUX 3.1, Magi and Muse take a first frame alone: these are not used then.'),
       refVideo: z.string().optional().describe("URL of an existing video to EDIT rather than generate from scratch — the clip is transformed per your prompt, keeping the SOURCE clip’s aspect ratio and, on models hermoso_capabilities marks `sourceLength`, its LENGTH (their `durations` are the per-second price ladder; a durationSeconds sent is reported as unused). Trim the source to change the length. Omit `model` for the default editor, or name a model whose videoEdit is true in hermoso_capabilities (a named model that cannot edit is refused, nothing charged); refImage rides along as the look of what the edit adds. With extend:true this is instead the clip to EXTEND. Omit to generate a fresh clip."),
       endImage: z.string().optional().describe('local path or URL of the LAST frame: the clip travels from refImage (required with it) to this image. Only models with endFrame true in hermoso_capabilities take it; any other named model is refused by name, nothing charged.'),
-      loop: z.boolean().optional().describe('true = a seamless loop: its last frame flows back into its first. Only models with loop true in hermoso_capabilities; needs refImage unless it says loopFromText. No endImage.'),
+      loop: z.boolean().optional().describe('true = a seamless loop: its last frame flows back into its first. Only models with loop true in hermoso_capabilities; needs refImage unless it says loopFromText. No endImage. A loop is 2.125, 4.25, 6.375, 8.5 (default), 10.625 or 12.75 seconds: pass one of these in durationSeconds; for another length offer the user the nearest.'),
       shots: z.array(z.object({ prompt: z.string().describe('what happens in this shot'), seconds: z.number().int().min(1).max(15).describe('this shot’s length in whole seconds') })).optional().describe('MULTI-SHOT: one clip cut into these shots, in order; the seconds add up to a length the model renders. Replaces `prompt`. Only models with multiShot true in hermoso_capabilities; a shot prompt over that model’s shotPromptMaxChars (Kling 3.0: 512) is refused free, never cut.'),
       extend: z.boolean().optional().describe('true = EXTEND refVideo by durationSeconds (default 5) with what your prompt says happens next, as ONE clip. By default it CUTS to a NEW SHOT: new angle, same scene, room sound carried, no music at the cut. A named model (any i2v) renders it.'),
       extendMode: z.enum(['cut', 'continue']).optional().describe("with extend: 'continue' = the SAME take past its last frame when asked (continue it, keep going; models in hermoso_capabilities)."),
@@ -34354,7 +34432,7 @@ function memoryNoteVerdict(text) {
   }));
   server.registerTool('set_credit_limit', {
     title: 'Set a credit limit',
-    description: 'Set, change or remove a monthly credit limit on one brand, or on one member of a shared brand (ACCOUNT OWNER ONLY: a brand’s admins and members are refused). When a brand or member would go over its limit this month, paid work there is refused with the numbers and the reset date; free work keeps going and other brands are unaffected. The month is the UTC calendar month. Free.',
+    description: 'Set, change or remove a monthly credit limit on one brand, or on one member of a shared brand (ACCOUNT OWNER ONLY, unless the owner lets a brand’s admins and billing managers with `delegate`). When a brand or member would go over its limit this month, paid work there is refused with the numbers and the reset date; free work keeps going and other brands are unaffected. The month is the UTC calendar month. Free.',
     inputSchema: {
       brand: z.string().optional().describe('the brand id or name (list_brands); omit for the brand this connection acts on'),
       member: z.string().optional().describe('a member’s email (list_team) to limit that person on this brand; omit to limit the whole brand'),
@@ -34605,7 +34683,7 @@ function memoryNoteVerdict(text) {
     const resolvedNote = d.resolved?.note ? ` (${d.resolved.note})` : '';
     const _page = d.facebook?.matched, _byName = _page?.nameOnly && d.facebook.ads?.length ? `These ads are from the Facebook page "${_page.name}", found by name alone. Check it is the company meant; if not, call again with its domain.` : '';
     const platforms = ['facebook', 'google', 'linkedin'];
-    const rows = [], urls = [];
+    const rows = [];
     for (const p of platforms) {
       const pd = d[p]; const ads = (pd && Array.isArray(pd.ads) ? pd.ads : []).slice(0, 8);
       for (const ad of ads) {
@@ -34618,7 +34696,6 @@ function memoryNoteVerdict(text) {
           || (gv && (gv.headline || gv.description)) || '';
         const libraryUrl = ad.url || (ad.ad_archive_id ? 'https://www.facebook.com/ads/library?id=' + ad.ad_archive_id : '');
         rows.push(qp({ platform: p, advertiser: ad.page_name || ad.advertiserName || ad.advertiser || who, body: trunc(body), dates: adRunLine(ad), status: adRunState(ad), media, thumb: img, link: libraryUrl || ad.adUrl || s.link_url || ad.destinationUrl || null }));
-        if (img && /^https?:\/\//.test(img)) urls.push(img);
       }
     }
     if (!rows.length) {
@@ -34629,7 +34706,7 @@ function memoryNoteVerdict(text) {
     }
     if (d.facebook?.noneRunning) _where = `${who} has no ads running ${_everywhere ? 'in any country' : `in ${_there}`} right now. These are the last ones, each with the day it ended where that is known.${_everywhere ? '' : ' To see whether they run in other countries, offer the user a search with country ALL; it is a new lookup.'}`;
     const widget = hostRendersWidgets();
-    const blocks = (await Promise.all([...new Set(urls)].slice(0, 4).map((u) => imageBlock(u).catch(() => null)))).filter(Boolean);
+    const blocks = await captionedPictures(rows, 4);
     const links = widget ? [] : rows.filter(r => r.media).slice(0, 6).map((r, i) => `ad ${i + 1} (${r.platform}): ${r.media}`);
     const cards = adSpyCards(rows);
     const modelRows = widget ? stripAdMedia(rows) : rows;
@@ -34883,9 +34960,8 @@ function memoryNoteVerdict(text) {
     const d = await apiSSE('/api/explore/chat', { messages: [{ role: 'user', content: query }], brand: brandObj });
     const res = d.results || [];
     const imgUrl = (r) => { const a = r?.ad?.snapshot || {}; return r?.image || r?.thumb || r?.cover || r?.tiktok?.cover || r?.social?.image || a.images?.[0]?.resized_image_url || a.videos?.[0]?.video_preview_image_url || a.cards?.[0]?.resized_image_url || r?.ad?.imageUrl || r?.ad?.cover || null; };
-    const urls = [...new Set(res.map(imgUrl).filter((u) => typeof u === 'string' && /^https?:\/\//.test(u)))].slice(0, 4);
     const widget = hostRendersWidgets();
-    const blocks = (await Promise.all(urls.map((u) => imageBlock(u).catch(() => null)))).filter(Boolean);
+    const blocks = await captionedPictures(res.map((r) => ({ thumb: imgUrl(r), advertiser: r?.advertiser || r?.ad?.page_name || r?.ad?.advertiserName || r?.ad?.advertiser || r?.author || r?.tiktok?.author || '' })), 4);
     const links = widget ? [] : res.slice(0, 6).map((r, i) => { const u = r?.media || r?.video || r?.ad?.adUrl || r?.ad?.snapshot?.link_url || imgUrl(r) || r?.link; return u ? `ad ${i + 1}: ${u}` : null; }).filter(Boolean);
     const found = res.map((r) => {
       const sn = r?.ad?.snapshot || {};
@@ -34922,8 +34998,7 @@ function memoryNoteVerdict(text) {
   const adsOut = async (label, total, items, note = '', platform = '', extra = null) => {
     const widget = hostRendersWidgets();
     const cards = adSpyCards(platform ? items.map((x) => (x && !x.platform ? { ...x, platform } : x)) : items);
-    const blocks = [];
-    for (const [r, blk] of await Promise.all(pictureRows(items).map(async (r) => [r, await imageBlock(r.url).catch(() => null)]))) if (blk) blocks.push({ type: 'text', text: r.caption }, blk);
+    const blocks = await captionedPictures(items);
     const links = widget ? [] : items.slice(0, 6).map((x, i) => (x && (x.media || x.image || x.cover)) ? `ad ${i + 1}: ${x.media || x.image || x.cover}` : null).filter(Boolean);
     const guide = typeof extra?.guide === 'string' ? extra.guide : items.length ? '' : '\n\nNo advertiser matched that name. Product LINES are usually advertised by their PARENT brand\u2019s page \u2014 resolve the parent company first (the product\u2019s website footer, or your web search) and retry with that companyName; also try `query` (keyword search across ALL advertisers\u2019 ad copy) and status \u201cALL\u201d (includes past ads). Never conclude a brand runs no ads from a single name miss.';
     const rows = widget ? stripAdMedia(items) : items;
@@ -36170,6 +36245,28 @@ function memoryNoteVerdict(text) {
     const images = (d?.images || []).map((u) => abs(u));
     return ok(String(d?.summary || `Cut into ${images.length} tiles:\n${images.map((u, i) => `  ${i + 1}. ${u}`).join('\n')}`), { images, tiles: (d?.tiles || []).map((t) => ({ ...t, url: abs(t.url) })), cols: d?.cols, rows: d?.rows });
   }));
+  server.registerTool('make_room_tour', {
+    title: 'Room tour from photos',
+    description: "A ROOM TOUR VIDEO from 2-9 PHOTOS of a place (a home for sale or rent, a hotel, a shop, a studio, a venue): one unbroken silent shot that strolls round each room, sprints out in a blur and brakes in the next, about 3 seconds a photo. Send the photos in the order a person would walk; the rooms stay as photographed. dryRun:true = the price, nothing made. A selling video with a voice is render_ad.",
+    inputSchema: {
+      photos: z.array(z.string()).describe('2-9 photos in walking order: https / upload_file URLs, Library ids (L0…), or local paths on the CLI'),
+      rooms: z.array(z.string()).optional().describe('room names in the same order; read from the photos when omitted'),
+      describe: z.string().optional().describe('anything else to ask of the film, in plain words'),
+      aspectRatio: z.enum(['16:9', '9:16', '1:1']).optional().describe('default 16:9, or 9:16 when most photos are upright'),
+      resolution: z.enum(['1080p', '720p']).optional(),
+      dryRun: z.boolean().optional().describe('price only'),
+    },
+    outputSchema: { ...JOB_OUT, rooms: z.array(z.string()).optional() },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+  }, wrap(async (a) => {
+    const photos = []; for (const p of a.photos || []) photos.push(await mediaRef(p, 'image'));
+    const _in = { photos, ...(a.rooms ? { rooms: a.rooms } : {}), ...(a.describe ? { describe: a.describe } : {}), ...(a.aspectRatio ? { aspectRatio: a.aspectRatio } : {}), ...(a.resolution ? { resolution: a.resolution } : {}) };
+    if (a.dryRun) return ok(quoteText(await quoteJob('roomtour', _in), `that room tour of ${photos.length} photos`), {});
+    const r = await renderJob('roomtour', _in, 'MCP room tour');
+    if (r.stillRendering) return okVideo('', r);
+    const d = r?.raw || {};
+    return okVideo(`Room tour (${(d.rooms || []).join(', ') || `${photos.length} photos`}, ${d.aspectRatio || '16:9'}, ${d.seconds || photos.length * 3} s, silent): ${r.url}  [job ${r.jobId}]`, { ...r, rooms: d.rooms });
+  }));
   server.registerTool('product_move', {
     title: 'Six-second product move',
     description: "A 6-SECOND SILENT 1080p PRODUCT CLIP from ONE product photo: the product is first set on a clean seamless background in a colour taken from the product itself (centred, about two thirds of the frame, one soft shadow), then one MOVE is filmed from that frame. Moves by name: label-trace, crane-reveal, floating-roll, detail-scan, half-turn, impact, light-sweep, liquid-wrap, macro-glide, paint-wave, product-spin, pull-back, push-in, shadow-motion, sunrise-pass, texture-track, topdown-dive, whip-pan. Or describe your own move in `describe` (with no `move`); with a named move, `describe` adds to it. Default 3:4; square 1:1, landscape 16:9, Reel/Story 9:16. No people, hands, words or music are added. Two paid steps (the start frame, then the clip); dryRun:true = the price of both, nothing made. For a longer cut-together product film use product_sizzle.",
@@ -36811,7 +36908,7 @@ function memoryNoteVerdict(text) {
   }));
   server.registerTool('cut_out_background', {
     title: 'Remove the background from a picture',
-    description: "Cut the subject out of an existing PICTURE: a transparent PNG of the same picture, nothing re-drawn (generate_image background:'transparent' paints a new one). `subject` names WHAT to lift out of a busy picture ('the red can', or up to 6 things, one cut-out each): only those come out, and anything covering them (a hand holding a can) is removed and the hidden part restored. `placement` 'original' (default) keeps each at its place on the full canvas, for putting back; 'centered' centres it with even margins, for a catalogue or a sticker. dryRun returns this picture's price. Lands in the Library.",
+    description: "Cut the subject out of an existing PICTURE: a transparent PNG (generate_image background:'transparent' paints a new picture). Without `subject` nothing is re-drawn. `subject` names WHAT to lift out of a busy picture ('the red can', or up to 6 things, one cut-out each): only those come out, and anything covering them (a hand holding a can) is removed and the hidden part restored. `placement` 'original' (default) keeps each at its place on the full canvas, for putting back; 'centered' centres it with even margins, for a catalogue or a sticker. dryRun returns this picture's price. Lands in the Library.",
     inputSchema: {
       image: z.string().describe(IMG_IN),
       subject: z.union([z.string(), z.array(z.string()).min(1).max(6)]).optional().describe("what to cut out, in words ('the drink can'), or a list (one cut-out each); leave out to remove the whole background"),

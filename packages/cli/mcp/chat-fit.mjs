@@ -316,10 +316,10 @@ export function answerSeen(before, after, host) {
     if (!after || after.isError || before?.isError) return null;
     const textOf = (r) => (Array.isArray(r?.content) ? r.content : []).filter((b) => b?.type === 'text').map((b) => String(b.text || '')).join('\n');
     const src = before?.structuredContent || leadingJson(textOf(before))?.value, lists = [];
-    const look = (v, deep) => { if (Array.isArray(v)) { if (v.length > 2 && v.slice(0, 5).every(isObj)) lists.push(v); return; } if (isObj(v) && deep) for (const [k, x] of Object.entries(v)) if (k !== 'hermosoCards') look(x, deep - 1); };
+    const look = (v, deep) => { if (Array.isArray(v)) { if (v.length > 2 && v.slice(0, 5).every(isObj)) lists.push(v); return; } if (isObj(v) && deep) for (const [k, x] of Object.entries(v)) if (!(k === 'hermosoCards' || k === 'recentCalls' || (k === 'sections' && isObj(x)))) look(x, deep - 1); };
     look(src, 3); if (!lists.length) return null;
     const flat = (s) => String(s).replace(/\s+/g, ' ').trim().toLowerCase();
-    const facts = (v, out, deep) => { for (const x of Object.values(v)) { if (typeof x === 'string' && flat(x).length > 3) out.add(flat(x).slice(0, 24)); else if (typeof x === 'number' && Math.abs(x) >= 100) out.add(String(x)); else if (isObj(x) && deep) facts(x, out, deep - 1); } return out; };
+    const facts = (v, out, deep) => { for (const x of Object.values(v)) { if (typeof x === 'string' && flat(x).length > 3) { const w = flat(x); if (/^\d{4}-\d\d-\d\dt\d\d:/.test(w)) continue; out.add(w.slice(0, 24)); if (w.length > 24) out.add(w.slice(-24)); } else if (typeof x === 'number' && Math.abs(x) >= 100) out.add(String(x)); else if (isObj(x) && deep) facts(x, out, deep - 1); } return out; };
     const said = flat(textOf(after) + (host === 'claude' || !after.structuredContent ? '' : JSON.stringify(after.structuredContent))), bare = said.replace(/(\d),(?=\d{3})/g, '$1');
     let judged = false;
     for (const list of lists) {

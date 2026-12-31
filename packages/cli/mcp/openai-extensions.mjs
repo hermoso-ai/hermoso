@@ -715,6 +715,12 @@ const APP_SCRIPT = String.raw`<script>
     if (state.view === 'calendar' && calHas()) syncCalContext();
   }
 
+  var APP_TAB = { library: 'library', results: 'library', jobs: 'library', calendar: 'schedule', create: 'create', concepts: 'create', setup: 'brand' }, openTab = null;
+  function openInApp(){
+    var t = APP_TAB[state.view] || ''; if (t === openTab) return;
+    try { var o = window.openai; if (o && typeof o.setOpenInAppUrl === 'function') { o.setOpenInAppUrl({ href: 'https://app.hermoso.ai/' + (t ? '?tab=' + t : '') }); openTab = t; } } catch (e) {}
+  }
+
   function load(sections, extra){
     if (state.busy) return Promise.resolve();
     state.busy = true; $('refresh').disabled = true;
@@ -785,13 +791,18 @@ const APP_SCRIPT = String.raw`<script>
     var seen = {}; var items = pool.filter(function(a){ if (!a.url || seen[a.url] || state.selected.indexOf(a.url) < 0) return false; seen[a.url] = 1; return true; });
     if (!canContext()) return Promise.resolve();
     state.noticesSaid = startedNoticesKey();
-    var content = items.map(assetBlock).concat(state.dashNote ? [{ type: 'text', text: state.dashNote }] : [], state.started.map(function(s){ var nt = joinNotices(s.notices, noticesFor(s.jobId)); return { type: 'text', text: 'From the Hermoso app the user confirmed and started a render of ' + s.label + ' (job ' + s.jobId + '). It shows in the app; do not start it again.' + (nt.length ? ' The app shows the user this note about it: ' + nt.join(' ') : '') }; }));
-    return rpc('ui/update-model-context', { content: content, structuredContent: { selected: items.map(function(a){ return a.url; }), renders: state.started.map(function(s){ return s.jobId; }) } }).catch(function(){});
+    var content = items.map(assetBlock).concat(state.dashNote ? [{ type: 'text', text: state.dashNote, _meta: { 'openai/title': state.dashTitle || 'Hermoso' } }] : [], state.started.map(function(s){ var nt = joinNotices(s.notices, noticesFor(s.jobId)); return { type: 'text', text: 'From the Hermoso app the user confirmed and started a render of ' + s.label + ' (job ' + s.jobId + '). It shows in the app; do not start it again.' + (nt.length ? ' The app shows the user this note about it: ' + nt.join(' ') : '') }; }));
+    return rpc('ui/update-model-context', { content: content, structuredContent: { selected: items.map(function(a){ return a.url; }), renders: state.started.map(function(s){ return s.jobId; }) } }).then(function(){ return true; }, function(){ return false; });
   }
   function toggleSelect(url){
     var i = state.selected.indexOf(url);
     if (i >= 0) state.selected.splice(i, 1); else state.selected.push(url);
-    syncContext(); render();
+    render(); toast(i >= 0 ? 'Removed from this chat' : 'Added to this chat');
+    Promise.resolve(syncContext()).then(function(ok){
+      if (ok !== false) return;
+      var j = state.selected.indexOf(url); if (i < 0 && j >= 0) state.selected.splice(j, 1); else if (i >= 0 && j < 0) state.selected.push(url);
+      render(); toast(i < 0 ? 'Could not add it to this chat' : 'Could not remove it from this chat');
+    });
   }
   function sendMessage(content, okText){
     if (state.caps && state.caps.message) {
@@ -885,7 +896,7 @@ const APP_SCRIPT = String.raw`<script>
     return '<div class="detail"><div class="media">'
       + (f.kind === 'video' && f.playable ? '<video controls playsinline preload="metadata" src="' + esc(f.url) + '"' + (f.thumb ? ' poster="' + esc(f.thumb) + '"' : '') + '></video>' : (f.thumb ? '<img alt="" src="' + esc(f.thumb) + '">' : ''))
       + '</div><div class="meta">' + esc([f.label, f.model, f.age].filter(Boolean).join(' · ')) + '</div><div class="row">'
-      + (canContext() ? '<button class="btn primary" data-act="sel">' + (sel ? 'Remove from chat' : 'Add to chat') + '</button>' : '')
+      + (canContext() ? '<button class="btn' + (sel ? '' : ' primary') + '" data-act="sel" aria-pressed="' + sel + '">' + (sel ? '&#10003; In this chat. Remove' : 'Add to chat') + '</button>' : '')
       + '<button class="btn" data-act="sched-open">Schedule</button>'
       + (state.caps && state.caps.message ? '<button class="btn" data-act="post-focus">Ask Hermoso to post it</button>' : '')
       + (state.caps && state.caps.openLinks ? '<button class="btn" data-act="open-focus">Open file</button>' : '')
@@ -1435,6 +1446,7 @@ const APP_SCRIPT = String.raw`<script>
     var span = state.cal.mode === 'month' ? 'in ' + when(calAnchor(), { month: 'long', year: 'numeric' }) : 'the week of ' + when(calDays()[0], { month: 'long', day: 'numeric' });
     sendMessage([{ type: 'text', text: 'Help me schedule a post' + ch + ' for ' + span + '.' }]);
   }
+  function dayName(t){ return new Date(t).toLocaleDateString(state.host.locale || undefined, { month: 'short', day: 'numeric' }); }
   function syncCalContext(){
     if (state.view !== 'calendar' || !calHas() || state.cal.loading) return;
     if (!state.cal.touched && state.caps && state.caps.experimental && state.caps.experimental['openai/modelContext']) return;
@@ -1443,6 +1455,7 @@ const APP_SCRIPT = String.raw`<script>
     var bad = ps.filter(function(p){ return p.state === 'failed' || p.state === 'partial'; }).slice(0, 5).map(function(p){ var f = (p.chans || []).filter(function(h){ return h.ok === false; }).map(function(h){ return h.label; }).join(', '); return p.id + ' (' + p.at + (f ? ', ' + f : '') + ')'; });
     state.dashNote = 'The calendar in the app shows ' + new Date(sp.from).toISOString() + ' to ' + new Date(sp.to).toISOString() + (state.cal.ch ? ', ' + state.cal.ch + ' only' : '') + ': '
       + (ps.length ? Object.keys(n).map(function(k){ return n[k] + ' ' + k; }).join(', ') : unread ? 'no posts could be read' : 'no posts') + '.' + (unread ? ' Some posts in these dates could not be read, so do not say that nothing is there.' : '') + (bad.length ? ' Not fully published: ' + bad.join('; ') + '.' : '');
+    state.dashTitle = 'Calendar, ' + dayName(sp.from) + ' to ' + dayName(sp.to);
     syncContext();
   }
 
@@ -1601,7 +1614,7 @@ const APP_SCRIPT = String.raw`<script>
     }
     if (t && (t.top || []).length) parts.push('Top ads by cost per result: ' + t.top.map(function(a){ return a.name + ' (' + a.label + ', ' + a.cpr + ' ' + a.currency + ')'; }).join('; ') + '.');
     if (t && (t.bottom || []).length) parts.push('Bottom ads: ' + t.bottom.map(function(a){ return a.name + ' (' + a.label + ', ' + (a.cpr == null ? 'no results on ' + a.spend + ' ' + a.currency : a.cpr + ' ' + a.currency) + ')'; }).join('; ') + '.');
-    state.dashNote = parts.join(' ');
+    state.dashNote = parts.join(' '); state.dashTitle = 'Ads, last ' + state.ads.days + ' days';
     syncContext();
   }
 
@@ -1819,7 +1832,7 @@ const APP_SCRIPT = String.raw`<script>
   }
 
   function render(){
-    header();
+    header(); openInApp();
     var main = $('main');
     var keepComposer = state.view === 'home' && $('composer') ? $('composer').value : null;
     var act = document.activeElement; var keepId = act && act.id && act !== document.body ? act.id : null; var caret = null;
@@ -2043,7 +2056,7 @@ export const neutralNote = (t, max = 240) => {
 };
 
 export const PANEL_HIDDEN_JOB_TYPES = Object.freeze(['ytextras', 'seorecheck', 'wahealth', 'dbretention', 'heavyusage', 'storagemeter', 'warecretention', 'zrpurge', 'landretry', 'filmsettle', 'ledgerrepair', 'convwatch', 'posttrack', 'blogsyndicate', 'postfailmail', 'branddraftrepair', 'cctrack', 'ccpayout', 'ccnotify', 'shopifykeepalive', 'shopredact', 'latelanding', 'storysweep', 'ttpublicurl', 'whatsappcoexsync', 'purge', 'agentidle', 'welcomewait', 'agentsetupmail', 'uploadretention', 'postedmediaretention', 'storagesweep', 'miniappretention', 'connectordrift', 'modelwatch', 'specwatch', 'faceassetsweep', 'searchvis', 'mcpcanary', 'welcomeads', 'lifecycleedu', 'connhealth', 'chargednothing', 'badoutcome', 'reviewask', 'emailfeedback', 'weeklyposts', 'chatgptweekly', 'winback', 'commentpoll', 'agentwatch', 'mcpidle', 'phonemeter', 'journeywatch', 'journeysynth', 'freetrialmail', 'nntmail']);
-export const RENDER_JOB_TYPES = Object.freeze(['image', 'video', 'avatar', 'twin', 'stitch', 'slideshow', 'videoedit', 'reframe', 'upscale', 'fpsboost', 'videosfx', 'videobg', 'angles', 'dub', 'lineswap', 'voiceswap', 'motion', 'multiply', 'motionmoving', 'clipper', 'subtitles', 'explainer', 'thumbnail', 'clonestatic', 'singingad', 'templatead', 'videofinish', 'fixbeat', 'hypermotion', 'postedit', 'repurpose', 'repurposeimage', 'draftfinish', 'insertscene', 'reangle', 'reanglefinal', 'reanglestill', 'layerize', 'productmove', 'faceswapvideo', 'track', 'hidefaces', 'hidephoto', 'model3d', 'latelanding', 'watch', 'aisearch', 'postrefill', 'weekplan']);
+export const RENDER_JOB_TYPES = Object.freeze(['image', 'video', 'avatar', 'twin', 'stitch', 'slideshow', 'videoedit', 'reframe', 'upscale', 'fpsboost', 'videosfx', 'videobg', 'angles', 'dub', 'lineswap', 'voiceswap', 'motion', 'multiply', 'motionmoving', 'clipper', 'subtitles', 'explainer', 'thumbnail', 'clonestatic', 'singingad', 'templatead', 'videofinish', 'fixbeat', 'hypermotion', 'postedit', 'repurpose', 'repurposeimage', 'draftfinish', 'insertscene', 'reangle', 'reanglefinal', 'reanglestill', 'layerize', 'productmove', 'roomtour', 'faceswapvideo', 'track', 'hidefaces', 'hidephoto', 'model3d', 'latelanding', 'watch', 'aisearch', 'postrefill', 'weekplan']);
 export const isRenderJob = (j) => !!j && (typeof j.render === 'boolean' ? j.render : RENDER_JOB_TYPES.includes(j.type));
 export const liveRenderCount = (jobs) => (Array.isArray(jobs) ? jobs.filter((j) => isRenderJob(j) && (j.status === 'queued' || j.status === 'running')).length : 0);
 const ageText = (h) => (h == null || !Number.isFinite(+h) ? '' : +h < 1 ? 'just now' : +h < 48 ? `${Math.round(+h)}h ago` : `${Math.round(+h / 24)}d ago`);
@@ -2904,7 +2917,7 @@ export function registerLibraryApp(server, deps) {
   if (deps?.renderCard) {
     const { uri, mime, html } = deps.renderCard, rmeta = libraryResourceMeta((d, o) => resourceMeta('The ad, image or video being made in this chat: its progress, then the finished result, which plays here.', o), origins, host);
     delete rmeta['openai/ui'];
-    rmeta.ui = { ...rmeta.ui, prefersBorder: false }; rmeta['openai/widgetPrefersBorder'] = false;
+    rmeta.ui = { ...rmeta.ui, prefersBorder: false }; rmeta['openai/widgetPrefersBorder'] = false; if (rmeta.ui?.csp) rmeta.ui = { ...rmeta.ui, csp: { ...rmeta.ui.csp, connectDomains: ['https://assets.hermoso.ai'] } };
     const read = async (u) => { try { deps.renderCard.loaded?.(); } catch {} return { contents: [{ uri: String(u || uri), mimeType: mime, text: html, _meta: rmeta }] }; };
     server.registerResource('hermoso-render-card', uri, { description: rmeta['openai/widgetDescription'], mimeType: mime, _meta: rmeta }, read);
     server.registerResource('hermoso-render-card-any-hash', new ResourceTemplate('ui://hermoso/render-{hash}.html', { list: undefined }), { mimeType: mime, _meta: rmeta }, read);

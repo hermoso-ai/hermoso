@@ -6,7 +6,7 @@ description: >-
   rules. Use when the user says "run a Google ad", "build a Search campaign", "find keywords for this", "pause that
   campaign", "how are my Google ads doing". NOT for: ads in the Google Ad Library (competitor research).
 argument-hint: "[what to advertise, the daily budget and location, or which campaign to read or change]"
-allowed-tools: Bash(hermoso *) Bash(npx -y hermoso@0.1.781 *)
+allowed-tools: Bash(hermoso *) Bash(npx -y hermoso@0.1.782 *)
 ---
 
 # Hermoso: Google Ads
@@ -16,8 +16,8 @@ The thing that most often goes wrong is a campaign with nothing to serve: Google
 together, and conversion bidding and Performance Max need a conversion action first.
 
 ## Setup (once)
-- Install the CLI once: `npm install -g hermoso@0.1.781`, then run every command as `hermoso …`, as written below. If you cannot install packages, run each one as `npx -y hermoso@0.1.781 …` instead (always with the version), but know that npx asks the npm registry on every single call, so an agent making many calls can be rate-limited by npm (an HTTP 429 from npm, before Hermoso is ever reached). No MCP server is needed.
-- Sign in once: `npx -y hermoso@0.1.781 auth login` (opens a browser; nothing to paste). On a machine with no browser (a server, chatted over Telegram, Discord or WhatsApp): run `npx -y hermoso@0.1.781 auth login --device --no-wait`, send the user the link and short code it prints, and once they approve run `npx -y hermoso@0.1.781 auth login --device --resume`. No key needed. Only if nobody can open a link: the user creates a key at app.hermoso.ai under **API, MCP & CLI** and either sets it as the `HERMOSO_TOKEN` environment variable (nothing is stored) or pipes it to `npx -y hermoso@0.1.781 auth login --token -` (it reads the key from stdin, or asks for it without showing it). Never put the key itself on the command line, where it stays in shell history. No account yet? The user signs up at app.hermoso.ai (free to start). Never create an account, choose a plan or pay on the user's behalf unless they explicitly ask you to and approve the plan and its price.
+- Install the CLI once: `npm install -g hermoso@0.1.782`, then run every command as `hermoso …`, as written below. If you cannot install packages, run each one as `npx -y hermoso@0.1.782 …` instead (always with the version), but know that npx asks the npm registry on every single call, so an agent making many calls can be rate-limited by npm (an HTTP 429 from npm, before Hermoso is ever reached). No MCP server is needed.
+- Sign in once: `npx -y hermoso@0.1.782 auth login` (opens a browser; nothing to paste). On a machine with no browser (a server, chatted over Telegram, Discord or WhatsApp): run `npx -y hermoso@0.1.782 auth login --device --no-wait`, send the user the link and short code it prints, and once they approve run `npx -y hermoso@0.1.782 auth login --device --resume`. No key needed. Only if nobody can open a link: the user creates a key at app.hermoso.ai under **API, MCP & CLI** and either sets it as the `HERMOSO_TOKEN` environment variable (nothing is stored) or pipes it to `npx -y hermoso@0.1.782 auth login --token -` (it reads the key from stdin, or asks for it without showing it). Never put the key itself on the command line, where it stays in shell history. No account yet? The user signs up at app.hermoso.ai (free to start). Never create an account, choose a plan or pay on the user's behalf unless they explicitly ask you to and approve the plan and its price.
 - Every tool is reachable, including the ones this file does not name: `hermoso tools --search <what you want>` finds the tool, `hermoso tools <name>` prints its arguments, `hermoso call <name> --json '{...}'` runs it. A tool you cannot see is still callable, so a name you do not recognise never means a missing feature.
 - Every tool named below runs as `hermoso call <name> --json '{...}'`, for example `hermoso call list_connectors --json '{}'`. `hermoso tools <name>` prints a tool's arguments before you call it.
 
@@ -83,6 +83,8 @@ schedule: stop and report what is waiting for a yes.
   `set_google_ads_schedule_and_bids`, `set_google_ads_audiences`, `manage_google_ads_audience`.
 - Keywords: `add_google_ads_keywords` (set `negative:true` to block a term, which never needs confirmation),
   `update_google_ads_keyword`, `manage_google_ads_negative_list`, `manage_google_ads_campaign_negatives`.
+- Brands: `manage_google_ads_brand_lists` keeps campaigns off searches for chosen brands, or only on them.
+- One ad, different words per campaign: `manage_google_ads_customizers`; the ad writes `{CUSTOMIZER.Name:default}`.
 - Ads and assets: `update_google_ads_ad`, `add_google_ads_assets` (sitelinks, callouts, promotions and more),
   `manage_google_ads_assets`, `duplicate_google_ads_campaign`.
 - Tracking and goals: `set_google_ads_tracking`, `set_google_ads_conversion_goals`, `send_google_ads_conversions`
@@ -139,4 +141,4 @@ the original campaign), `manage_google_ads_value_rules` (some customers are wort
 (ignore a tracking outage), `manage_google_ads_seasonality`, `manage_google_ads_labels`,
 `manage_google_ads_shared_budgets`, `google_ads_customer_lists` and `upload_google_ads_customer_list` (audiences from
 customer data), `google_ads_billing`, `manage_google_ads_user_access`, `manage_google_ads_manager_links`,
-`set_google_ads_asset_automation`, `list_merchant_products` (Shopping feed), `search_google_ads` (competitor ads).
+`set_google_ads_asset_automation` (also AI Max on or off, and the words and claims Google's AI must not write), `list_merchant_products` (Shopping feed), `search_google_ads` (competitor ads).

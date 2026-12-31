@@ -149,7 +149,8 @@ export function renderList(plan, ratios) {
   const out = [];
   for (const p of Array.isArray(plan) ? plan : []) {
     for (const v of Array.isArray(p?.variants) ? p.variants : []) {
-      for (const r of normalizeRatios(ratios)) out.push({ product: p.product, image: p.image || '', variant: v, aspectRatio: r });
+      const own = Array.isArray(v?.ratios) && v.ratios.length ? v.ratios : null;
+      for (const r of normalizeRatios(ratios)) if (!own || own.includes(r)) out.push({ product: p.product, image: p.image || '', variant: v, aspectRatio: r });
     }
   }
   return out;
@@ -166,9 +167,11 @@ export function planFromItems(items) {
     const key = `${it.product}\u0000${it.image || ''}`;
     if (!byProduct.has(key)) byProduct.set(key, { product: it.product, image: it.image || '', variants: [] });
     const p = byProduct.get(key);
-    if (!p.variants.includes(it.variant)) p.variants.push(it.variant);
+    const seen = p.variants.find((x) => x.of === it.variant);
+    if (seen) { if (it.aspectRatio && !seen.ratios.includes(it.aspectRatio)) seen.ratios.push(it.aspectRatio); }
+    else p.variants.push({ of: it.variant, ratios: it.aspectRatio ? [it.aspectRatio] : [] });
   }
-  return [...byProduct.values()];
+  return [...byProduct.values()].map((p) => ({ ...p, variants: p.variants.map(({ of, ratios }) => ({ ...of, ...(ratios.length ? { ratios } : {}) })) }));
 }
 
 export function perAdCredits(status, model = '') {

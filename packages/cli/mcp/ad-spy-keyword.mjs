@@ -42,7 +42,7 @@ export function pictureRows(items, max = 3) {
   const out = [];
   (Array.isArray(items) ? items : []).forEach((x, i) => {
     const u = x && (x.thumb || x.image || x.cover || x.media);
-    if (typeof u === 'string' && /^https?:\/\//.test(u) && !/\.(mp4|webm|mov)([?#]|$)/i.test(u) && out.length < max) out.push({ i, url: u, caption: `Picture below = ad ${i + 1} in the list${(x.page_name || x.advertiser || x.author) ? ` (advertiser: ${x.page_name || x.advertiser || x.author})` : ''}` });
+    if (typeof u === 'string' && /^https?:\/\//.test(u) && !/\.(mp4|webm|mov)([?#]|$)/i.test(u) && out.length < max && !out.some((o) => o.url === u)) out.push({ i, url: u, caption: `${(x.page_name || x.advertiser || x.author) ? `${x.page_name || x.advertiser || x.author}, ad` : 'Ad'} ${i + 1}` });
   });
   return out;
 }
