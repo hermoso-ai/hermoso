@@ -13,6 +13,8 @@ const LEAD = Object.freeze({
 const ERR_KEY = 'hermoso.ai/error', HINTS_KEY = 'hermoso.ai/hints';
 const PLAN_CODES = new Set(['posting_limit', 'autopilot_paid_only', 'model_paid_only']);
 const CONNECT_REMEDIES = new Set(['connect_instagram_via_meta', 'connect_instagram_to_page', 'reconnect_meta_choose_business', 'tick_ad_account']);
+const NOT_SHARED_RE = /^(?:Error:\s*)?No [A-Za-z][\w ]{2,40} (?:is|are) shared with this (?:profile|brand) yet\b/;
+const PAGE_NO_IG_RE = /^(?:Error:\s*)?(?:The Page [“"].{1,200}?[”"]|That Page) has no linked Instagram business account\b/;
 
 export function answerStateOf(result) {
   if (!result || typeof result !== 'object' || result.isError !== true) return null;
@@ -27,6 +29,7 @@ export function answerStateOf(result) {
   if (status === 401 && meta.connector) return 'needs_connection';
   const rcode = String((meta.remedy && meta.remedy.code) || meta.code || '');
   if (CONNECT_REMEDIES.has(rcode)) return 'needs_connection';
+  if ((status === 400 || status === 403) && (NOT_SHARED_RE.test(text) || PAGE_NO_IG_RE.test(text))) return 'needs_connection';
   if (/^choose_[a-z_]+$/.test(rcode) && Array.isArray(meta.remedy?.choices) && meta.remedy.choices.length) return 'needs_choice';
   if (PLAN_CODES.has(code)) return 'needs_plan';
   if ((status === 402 || status === 403 || status === 413) && /\bpaid plan\b|\bFree plan\b|\bupgrade\b/i.test(text) && !/\bnot enough credits\b|\bout of credits\b/i.test(text)) return 'needs_plan';

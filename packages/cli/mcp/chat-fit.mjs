@@ -101,7 +101,7 @@ export function schedLine(g, step, tz) {
   const r = g[0], w = localWhen(r.at, tz), res = g.flatMap((x) => (Array.isArray(x.results) ? x.results.filter(isObj) : [])), chs = [...new Set(g.flatMap((x) => [...(Array.isArray(x.channels) ? x.channels : []), ...res.map((y) => y.channel)]).filter(Boolean))];
   const where = chs.map((c) => { const a = isObj(r.accounts) ? r.accounts[c] : null, who = Array.isArray(a) ? a.map((x) => cut(x, 30)).join(' + ') : a === 'all' ? 'all accounts' : typeof a === 'string' ? cut(a, 30) : '', o = res.find((x) => x.channel === c);
     return `${c}${who ? ` ${who}` : ''}${o ? (o.ok ? `: posted${step.links && o.url ? ` ${o.url}` : ''}` : o.held === true ? ': held, queued as its own post' : ': failed') : ''}`; }).join(', ') || 'no channel';
-  const held = r.planHold || r.postingHeld || (Array.isArray(r.waitingForReconnect) && r.waitingForReconnect.length), state = held ? 'on hold' : STATE[r.status] || (r.status === 'error' && !res.length ? 'failed' : '');
+  const held = r.planHold || r.postingHeld || (Array.isArray(r.waitingForReconnect) && r.waitingForReconnect.length), state = held ? 'on hold' : STATE[r.status] || (r.status === 'error' && !res.length ? 'failed' : r.youtubeDay ? 'YouTube may go out late' : '');
   const title = r.xArticle?.title, msg = String(r.message || '').replace(/\s+/g, ' ').trim(), words = title ? `X Article "${cut(title, step.words)}"` : msg ? `"${cut(msg, step.words)}"` : '';
   return `• ${[w ? w.time : 'no time', state, where, words].filter(Boolean).join(' · ')} (${r.id})`;
 }

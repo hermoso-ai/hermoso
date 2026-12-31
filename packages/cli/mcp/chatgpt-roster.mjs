@@ -46,6 +46,7 @@ export const CHATGPT_ROSTER_LEFT_OUT = Object.freeze([
   'chargebee',
   'devto',
   'hashnode',
+  'heygen',
   'highlevel',
   'kit',
   'line',

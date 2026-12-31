@@ -74,7 +74,7 @@ function headers(extra = {}) {
   return h;
 }
 
-export const CLI_PKG = 'hermoso@0.1.782';
+export const CLI_PKG = 'hermoso@0.1.783';
 export const SIGN_IN_HINT = `Not signed in. Run \`npx -y ${CLI_PKG} auth login\` (it opens a browser; on a machine with none, add --device for a link and a code), or set HERMOSO_TOKEN to an agent key (hmk_…) created at app.hermoso.ai on the API, MCP & CLI tab, under Terminal & API keys.`;
 export const signedOut = () => !mcpCtx.getStore() && !TOKEN && !/^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:|\/|$)/.test(API_BASE);
 export function signInMessage(status, body, msg, isSignedOut = signedOut()) {
@@ -347,12 +347,34 @@ export async function connectedProviders() {
   } catch { return { connected: new Set(), readOk: false }; }
 }
 const UPLOAD_SINGLE_MAX = 24 * 1024 * 1024, UPLOAD_PART = 8 * 1024 * 1024;
+export const UPLOAD_WAITS_MS = [800, 2400];
+async function uploadAgain(p, send) {
+  if (p !== '/api/upload') return unwrap(await send());
+  for (let i = 0; ; i++) {
+    try { return await unwrap(await send()); }
+    catch (e) {
+      if (!e?._transport) throw e;
+      if (i >= UPLOAD_WAITS_MS.length) throw Object.assign(new Error('The connection to Hermoso dropped each time this file was sent, so there is no link for it. Send it again when the connection is steady; sending it again is safe.'), { _transport: true, _viaApi: true });
+      await new Promise((r) => setTimeout(r, UPLOAD_WAITS_MS[i]));
+    }
+  }
+}
+export function failWord(e) {
+  if (!e || typeof e !== 'object') return '';
+  if (e._transport || e._cut) return 'dropped';
+  if (e._readDeadline) return 'timeout';
+  if (e._foreign) return 'blocked';
+  if (e._frontDoor) return 'busy';
+  if (e._fileUnread) return 'file_unreadable';
+  const st = Number(e.status);
+  if (st >= 400 && st <= 599) return `${e._viaApi ? 'http' : 'local'}_${st}`;
+  return 'other';
+}
 export async function apiUpload(p, buf, { contentType = 'application/octet-stream', fileName = '' } = {}) {
   if (buf && buf.length > UPLOAD_SINGLE_MAX && p === '/api/upload') return apiUploadInParts(buf, { contentType, fileName });
   const h = headers({ 'Content-Type': contentType });
   if (fileName) h['x-file-name'] = encodeURIComponent(fileName);
-  const res = await fetchWrite(`${API_BASE}${withBrandScope(p)}`, { method: 'POST', headers: h, body: buf });
-  return unwrap(res);
+  return uploadAgain(p, () => fetchWrite(`${API_BASE}${withBrandScope(p)}`, { method: 'POST', headers: h, body: buf }));
 }
 export async function apiUploadInParts(buf, { contentType = 'application/octet-stream', fileName = '' } = {}) {
   const t = await apiPost('/api/upload/ticket', {});
@@ -382,8 +404,7 @@ export async function apiUploadUrl(p, url, { fileName = '' } = {}) {
   const h = headers({});
   delete h['Content-Type'];
   if (fileName) h['x-file-name'] = encodeURIComponent(fileName);
-  const res = await fetchWrite(`${API_BASE}${withBrandScope(`${p}?url=${encodeURIComponent(url)}`)}`, { method: 'POST', headers: h });
-  return unwrap(res);
+  return uploadAgain(p, () => fetchWrite(`${API_BASE}${withBrandScope(`${p}?url=${encodeURIComponent(url)}`)}`, { method: 'POST', headers: h }));
 }
 
 export async function apiSSE(p, body = {}) {

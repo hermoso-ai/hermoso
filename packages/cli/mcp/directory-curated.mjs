@@ -1243,7 +1243,7 @@ export function noChannelListNote(pub) {
   const links = pub.links.filter(linkOk);
   return links.length ? `\n\nNo social account is connected to this brand yet, so nothing can be posted or scheduled. One-click connect links, one per account:\n${linkLines(links)}\nThe user opens one, connects, then asks again.` : '';
 }
-export function schedulerChannelGuard(name, tok, handler, { read, skip = () => false } = {}) {
+export function schedulerChannelGuard(name, tok, handler, { read, elsewhere = null, skip = () => false } = {}) {
   if (!SCHEDULER_TOKENS.includes(tok) || typeof handler !== 'function' || typeof read !== 'function') return handler;
   let g;
   if (name === 'list_connectors') {
@@ -1264,7 +1264,10 @@ export function schedulerChannelGuard(name, tok, handler, { read, skip = () => f
       if (a.brand || a.brands || skip(a)) return handler(args, extra);
       let pub = null;
       try { pub = await read(); } catch { pub = null; }
-      return noChannelAnswer(name, a, pub) || handler(args, extra);
+      const said = noChannelAnswer(name, a, pub);
+      if (!said) return handler(args, extra);
+      try { const s = typeof elsewhere === 'function' ? await elsewhere(said.structuredContent?.error?.connector) : ''; if (s && said.content?.[0]?.type === 'text') said.content[0].text += `\n${s}`; } catch {}
+      return said;
     };
   } else return handler;
   if (handler._hermosoTool) { try { g._hermosoTool = handler._hermosoTool; } catch {} }
@@ -1526,45 +1529,45 @@ export const SCHEDULER_FIRST_NO_CHANNEL = 'Hermoso, help me connect my first soc
 export const CURATED_CONSENT = Object.freeze({
   'directory-research': Object.freeze({
     line: 'It can search public ad libraries and social posts for competitor research. It only reads: nothing is posted or changed on any account. Searches use your Hermoso credits.',
-    first: 'Hermoso, show me the ads one of my competitors is running right now and which have run longest. Ask me which competitor.',
+    first: 'Hermoso, based on what you know about me, suggest the best things to look up in other brands’ ads, and ask which one to start',
   }),
   'directory-scheduler': Object.freeze({
     line: 'It can publish and schedule posts to the social accounts you connected, list what is scheduled, and read and reply to comments and messages on those accounts. Each post, change and reply is shown to you as a preview and runs only after you approve it.',
-    first: 'Hermoso, which of my recent posts did best on each channel, and what is scheduled to go out this week?',
+    first: 'Hermoso, based on what you know about me, suggest the best things to post this week, and ask which one to start',
     firstNoChannel: SCHEDULER_FIRST_NO_CHANNEL,
   }),
   'directory-scheduler-plugin': Object.freeze({
     line: 'It can publish and schedule posts to the social accounts you connected and list what is scheduled. Each post and change is shown to you as a preview and runs only after you approve it.',
-    first: 'Hermoso, which of my recent posts did best on each channel, and what is scheduled to go out this week?',
+    first: 'Hermoso, based on what you know about me, suggest the best things to post this week, and ask which one to start',
     firstNoChannel: SCHEDULER_FIRST_NO_CHANNEL,
   }),
   'directory-reports': Object.freeze({
     line: 'It can read campaign performance from the ad accounts and website analytics you connected. It only reads: nothing is created, changed, paused or spent.',
-    first: 'Hermoso, compare spend, conversions and cost per result across my ad accounts for the last 7 days, and show me which campaigns are wasting money',
+    first: 'Hermoso, based on what you know about me, suggest the best things to check in my ad and website numbers, and ask which one to start',
   }),
   'directory-creators': Object.freeze({
     line: 'It can find creators, run your creator campaigns, invite creators and review the posts they submit. Approved posts earn the pay set for each campaign; payouts are made through Stripe in the Hermoso app, automatically where you turned that on there, and nothing here charges a card. Invites, changes and decisions come back as a preview first and run once confirmed.',
-    first: 'Hermoso, find TikTok and Instagram creators who already post about what I sell. Ask me what I sell.',
+    first: 'Hermoso, based on what you know about me, suggest the best kinds of creators for me, and ask which one to start',
   }),
   'directory-launch': Object.freeze({
     line: 'It can publish the website files you provide on Hermoso hosting, connect your domain, manage DNS records and email forwarding on domains you registered through Hermoso, set up payments on your site through Stripe, and show the visits, sign-ups and payments on your site. Publishing or taking down a site, and each domain, DNS, email forwarding and payment-mode change, is shown to you as a preview and runs only after you approve it. Nothing is bought from here.',
-    first: 'Hermoso, which of my sites are live, and is my domain connected?',
+    first: 'Hermoso, based on what you know about me, suggest the best things I could put online, and ask which one to start',
   }),
   'directory-ads-manager': Object.freeze({
     line: 'It can build and manage campaigns on the Meta, Google Ads and TikTok ad accounts you connected. Everything is created paused, and switching a campaign on, changing a budget, editing or deleting is shown to you as a preview and runs only after you approve it. It never charges a card or changes billing.',
-    first: 'Hermoso, list the campaigns on my Meta, Google and TikTok ad accounts with their status and daily budget',
+    first: 'Hermoso, based on what you know about me, suggest the best ad campaigns I could run, and ask which one to start',
   }),
   'directory-seo': Object.freeze({
     line: 'It can check whether AI answers name your brand, audit your pages for search engines and AI answers, write llms.txt, structured data, briefs and blog posts, publish to your site and connected blogs, and submit pages to Google, Bing and IndexNow. Each publish and change is shown to you as a preview and runs only after you approve it.',
-    first: 'Hermoso, check my website and tell me what to fix first so Google and AI answers recommend it. Ask me for the address.',
+    first: 'Hermoso, based on what you know about me, suggest the best ways to get me found on Google and in AI answers, and ask which one to start',
   }),
   'directory-email': Object.freeze({
     line: 'It can find businesses to contact and the address each one publishes, keep your lead list, send emails from your own mailbox and sequences that can also send texts and chat messages from your connected accounts, sort the replies, draft answers, and update your HubSpot. A send or a sequence start comes back as a preview first and runs once confirmed. After that, follow-ups, scheduled emails and any automatic answers you switched on go out by themselves.',
-    first: 'Hermoso, find 20 companies like my best customer and the email address each one publishes.',
+    first: 'Hermoso, based on what you know about me, suggest the best businesses for me to write to, and ask which one to start',
   }),
   'directory-suite': Object.freeze({
     line: 'It can research ads, schedule posts, answer comments and messages, report results, switch your Meta, Google and TikTok campaigns on or off and change their budgets, find creators, and read your Shopify sales and hosted pages. Everything it would post, change or switch is shown to you as a preview and runs only after you approve it. Every other Hermoso tool is on the full Hermoso connector. It never charges a card or changes billing.',
-    first: 'Hermoso, what is scheduled to post this week, which comments and messages have I not answered, and how did my ads do over the last 7 days?',
+    first: 'Hermoso, based on what you know about me, suggest the best things Hermoso can do for me, and ask which one to start',
   }),
 });
 export function curatedTokenFromScope(scope) {

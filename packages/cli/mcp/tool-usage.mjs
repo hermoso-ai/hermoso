@@ -1,4 +1,4 @@
-import { mcpCtx, toolCtx, brandScope, apiPost } from './client.mjs';
+import { mcpCtx, toolCtx, brandScope, apiPost, CLI_PKG } from './client.mjs';
 
 const SINK = Symbol.for('hermoso.toolUsageSink');
 export function setToolUsageSink(fn) { globalThis[SINK] = typeof fn === 'function' ? fn : null; }
@@ -7,11 +7,11 @@ let _localServer = null;
 export function noteLocalServer(server) { if (server && typeof server === 'object') _localServer = server; }
 const localClient = () => { try { return String(_localServer?.server?.getClientVersion?.()?.name || '').slice(0, 64); } catch { return ''; } };
 
-const NAME_RE = /^[a-z][a-z0-9_]{0,63}$/;
+const NAME_RE = /^[a-z][a-z0-9_]{0,63}$/, WORD_RE = /^[a-z][a-z0-9_]{0,23}$/;
 const FLUSH_MS = 15_000, FLUSH_AT = 25, DISTINCT_MAX = 400;
 let _buf = new Map(), _n = 0, _timer = null, _hooked = false, _inflight = null;
 
-export function recordToolUsage(tool, { ok = true, answered = false, credits = 0, reason = '', text = '', code = '', status = 0 } = {}) {
+export function recordToolUsage(tool, { ok = true, answered = false, credits = 0, reason = '', text = '', code = '', status = 0, word = '' } = {}) {
   try {
     const name = String(tool || '');
     if (!NAME_RE.test(name)) return;
@@ -27,7 +27,7 @@ export function recordToolUsage(tool, { ok = true, answered = false, credits = 0
     const k = `${name}|${ok ? 1 : ans ? 2 : 0}`;
     let e = _buf.get(k);
     if (!e) { if (_buf.size >= DISTINCT_MAX) return; e = { tool: name, calls: 0, errors: 0, answered: 0, credits: 0 }; _buf.set(k, e); }
-    e.calls++; if (ans) e.answered++; else if (!ok) e.errors++; e.credits = Math.round((e.credits + cr) * 10) / 10; _n++;
+    e.calls++; if (ans) e.answered++; else if (!ok) { e.errors++; const w = WORD_RE.test(String(word)) ? String(word) : 'other'; e.why = { ...(e.why || {}), [w]: (e.why?.[w] || 0) + 1 }; } e.credits = Math.round((e.credits + cr) * 10) / 10; _n++;
     if (!_hooked) { _hooked = true; try { process.on('beforeExit', () => { if (_buf.size) flushToolUsage(); }); } catch {} }
     if (_n >= FLUSH_AT) flushToolUsage();
     else if (!_timer) { _timer = setTimeout(() => { _timer = null; flushToolUsage(); }, FLUSH_MS); if (typeof _timer.unref === 'function') _timer.unref(); }
@@ -39,7 +39,7 @@ export function flushToolUsage() {
   const calls = [..._buf.values()];
   _buf = new Map(); _n = 0;
   if (_timer) { clearTimeout(_timer); _timer = null; }
-  const send = () => apiPost('/api/agent/tool-usage', { client: localClient(), calls });
+  const send = () => apiPost('/api/agent/tool-usage', { client: localClient(), version: CLI_PKG.split('@').pop(), calls });
   _inflight = Promise.resolve().then(() => toolCtx.exit(() => brandScope.exit(send))).catch(() => {}).finally(() => { _inflight = null; });
   return _inflight;
 }

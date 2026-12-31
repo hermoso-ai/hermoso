@@ -113,6 +113,8 @@ export const chatgptExtAsked = (v) => /^(1|true|on|yes)$/i.test(String(Array.isA
 export const chatgptExtOn = ({ env = process.env, asked, widgetHost } = {}) =>
   !!widgetHost && String(env?.[CHATGPT_EXT_ENV] ?? '').trim() === '1' && chatgptExtAsked(asked);
 export const CHATGPT_EXT_PUBLISHED_ENV = 'HERMOSO_CHATGPT_EXT_PUBLISHED';
+export const CHATGPT_NO_HOME_ENV = 'HERMOSO_CHATGPT_NO_HOME';
+export const chatgptNoHome = ({ env = process.env, host = 'chatgpt' } = {}) => { const v = String(env?.[CHATGPT_NO_HOME_ENV] ?? '').trim().toLowerCase(); return host !== 'chatgpt' ? '' : v === '1' || v === 'all' ? v : ''; };
 export const chatgptExtRequested = ({ env = process.env, asked, app } = {}) =>
   chatgptExtAsked(asked) || (!app && String(env?.[CHATGPT_EXT_PUBLISHED_ENV] ?? '').trim() === '1');
 export const CLAUDE_APP_ENV = 'HERMOSO_CLAUDE_APP';
@@ -288,6 +290,7 @@ dl.sum img{width:40px;height:40px;object-fit:cover;border-radius:8px;vertical-al
 .mbox{background:var(--bg);color:var(--fg);border-radius:16px;max-width:420px;width:100%;padding:16px;box-shadow:0 18px 50px rgba(0,0,0,.3)}
 .mbox h4{margin:0 0 6px;font-size:16px}
 .mbox p{margin:0 0 14px;color:var(--muted)}
+.mbox textarea{width:100%;margin:0 0 14px;max-height:180px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:8px 10px;resize:none}
 .mbox .row{justify-content:flex-end}
 .toast{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);background:var(--fg);color:var(--bg);border-radius:999px;padding:6px 14px;font-size:13px;z-index:30;max-width:90%}
 .toast[hidden]{display:none}
@@ -805,13 +808,33 @@ const APP_SCRIPT = String.raw`<script>
     });
   }
   function sendMessage(content, okText){
-    if (state.caps && state.caps.message) {
-      return rpc('ui/message', { role: 'user', content: content }).then(function(){ toast(okText || 'Sent to the chat'); return true; })
-        .catch(function(e){ toast('Could not send: ' + (e && e.message || e)); return false; });
-    }
-    var text = content.map(function(b){ return b.text || ''; }).join('\n');
-    showModal({ title: 'Send this in the chat', body: text, ok: 'Close', cancel: null });
-    return Promise.resolve(false);
+    if (!(state.caps && state.caps.message)) { offerText(content); return Promise.resolve(false); }
+    var offer = null; toast('Sending');
+    var slow = setTimeout(function(){ offer = offerText(content); }, 6000);
+    var taken = function(r){ if (r && r.isError) throw new Error('refused'); return r; };
+    return rpc('ui/message', { role: 'user', content: content }).then(taken).then(function(){
+      clearTimeout(slow); if (offer && offerOpen === offer) closeModal(false); toast(okText || 'Sent to the chat'); return true;
+    }).catch(function(){ clearTimeout(slow); if (!offer) offerText(content); return false; });
+  }
+  var offerOpen = null;
+  function offerText(content){
+    var by = function(asset){ return content.filter(function(b){ return !!(b._meta && b._meta['openai/title']) === asset; }).map(function(b){ return b.text || ''; }); };
+    var text = by(false).concat(by(true)).join('\n').trim(); if (!/^hermoso\b/i.test(text)) text = 'Hermoso, ' + text.charAt(0).toLowerCase() + text.slice(1);
+    var url = D().newChat ? D().newChat + encodeURIComponent(text) : ''; if (url.length > 6000) url = '';
+    var me = offerOpen = {}; $('toast').hidden = true;
+    showModal({ title: 'Send this in a new chat', body: url ? 'It could not be sent from this page.' : 'It could not be sent from this page. Copy it and paste it into a chat.', text: text, cancel: 'Close', ok: url ? 'Open a new chat' : 'Copy' }).then(function(yes){
+      if (offerOpen === me) offerOpen = null;
+      if (!yes) return;
+      copyText(text).then(function(copied){
+        if (!url) return toast(copied ? 'Copied' : 'Select the text and copy it');
+        rpc('ui/open-link', { url: url }, 5000).catch(function(){ toast(copied ? 'Copied. Start a new chat and paste it' : 'Start a new chat and type it there'); });
+      });
+    });
+    return me;
+  }
+  function copyText(text){
+    var old = function(){ var t = document.createElement('textarea'); t.value = text; t.style.cssText = 'position:fixed;top:0;opacity:0'; document.body.appendChild(t); t.select(); var ok = false; try { ok = document.execCommand('copy'); } catch (e) {} t.remove(); return ok; };
+    try { return navigator.clipboard.writeText(text).then(function(){ return true; }, old); } catch (e) { return Promise.resolve(old()); }
   }
   function askToPost(a){
     var pr = D().prefs || {};
@@ -829,7 +852,7 @@ const APP_SCRIPT = String.raw`<script>
   var modalResolve = null;
   function showModal(o){
     var el = $('modal');
-    el.innerHTML = '<div class="mbox" role="dialog" aria-modal="true"><h4>' + esc(o.title) + '</h4><p>' + esc(o.body).replace(/\n/g, '<br>') + '</p><div class="row">'
+    el.innerHTML = '<div class="mbox" role="dialog" aria-modal="true"><h4>' + esc(o.title) + '</h4><p>' + esc(o.body).replace(/\n/g, '<br>') + '</p>' + (o.text ? '<textarea readonly rows="4" aria-label="Your message">' + esc(o.text) + '</textarea>' : '') + '<div class="row">'
       + (o.cancel ? '<button class="btn" data-act="m-cancel">' + esc(o.cancel) + '</button>' : '')
       + '<button class="btn ' + (o.danger ? 'danger' : 'primary') + '" data-act="m-ok">' + esc(o.ok || 'OK') + '</button></div></div>';
     el.hidden = false; document.body.classList.add('modal-open'); reportSize(); placeModal();
@@ -2175,6 +2198,7 @@ export function calRow(p, { media = () => null, accounts = {}, whole = false } =
   const waits = Array.isArray(p.waitingForReconnect) ? [...new Set(p.waitingForReconnect.map((w) => w && w.label).filter(Boolean))] : [];
   const note = waits.length ? `Waiting until ${waits.join(' and ')} ${waits.length === 1 ? 'is' : 'are'} reconnected.`
     : state === 'held' && p.youtubeWait ? (p.youtubeWait.late ? 'YouTube’s daily limit is full. Pick a new time.' : 'YouTube’s daily limit is full. It goes out by itself.')
+    : state === 'scheduled' && p.youtubeDay ? 'YouTube’s daily limit may be full by then, so this may go out late.'
     : p.postingHeld?.note ? clipWord(p.postingHeld.note, said(200)) : p.holdNote ? clipWord(p.holdNote, said(200))
     : (state === 'failed' && p.error && !chans.some((h) => h.error) ? neutralNote(p.error, said(240)) : '');
   return {
@@ -2262,12 +2286,12 @@ export function adsTopPayload(d = {}, { picture = (u) => u } = {}) {
   return { top: top.map(row), bottom: bottom.map(row), ranked: eligible.length, thin: pool.length - eligible.length, currency: cur, campaignOnly, unmeasured };
 }
 
-export function libraryPayload(reads = {}, { view = 'library', origins = [], proxyBase = '', abs = (u) => u } = {}) {
+export function libraryPayload(reads = {}, { view = 'library', origins = [], proxyBase = '', abs = (u) => u, newChat = '' } = {}) {
   const appOrigin = (() => { try { return new URL(proxyBase).origin; } catch { return ''; } })();
   const own = (u) => { try { return origins.includes(new URL(u).origin); } catch { return false; } };
   const picture = (u) => (!u ? '' : own(u) ? u : (proxyBase ? proxyBase + encodeURIComponent(u) : ''));
   const poster = (u) => (appOrigin && u ? `${appOrigin}/api/video/poster?url=${encodeURIComponent(u)}` : '');
-  const out = { view: EXT_VIEWS.includes(view) ? view : 'library', notes: {} };
+  const out = { view: EXT_VIEWS.includes(view) ? view : 'library', notes: {}, ...(newChat ? { newChat } : {}) };
   const errText = (r) => neutralNote(r?.error || 'Could not load this right now.');
   const media = (u) => { const url = abs(u); const video = VIDEO_RE.test(url); return { url, video, thumb: video ? poster(url) : picture(url) }; };
 
@@ -2903,6 +2927,7 @@ function buildLibraryToolDefs() {
   };
 }
 
+export const NEW_CHAT = Object.freeze({ chatgpt: 'https://chatgpt.com/?prompt=', claude: 'https://claude.ai/new?q=' });
 export function registerLibraryApp(server, deps) {
   const { resourceMeta, origins = [], proxyBase = '', abs = (u) => u, call = async () => null, prefs = null, markHomeConnectCard = null, recordUse = null, connectIds = [] } = deps || {};
   const host = deps?.host === 'claude' ? 'claude' : 'chatgpt';
@@ -2928,7 +2953,7 @@ export function registerLibraryApp(server, deps) {
     if (low && typeof low.registerCapabilities === 'function') low.registerCapabilities({ experimental: { 'openai/settings': { ...EXT_SETTINGS_CAPABILITY } }, extensions: { 'openai/settings': { ...EXT_SETTINGS_CAPABILITY } } });
   } catch {}
 
-  const payloadOpts = { origins, proxyBase, abs };
+  const payloadOpts = { origins, proxyBase, abs, newChat: NEW_CHAT[host] };
   const picture = (u) => { try { return origins.includes(new URL(u).origin) ? u : (proxyBase ? proxyBase + encodeURIComponent(u) : ''); } catch { return ''; } };
   const defs = libraryToolDefs();
   const withProfile = (sections) => (sections.includes('brands') && !sections.includes('brand') ? [...sections, 'brand'] : sections);
@@ -2945,7 +2970,8 @@ export function registerLibraryApp(server, deps) {
   const counted = (name, fn) => (typeof recordUse !== 'function' || name === EXT_DATA_TOOL || name === EXT_MENTIONS_TOOL ? fn : async (args, extra) => {
     try { const r = await fn(args, extra); recordUse(name, !r?.isError); return r; } catch (err) { recordUse(name, false); throw err; }
   });
-  const defOf = (name) => (host === 'claude' && name === EXT_RESULTS_TOOL ? { ...defs[name], title: 'Show the result', description: CLAUDE_RESULTS_DESC } : defs[name]);
+  const noHome = chatgptNoHome({ host });
+  const defOf = (name) => ((noHome && name === EXT_HOME_TOOL) || (noHome === 'all' && defs[name]?._meta?.['openai/ui']) ? { ...defs[name], _meta: appMeta() } : host === 'claude' && name === EXT_RESULTS_TOOL ? { ...defs[name], title: 'Show the result', description: CLAUDE_RESULTS_DESC } : defs[name]);
   const only = Array.isArray(deps.only) && deps.only.length ? deps.only : null;
   const reg = (name, fn) => { if (!only || only.includes(name)) handles[name] = server.registerTool(name, defOf(name), counted(name, fn)); };
 
