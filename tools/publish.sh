@@ -44,6 +44,9 @@ copy_check() {
   CHECKDIR=$(mktemp -d "${TMPDIR:-/tmp}/hermoso-copy-check.XXXXXX")
   git -C "$repo" archive origin/main tools lib adapters server.js | tar -x -C "$CHECKDIR" || fail "could not read the copy check from origin/main"
   [ -f "$CHECKDIR/tools/public-copy-reference-check.mjs" ] || fail "the copy check could not be found on origin/main of $repo"
+  # The check imports the repository's own packages; resolve them from its installed node_modules.
+  [ -d "$repo/node_modules" ] || fail "the copy check's repository has no node_modules: run npm ci in $repo"
+  ln -s "$repo/node_modules" "$CHECKDIR/node_modules" || fail "could not link the copy check's node_modules"
   echo "publish: copy check over the merged tree ($(git -C "$repo" rev-parse --short origin/main))"
   set +e
   node "$CHECKDIR/tools/public-copy-reference-check.mjs" --built-only --mirror "$tree" > "$CHECKDIR.log" 2>&1

@@ -1,7 +1,7 @@
 # Hermoso
 
 **The open-source AI marketing platform.**
-Make ads, post everywhere, run paid campaigns, send email, automate DMs, track results and build sites, from your own AI.
+Make ads, post to Instagram, TikTok and 16 more channels, run paid campaigns, send email, automate DMs, track results and build sites, from your own AI.
 **One free, open-source alternative to Higgsfield, Lovable, Hootsuite, Buffer, Mailchimp, ManyChat and Madgicx.**
 
 | Job | Tool it replaces |
