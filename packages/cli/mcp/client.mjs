@@ -74,7 +74,7 @@ function headers(extra = {}) {
   return h;
 }
 
-export const CLI_PKG = 'hermoso@0.1.783';
+export const CLI_PKG = 'hermoso@0.1.785';
 export const SIGN_IN_HINT = `Not signed in. Run \`npx -y ${CLI_PKG} auth login\` (it opens a browser; on a machine with none, add --device for a link and a code), or set HERMOSO_TOKEN to an agent key (hmk_…) created at app.hermoso.ai on the API, MCP & CLI tab, under Terminal & API keys.`;
 export const signedOut = () => !mcpCtx.getStore() && !TOKEN && !/^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:|\/|$)/.test(API_BASE);
 export function signInMessage(status, body, msg, isSignedOut = signedOut()) {
@@ -122,6 +122,8 @@ async function unwrap(res, { read = false, free = false, path = '', nullMeans = 
     const inner = !read && body && body.data && typeof body.data === 'object' && !Array.isArray(body.data) ? Number(body.data.creditsUsed) : NaN;
     const head = Number(res?.headers?.get?.('x-hermoso-charged') || NaN);
     const c = head > 0 ? head : Number.isFinite(sib) ? sib : inner;
+    const open = String(res?.headers?.get?.('x-hermoso-open') || '');
+    if (/^brand=[A-Za-z0-9_-]{1,64}(?:&acct=[A-Za-z0-9_-]{16})?$/.test(open) && toolCtx.getStore()) toolCtx.getStore().openIn = open;
     const st = toolCtx.getStore(); if (st && Number.isFinite(c) && c > 0) st.apiCharged = (st.apiCharged || 0) + c;
   } catch {}
   keepReplyData(body);

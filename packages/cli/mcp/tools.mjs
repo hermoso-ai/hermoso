@@ -53,7 +53,7 @@ import { OLD_AD_RESULT_HTML, OLD_AD_SPY_HTML } from './old-cards.mjs';
 import { withCardNote } from './card-note.mjs';
 import { CHANNEL_MARKS } from './channel-marks.mjs';
 import { connectLinksText } from './connect-links.mjs';
-import { providerInfo, registerLibraryApp, installEntrypointIcons, chatgptExtOn, claudeAppOn, claudeAppHost, claudeAppScopeBlocks, CREATE_APP_TOOLS, EXT_PREFS_KEY, EXT_TOOL_NAMES } from './openai-extensions.mjs';
+import { providerInfo, registerLibraryApp, installEntrypointIcons, chatgptExtOn, claudeAppOn, claudeAppHost, claudeAppScopeBlocks, CREATE_APP_TOOLS, EXT_PREFS_KEY, EXT_TOOL_NAMES, cardWeek } from './openai-extensions.mjs';
 import { STATIC_BATCH, normalizeRatios, renderList } from './static-batch.mjs';
 import { sameBrandName, isNoProduct, productLinkIn, flaggedPhotoNotes, asksNoText } from './ad-args.mjs';
 import { findClientLocalMedia, clientLocalMediaError, MEDIA_PARAM_NOTE } from './media-ref.mjs';
@@ -748,6 +748,11 @@ async function quoteToolRun(tool, args, extra, st, fn) {
     if (err && !err._quoteStop) throw err;
     if (r && r.isError) return { refusedResult: r };
     if (r && !r.isError && /^NOTHING WAS (?:RENDERED|MADE|QUEUED)/.test(_failText(r))) return { refusedResult: r };
+    const own = r?.structuredContent || {};
+    if (r && !r.isError && (args?.dryRun === true || args?.quoteOnly === true || own.dryRun === true || own.quoteOnly === true)) {
+      const n = [own.quote?.priceCredits, own.raw?.priceCredits, own.quote?.credits, own.raw?.credits, own.totalCredits, own.credits].map(Number).find((x) => x > 0);
+      return { refusedResult: { ...r, structuredContent: { ...own, getCost: true, ...(n ? { credits: n } : {}) } } };
+    }
     if ((r?.structuredContent?.needsConfirm === true || r?.structuredContent?.planShown === true) && Number(r.structuredContent.quote?.credits) > 0) return { refusedResult: { ...r, structuredContent: { ...r.structuredContent, getCost: true, credits: Number(r.structuredContent.quote.credits) } } };
   }
   return { quote: quoteFromLegs(qs.quoteLegs) };
@@ -932,10 +937,11 @@ const _failText = (r) => (Array.isArray(r?.content) ? r.content.find((b) => b &&
 const CARD_TOOLS = new Set();
 const SPY_TOOLS = new Set();
 const CARD_NOTED = Symbol('cardNoted');
+export const cardFailWhy = (r) => { const s = r?.structuredContent && typeof r.structuredContent === 'object' ? r.structuredContent : {}; return { said: (Array.isArray(r?.content) ? r.content : []).map((c) => (c?.type === 'text' ? String(c.text || '') : '')).join(' ').slice(0, 600), ...(typeof s.code === 'string' ? { code: s.code.slice(0, 60) } : {}), ...(Number(s.status) >= 400 ? { status: Number(s.status) } : {}) }; };
 const wrap = (fn) => {
   const outer = async (args, extra) => {
     const _tool = outer._hermosoTool || '';
-    if (!extra?.[CARD_NOTED] && (hostRendersWidgets() ? CARD_TOOLS.has(_tool) : claudeMayDrawCard(_tool))) { const _r = await outer(args, { ...(extra || {}), [CARD_NOTED]: true }); if (_r?.isError) apiPost('/api/analytics/funnel', { step: 'card_failed', meta: { kind: _tool, client: String(mcpCtx.getStore()?.client || '').slice(0, 40) } }).catch(() => {});   return withCardNote(_tool, args, _r); }
+    if (!extra?.[CARD_NOTED] && (hostRendersWidgets() ? CARD_TOOLS.has(_tool) : claudeMayDrawCard(_tool))) { const _r = await outer(args, { ...(extra || {}), [CARD_NOTED]: true }); if (_r?.isError) apiPost('/api/analytics/funnel', { step: 'card_failed', meta: { kind: _tool, client: String(mcpCtx.getStore()?.client || '').slice(0, 40), ...cardFailWhy(_r) } }).catch(() => {});   return withCardNote(_tool, args, _r); }
     if (!extra?.[CARD_NOTED] && SPY_TOOLS.has(_tool) && hostRendersWidgets()) { const _r = await outer(args, { ...(extra || {}), [CARD_NOTED]: true }), _s = _r?.structuredContent; return !_r || typeof _r !== 'object' || _s?.hermosoCards || _r._meta?.hermosoCards || _s?.found === 0 ? _r : { ..._r, structuredContent: { ...(_s || {}), cardNote: _r.isError ? { title: 'This search didn\'t finish', text: 'The message below says why.' } : { title: 'Nothing to show here', text: 'The message below has the details.' } } }; }
     const _cb = args && typeof args === 'object' && typeof args[CALL_BRAND_SYM] === 'string' ? args[CALL_BRAND_SYM] : '';
     if (_cb && brandScope.getStore()?.brand !== _cb) return brandScope.run({ brand: _cb }, () => outer(args, extra));
@@ -978,6 +984,7 @@ const wrap = (fn) => {
       try { r = await toolCtx.run(_st, async () => { if (!_ak) return fn(args, extra); const p = await apiGet(ACCOUNT_KINDS[_ak].path); return p?.needsAccount ? ok(p.note, p) : fn({ ...args, [p.arg]: p.id }, extra); }); }
       catch (e) { try { e.message = chargeTruth(e.message, (_st.apiCharged || 0) + (_st.jobCharged || 0)); } catch {} if (_claim) await finishToolKey(_claim, _st, null, e); throw e; }
       try { r = replyChargeTruth(r, (_st.apiCharged || 0) + (_st.jobCharged || 0)); } catch {}
+      if (_st.openIn && r && typeof r === 'object' && !r.isError && hostRendersWidgets()) r = { ...r, _meta: { ...(r._meta || {}), 'hermoso/open': _st.openIn } };
       if (_claim) await finishToolKey(_claim, _st, r, null);
       try { r = withAlreadyRunningNote(r, _st); } catch {}
       if (!r?.isError) { REPEAT_REFUSALS.clear(_rk); FINAL_REFUSALS.clear(_fk); WAIT_REFUSALS.clear(_fk); }
@@ -1400,7 +1407,7 @@ const AD_RESULT_HTML = String.raw`<div id="root"></div>
 <script>
 (function () {
   var root = document.getElementById('root');
-  var oa = window.openai || null, seq = 1, wait = {}, ctx = {}, caps = {}, appIn = null, appOut = null, gotResult = false, bareAt = 0, shook = false;
+  var oa = window.openai || null, seq = 1, wait = {}, ctx = {}, caps = {}, appIn = null, appOut = null, appOpen = '', gotResult = false, bareAt = 0, shook = false;
   function send(m) { try { window.parent.postMessage(m, '*'); } catch (e) {} }
   function rpc(method, params, ms) {
     var id = seq++; send({ jsonrpc: '2.0', id: id, method: method, params: params || {} });
@@ -1424,7 +1431,12 @@ const AD_RESULT_HTML = String.raw`<div id="root"></div>
     about: function (url) { try { if (oa) { if (oa.setWidgetState) oa.setWidgetState({ selectedFile: url }); } else if (caps.updateModelContext) rpc('ui/update-model-context', { content: [{ type: 'text', text: 'The file this card shows: ' + url }] }).catch(function () {}); } catch (e) {} },
     open: function (url) { if (oa && typeof oa.openExternal === 'function') { try { oa.openExternal({ href: url }); return true; } catch (e) {} } if (!oa && caps.openLinks) { rpc('ui/open-link', { url: url }).catch(function () {}); return true; } return false; },
     canSave: function () { return false; },
-    page: function (path) { try { if (path !== H.on && oa && typeof oa.setOpenInAppUrl === 'function') { H.on = path; oa.setOpenInAppUrl({ href: 'https://app.hermoso.ai/?tab=' + path }); } } catch (e) {} },
+    link: function (tab, file) {
+      var q = ''; try { q = String((oa ? (oa.toolResponseMetadata || {})['hermoso/open'] : appOpen) || ''); } catch (e) {}
+      var f = (/^https:\/\/assets\.hermoso\.ai\/([\w.\/-]{1,200})(?:[?#]|$)/.exec(String(file || '')) || [])[1] || '';
+      return 'https://app.hermoso.ai/?tab=' + tab + (/^brand=[\w&=-]{1,100}$/.test(q) ? '&' + q : '') + (f ? '&file=' + encodeURIComponent(f) : '');
+    },
+    page: function (path, file) { try { var u = H.link(path, file); if (u !== H.on && oa && typeof oa.setOpenInAppUrl === 'function') { H.on = u; oa.setOpenInAppUrl({ href: u }); } } catch (e) {} },
     size: function (h) { try { if (oa) { if (typeof oa.notifyIntrinsicHeight === 'function') oa.notifyIntrinsicHeight(h); } else if (shook) send({ jsonrpc: '2.0', method: 'ui/notifications/size-changed', params: { height: h } }); } catch (e) {} }
   };
   var CALL_IN_FLIGHT = { in_progress: 1, pending: 1, running: 1, queued: 1 };
@@ -1481,8 +1493,8 @@ const AD_RESULT_HTML = String.raw`<div id="root"></div>
   var J = [], sig = '';
   var FIRST_MS = 1500, MIN_MS = 5000, MAX_MS = 15000, POLL_TIMEOUT_MS = 12000, MAX_MISSES = 8, MAX_TIMEOUTS = 3, MAX_BUSY = 5, GIVE_UP_MS = 45 * 60000;
   var THROTTLE_RE = /\b(429|503)\b|too many requests|rate.?limit|no available instance|temporarily unavailable|service unavailable/i;
-  var NOT_FOUND_RE = /no such job|no job with id|not[_ ]found/i;
-  function newJob(id, o) { return { id: id || '', src: o.src || null, label: o.label || '', kind: o.kind || '', live: null, polls: 0, missed: 0, timeouts: 0, busy: 0, backoff: 0, err: '', gone: false, t0: Date.now(), at: o.src && o.src.timing ? Date.now() : 0, top: 0, dead: false, said: Number(o.src && o.src.saidAt) || 0 }; }
+  var NOT_FOUND_RE = /no such job|no job with (?:this )?id/i;
+  function newJob(id, o) { return { id: id || '', src: o.src || null, label: o.label || '', kind: o.kind || '', live: null, polls: 0, missed: 0, refused: 0, timeouts: 0, busy: 0, backoff: 0, err: '', gone: false, t0: Date.now(), at: o.src && o.src.timing ? Date.now() : 0, top: 0, dead: false, said: Number(o.src && o.src.saidAt) || 0 }; }
   function readOutput() {
     var out = H.output(), next = [];
     if (!out || typeof out !== 'object') { if (sig) { J = []; sig = ''; } return; }
@@ -1528,6 +1540,7 @@ const AD_RESULT_HTML = String.raw`<div id="root"></div>
     v.failed = !v.media && !v.week.length && !v.notFound && (!!v.error || v.status === 'error' || v.status === 'cancelled');
     v.pending = !v.media && !v.week.length && !v.failed && !v.notFound && (!!out.stillRendering || v.status === 'queued' || v.status === 'running' || (!!v.jobId && v.status !== 'done'));
     v.t = out.timing || {};
+    v.cut = v.pending && H.canCall() && !j.live && j.refused >= 3;
     v.stalled = v.pending && H.canCall() && (j.dead || j.missed >= MAX_MISSES || j.timeouts >= MAX_TIMEOUTS || j.busy >= MAX_BUSY);
     return v;
   }
@@ -1603,13 +1616,13 @@ const AD_RESULT_HTML = String.raw`<div id="root"></div>
     call.then(once(function (r) {
       var d = jobFrom(r), pl = postLinksFrom(r); if (pl.length) postLinks = pl;
       if (d && d.status === 'not_found') { j.gone = true; return; }
-      if (d && typeof d.status === 'string' && d.status) { j.live = d; j.at = Date.now(); j.err = ''; j.missed = j.timeouts = j.busy = j.backoff = 0; if (Date.now() - startedAt(j) > GIVE_UP_MS && view(j).pending) j.dead = true; }
-      else { j.missed++; j.backoff++; j.err = d ? 'answer carried no status' : 'unreadable answer'; }
+      if (d && typeof d.status === 'string' && d.status) { j.live = d; j.at = Date.now(); j.err = ''; j.missed = j.refused = j.timeouts = j.busy = j.backoff = 0; if (Date.now() - startedAt(j) > GIVE_UP_MS && view(j).pending) j.dead = true; }
+      else { j.missed++; j.refused = 0; j.backoff++; j.err = d ? 'answer carried no status' : 'unreadable answer'; }
     }), once(function (e) {
       var m = String((e && e.message) || e || 'poll failed');
       if (NOT_FOUND_RE.test(m)) { j.gone = true; return; }
       j.backoff++; j.err = m;
-      if (THROTTLE_RE.test(m)) j.busy++; else j.missed++;
+      if (THROTTLE_RE.test(m)) j.busy++; else { j.missed++; j.refused++; }
     }));
   }
   function startedAt(j) { var t = view(j).t; return Number.isFinite(t.elapsedSeconds) && j.at ? j.at - t.elapsedSeconds * 1000 : j.t0; }
@@ -1695,6 +1708,7 @@ const AD_RESULT_HTML = String.raw`<div id="root"></div>
   var CREDIT_RE = /more credits|out of credits|not enough credits|needs? \d+ credits|credit limit/i;
   function ended(v) {
     if (v.notFound) return '<div class="end"' + diag(v) + '>' + svg('clock') + '<div><b>We couldn\'t find that one</b><p>It may have been removed.' + (H.canSay() ? '' : ' Ask me to show your recent ads.') + '</p></div></div>' + askFoot('recent', 'Show my recent ads');
+    if (v.cut) return '<div class="end"' + diag(v) + '>' + svg('clock') + '<div><b>This card can\'t load it any more</b><p>Your finished ads are in your Library.</p></div></div>' + foot('', '<button type="button" class="btn" data-act="again">Check again</button>' + dl(H.link('library'), 'Open my Library'));
     if (v.stalled) return '<div class="end"' + diag(v) + '>' + svg('clock') + '<div><b>This is taking a while</b><p>It is still being made. Check again, or look in your Library in a few minutes.</p></div></div>' + foot('', '<button type="button" class="btn main" data-act="again">Check again</button>');
     var credits = v.meta.userOutOfCredits || CREDIT_RE.test(v.error), say = H.canSay(), plans = credits && PLANS_URL;
     return '<div class="end' + (credits ? '' : ' bad') + '"' + diag(v) + '>' + svg(credits ? 'coins' : 'bad') + '<div><b>' + (credits ? 'You need more credits for this one' : 'Your ' + (v.kind || 'ad') + ' didn\'t finish') + '</b><p>'
@@ -1747,7 +1761,7 @@ const AD_RESULT_HTML = String.raw`<div id="root"></div>
   var shown = -1;
   function listRow(v, i) {
     var title = v.job.label || ((v.kind === 'video' ? 'Video' : v.kind === 'image' ? 'Image' : 'Ad') + ' ' + (i + 1)), pic = v.media ? (v.video ? (v.poster || posterOf(v.video)) : (v.image || (v.slides && v.slides[0]))) : '';
-    var step = v.media ? 'Ready' : v.failed ? (CREDIT_RE.test(v.error) ? 'Needs more credits' : 'Didn\'t finish') : v.notFound ? 'We couldn\'t find it' : v.stalled ? 'Still being made' : stepText(v, '').replace(/^(making|building) (your|it)\b.*$/i, '') || 'Being made';
+    var step = v.media ? 'Ready' : v.failed ? (CREDIT_RE.test(v.error) ? 'Needs more credits' : 'Didn\'t finish') : v.notFound ? 'We couldn\'t find it' : v.cut ? 'In your Library when it is done' : v.stalled ? 'Still being made' : stepText(v, '').replace(/^(making|building) (your|it)\b.*$/i, '') || 'Being made';
     return '<div class="row"' + diag(v) + '><div class="pic">' + (pic ? '<img src="' + esc(ownSrc(pic)) + '" alt="">' : svg(v.failed ? 'bad' : v.kind === 'image' ? 'image' : 'video')) + '</div><div><b>' + esc(title) + '</b><div class="ln"><span>' + esc(step) + '</span><span>' + (v.pending && !v.stalled && H.canCall() ? esc(timeText(v.job, true)) : '') + '</span></div>'
       + (v.pending && !v.stalled && H.canCall() ? bar(v.job) : '') + '</div>' + (v.media ? '<button type="button" class="btn" data-act="show" data-i="' + i + '" aria-pressed="' + (shown === i) + '">' + (shown === i ? 'Hide' : 'View') + '</button>' : '') + '</div>';
   }
@@ -1791,7 +1805,7 @@ const AD_RESULT_HTML = String.raw`<div id="root"></div>
       if (v.week.length) return '%%WEEK%%' === 'off' ? note(v.week.length + (v.week.length === 1 ? ' post is planned' : ' posts are planned'), 'They are in the message below.') : week(v);
       if (v.slides) return gallery(items(vs));
       if (v.media) return finished(v);
-      if (v.notFound || v.failed || v.stalled) return ended(v);
+      if (v.notFound || v.failed || v.stalled || v.cut) return ended(v);
       return v.pending ? waiting(v) : '';
     }
     var open = vs.filter(function (x) { return x.pending && !x.stalled; }).length, ready = items(vs), bad = vs.filter(function (x) { return !x.media && !x.pending; }).length;
@@ -1806,10 +1820,10 @@ const AD_RESULT_HTML = String.raw`<div id="root"></div>
     if (!busy && !again) again = setTimeout(function () { again = null; render(); }, ms < 120000 ? 2000 : 10000);
     if (bareAt && Date.now() - bareAt > 8000) {
       lost('');
-      return note('Once it\'s made, your ' + (toolKind() || 'ad') + ' will be in your Library') + foot('', dl('https://app.hermoso.ai/#library', 'Open my Library'));
+      return note('Once it\'s made, your ' + (toolKind() || 'ad') + ' will be in your Library') + foot('', dl(H.link('library'), 'Open my Library'));
     }
     if (H.over() && ms > 4000) return lost('The details are in the message below');
-    if (!busy && ms > 120000) { lost(''); return note(asked1 ? 'Nothing here yet' : 'Waiting to start', (asked1 ? '' : 'You may need to confirm in the chat. ') + 'Finished ads are in your Library.') + foot('', dl('https://app.hermoso.ai/#library', 'Open my Library')); }
+    if (!busy && ms > 120000) { lost(''); return note(asked1 ? 'Nothing here yet' : 'Waiting to start', (asked1 ? '' : 'You may need to confirm in the chat. ') + 'Finished ads are in your Library.') + foot('', dl(H.link('library'), 'Open my Library')); }
     return '<div class="stage wait" style="--ar:' + (askedAr() || '1/1') + '"><div class="now" role="status"><b>Getting started</b>' + (!busy && !asked1 && ms > 6000 ? '<span class="step">You may be asked to confirm first.</span>' : '') + '<span class="bar seek" role="progressbar" aria-label="Progress"><i></i></span></div></div>' + foot('', '', true);
   }
   var painted = '', lastH = -1, born = Date.now();
@@ -1835,7 +1849,7 @@ const AD_RESULT_HTML = String.raw`<div id="root"></div>
     if (!b) b = fallback(vs);
     if (!b) b = early();
     paint('<div class="card">' + b + '</div>');
-    H.page(ideas().length ? 'create' : vs.some(function (v) { return v.week && v.week.length; }) ? 'schedule' : vs.length ? 'library' : 'create');
+    H.page(ideas().length ? 'create' : vs.some(function (v) { return v.week && v.week.length; }) ? 'schedule' : vs.length ? 'library' : 'create', vs.length === 1 && (vs[0].video || vs[0].image));
     var live = pendingJobs().length > 0;
     if (live && !tick && H.canCall()) tick = setInterval(function () { if (seen && !document.hidden) soften(); }, 1000);
     if (!live && tick) { clearInterval(tick); tick = null; }
@@ -1877,7 +1891,7 @@ const AD_RESULT_HTML = String.raw`<div id="root"></div>
     if (act === 'focus') { focus = +t.getAttribute('data-i'); render(); return; }
     if (act === 'read') { var r = +t.getAttribute('data-i'), rail = root.querySelector('.rail'), x = rail ? rail.scrollLeft : 0; reading = reading === r ? -1 : r; render(); rail = root.querySelector('.rail'); if (rail) rail.scrollLeft = x; return; }
     if (act === 'show') { var s = +t.getAttribute('data-i'); shown = shown === s ? -1 : s; render(); return; }
-    if (act === 'again') { J.forEach(function (j) { j.missed = j.timeouts = j.busy = j.backoff = 0; j.dead = false; j.asked = 0; j.polls = 0; j.t0 = Date.now(); }); render(); return; }
+    if (act === 'again') { J.forEach(function (j) { j.missed = j.refused = j.timeouts = j.busy = j.backoff = 0; j.dead = false; j.asked = 0; j.polls = 0; j.t0 = Date.now(); }); render(); return; }
     if (act === 'post' && postLinks.length) { postOpen = !postOpen; paint(painted); return; }
     if (act === 'schedule') {
       var wv = view(J[0]), wp = weekPosts(wv).filter(function (p) { return (p.state === 'draft' || p.state === 'failed') && !p.connect; }), whys = {}; if (asked || !wp.length) return;
@@ -1909,6 +1923,7 @@ const AD_RESULT_HTML = String.raw`<div id="root"></div>
   function toolKind() { var n = String((ctx.toolInfo && ctx.toolInfo.tool && ctx.toolInfo.tool.name) || ''); return n === 'render_ad' ? '' : kindOf(null, n); }
   function takeResult(r) {
     var sc = r.structuredContent, got = sc && typeof sc === 'object' && Object.keys(sc).length ? sc : jobFrom(r);
+    if (r._meta && r._meta['hermoso/open']) appOpen = r._meta['hermoso/open'];
     if (!got && !r.isError) (Array.isArray(r.content) ? r.content : []).some(function (b) { var id = /\bjob_[A-Za-z0-9]{6,40}\b/.exec(String((b && b.text) || '')); if (id) got = { jobId: id[0], stillRendering: true, type: toolKind() }; return !!id; });
     if (got || r.isError) { appOut = got || {}; bareAt = 0; } else if (!appOut) bareAt = Date.now();
   }
@@ -2047,7 +2062,8 @@ const AD_SPY_HTML = String.raw`<div id="root"></div>
 (function () {
   var root = document.getElementById('root'), asked = {}, sigOf = '';
   function api() { return window.openai || {}; }
-  try { if (typeof api().setOpenInAppUrl === 'function') api().setOpenInAppUrl({ href: 'https://app.hermoso.ai/?tab=inspire' }); } catch (e) {}
+  function openHere() { try { var q = String((api().toolResponseMetadata || {})['hermoso/open'] || ''); if (typeof api().setOpenInAppUrl === 'function') api().setOpenInAppUrl({ href: 'https://app.hermoso.ai/?tab=inspire' + (q.indexOf('brand=') === 0 ? '&' + q : '') }); } catch (e) {} }
+  openHere(); window.addEventListener('openai:set_globals', openHere);
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
   function setHeight(px) { try { var a = api(); if (typeof a.notifyIntrinsicHeight === 'function') a.notifyIntrinsicHeight(px); } catch (e) {} }
   function none() {
@@ -4569,6 +4585,17 @@ function callNamesOwnBrand(name, ctx, args) {
   const h = ctx && ctx.handleOf && ctx.handleOf[name];
   try { return !!(h && h.inputSchema && h.inputSchema.shape && Object.prototype.hasOwnProperty.call(h.inputSchema.shape, 'brand')); } catch { return false; }
 }
+const numberAsText = (v) => (typeof v === 'number' ? String(v) : v);
+const xArticleArg = (none) => (v) => {
+  if (typeof v === 'string' && v.trim().startsWith('{')) { try { v = JSON.parse(v); } catch {   } }
+  if (v === true || (typeof v === 'string' && /^true$/i.test(v.trim()))) return { title: '' };
+  if (v === null || (typeof v === 'string' && /^\s*(null)?\s*$/i.test(v))) return undefined;
+  if (v === false || (typeof v === 'string' && /^\s*false\s*$/i.test(v))) return none;
+  if (typeof v === 'string' || typeof v === 'number') return { title: String(v) };
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return v;
+  if (!Object.keys(v).length) return none;
+  return { ...v, title: v.title == null || typeof v.title === 'boolean' ? '' : numberAsText(v.title) };
+};
 const countOrFlag = () => z.preprocess((v) => (typeof v === 'boolean' ? undefined : v), z.number().optional()).optional();
 const PRICE_TTL_MS = 10 * 60e3;
 const PRICE_WAIT_MS = 1500;
@@ -7397,7 +7424,8 @@ function buildTools(rawServer, opts = {}, sink = null) {
   server.registerTool('hermoso_credits', {
     title: 'Credit balance',
     description: 'Return the credit balance, recent priced calls with their credits, and costModel (the one-sentence rule of what costs credits). THE RULE: most of Hermoso costs no credits in normal use: publishing, scheduling, replies, comments, DMs, analytics, ads management and connectors; only very heavy use past the plan\'s generous allowances uses credits (`posting` and `planLimits` say where the account is). Credits pay for running an AI model, Ad Spy research and other data lookups, website hosting, email from a Hermoso domain inbox (the user\'s own mailbox is free), and X (posting to X and reading X data bill per call; xCost gives its exact credits per post, with and without a link; managing X ads is free). Check before kicking off paid generation; answer "does posting cost credits?" with NO, not in normal use. Posting and Autopilot are included on Free for 30 days, then on every monthly plan. Every paid plan: no markup on models, on every credit the account spends, extra packs included (memberRate); Basic and Free pay standard prices.',
-    inputSchema: {}, outputSchema: {
+    inputSchema: { jobId: z.string().optional().describe('what ONE image or video cost, when the user asks: its job number (job_…, from get_job or list_jobs), however old') }, outputSchema: {
+      charge: z.object({ jobId: z.string().optional(), credits: z.number().nullable().optional(), charges: z.array(z.any()).optional() }).partial().optional().describe('with jobId: what that job cost; credits null = no charge recorded under it'),
       accountHeld: z.number().nullable().optional().describe('credits on hold for a render in progress: not spent yet, and already taken out of accountBalance, which is what can be spent now. If you state the balance while this is above 0, say both once'),
       accountBalance: z.number().nullable().optional().describe('the account’s Hermoso credit balance (authoritative when authed)'),
       balance: z.number().optional().describe('raw vendor meter balance (operator/local-dev surface)'),
@@ -7412,11 +7440,17 @@ function buildTools(rawServer, opts = {}, sink = null) {
       freePeriod: z.any().optional().describe("the Free plan's free period (when it applies): {endsAt, daysLeft, expired, paused[], message, nextPlan, upgradeUrl, packsLine, notice?, keepSentence?, deleteAfter?} — packsLine: a credit pack covers AI generation and never unlocks posting, Autopilot, inbox AI or hosting; notice: the pause date for an account that paid but has no plan; keepSentence/deleteAfter: how long the work is kept after the free period ends, when that rule is on"),
     },
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
-  }, wrap(async () => {
+  }, wrap(async ({ jobId } = {}) => {
+    if (jobId) {
+      const id = String(jobId).trim(), u = await apiGet('/api/billing/usage', { jobId: id, limit: 100 }), rows = u?.items || [], when = (r) => `${String(r.at).slice(0, 16).replace('T', ' ')} UTC`;
+      if (!rows.length) return ok(`No charge is recorded under ${id}. That does not mean it was free: the number can belong to another account or brand.`, { charge: { jobId: id, credits: null, charges: [] } });
+      const sum = Math.round(rows.reduce((n, r) => n + (Number(r.credits) || 0), 0) * 10) / 10;
+      return ok(`${id} cost ${sum} credits${rows.length > 1 ? ` in ${rows.length} charges:\n${rows.map((r) => `• ${when(r)} · ${r.label} · ${r.credits} credits`).join('\n')}` : ` (${rows[0].label}, ${when(rows[0])}).`}`, { charge: { jobId: id, credits: sum, charges: rows } });
+    }
     const d = await apiGet('/api/credits');
     const bal = d.accountBalance ?? d.balance;
     if (bal == null) throw Object.assign(new Error(signedOut() ? SIGN_IN_HINT : 'The balance could not be read just now. Try again in a moment; billing_status reads it too.'), { status: signedOut() ? 401 : 503, _signedOut: signedOut() });
-    let recent = ''; try { const u = await apiGet('/api/billing/usage', { limit: 20 }); if (u?.items?.length) recent = `\nRecent charges (newest first):\n${u.items.map((r) => `• ${String(r.at).slice(0, 16).replace('T', ' ')} UTC · ${r.label} · ${r.credits} credits${r.jobId ? ` · ${r.jobId}` : ''}`).join('\n')}${u.items.some((r) => r.jobId) ? '\nAsked what one image or video cost: add only the rows with its own job number (get_job and list_jobs give it). Rows with no job number are other work.' : ''}`; } catch {}
+    let recent = ''; try { const u = await apiGet('/api/billing/usage', { limit: 20 }); if (u?.items?.length) recent = `\nRecent charges (newest first):\n${u.items.map((r) => `• ${String(r.at).slice(0, 16).replace('T', ' ')} UTC · ${r.label} · ${r.credits} credits${r.jobId ? ` · ${r.jobId}` : ''}`).join('\n')}${u.items.some((r) => r.jobId) ? '\nAsked what one image or video cost: add only the rows with its own job number (get_job and list_jobs give it). Rows with no job number are other work. An older one is not in this list: hermoso_credits with its jobId reads that charge.' : ''}`; } catch {}
     const _shopLine = (d.planUpsell === true || hostHidesCommerce()) ? await shopifyOriginLine() : null;
     const _mr = d.memberRate === true ? ' This account\'s plan has no markup on models.' : d.planUpsell === true && !hostHidesCommerce() && !_shopLine ? ' Every paid plan has no markup on models, so credits go twice as far (upgrade_plan); Basic, Free and top-up credits use standard prices.' : '';
     const _po = d.posting?.line ? ` Posting: ${hostHidesCommerce() ? neutralLimitText(d.posting.line) : d.posting.line}` : '';
@@ -9110,7 +9144,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     xQuotePostId: z.string().optional().describe('X — the numeric id of an X post this one QUOTES: the last part of its URL. NAMED xQuotePostId, NOT quotePostId, because `quotePostId` on this same schedule belongs to THREADS. Billed at X’s higher LINK rate.'),
     communityId: z.string().optional().describe('X — publish into an X COMMUNITY instead of the main timeline: the number in the community’s own URL (x.com/i/communities/<id>). The connected account must be a MEMBER of it.'),
     paidPartnership: z.boolean().optional().describe('INSTAGRAM AND X — the PAID PARTNERSHIP label, a compliance declaration: set it when the post is sponsored, gifted or otherwise paid for. OPT-IN ONLY, never assume it on the user’s behalf. On Instagram, brandedContentSponsorIds names the brands behind it.'),
-    xArticle: z.object({ title: z.string().describe('X Article headline; the post text becomes the article body in markdown'), headings: z.enum(['blocks', 'text']).optional().describe('blocks (default) keeps real headings; text turns headings into bold lines') }).optional().describe('X: publish the X item as a long-form X ARTICLE. title is its headline, the X text (message or captions.x) its markdown body, the image its cover. A picture on a line of its own (![caption](Hermoso file url)) is placed in the body, up to 10. Refused now if the markdown has formatting X cannot hold. X allows about 5 Articles a day; one that fires into that cap fails with the reset time and can be retried.'),
+    xArticle: z.preprocess(xArticleArg(undefined), z.object({ title: z.string().describe('X Article headline; the post text becomes the article body in markdown'), headings: z.enum(['blocks', 'text']).optional().describe('blocks (default) keeps real headings; text turns headings into bold lines') }).optional()).optional().describe('X: publish the X item as a long-form X ARTICLE. title is its headline, the X text (message or captions.x) its markdown body, the image its cover. A picture on a line of its own (![caption](Hermoso file url)) is placed in the body, up to 10. Refused now if the markdown has formatting X cannot hold. X allows about 5 Articles a day; one that fires into that cap fails with the reset time and can be retried.'),
     collaborators: z.array(z.string()).optional().describe('INSTAGRAM COLLAB — up to 3 Instagram usernames invited to CO-AUTHOR the post, so it appears on their profile too once they accept. Handles only ("hermosoai"; a leading @ is fine). Instagram must be one of the `channels`, else REFUSED now; other channels in the schedule publish without co-authors. THE INVITE IS SENT WHEN THE POST FIRES and stays PENDING until they accept: check instagram_collaborators before saying it is live on both profiles.'),
     userTags: z.array(z.union([z.string(), z.object({ username: z.string(), x: z.number().min(0).max(1).optional(), y: z.number().min(0).max(1).optional() })])).optional().describe('INSTAGRAM USER TAGS — tag people (public accounts) on the post; each is notified. Usernames, or { username, x, y } with x/y from 0 to 1 = where the tag sits on the IMAGE (a tag without a position sits at the centre). A Reel tag takes no position; a story position is optional. Not on a carousel (refused by name).'),
     audience: z.object({ countries: z.array(z.string()).optional().describe('two-letter codes, e.g. ["CA","US"]'), regions: z.array(z.string()).optional().describe('Meta location keys for regions/states'), cities: z.array(z.string()).optional().describe('Meta location keys for cities'), minAge: z.union([z.literal(13), z.literal(15), z.literal(18), z.literal(21), z.literal(25)]).optional().describe('Facebook Page post audience: minimum age, one of 13, 15, 18, 21 or 25') }).optional().describe('FACEBOOK PAGE POST ONLY — limit who can see this organic post to people in these places and/or over this age (Facebook allows 13, 15, 18, 21 or 25). Not on Instagram, Threads or a Facebook Reel (a vertical clip becomes a Reel): those are refused. Region and city keys come from the Meta ads location search.'),
@@ -9339,7 +9373,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     const _flt = { ...(status?.length ? { status: status.join(',') } : {}), ...(search ? { search } : {}), ...(labels?.length ? { labels: labels.join(',') } : {}), ...(externalId ? { externalId } : {}), ...(createdBy ? { createdBy } : {}), ...(from ? { from } : {}), ...(to ? { to } : {}), ...(sort ? { sort } : {}) };
     const clamp = (v, dflt) => { const k = Math.floor(Number(v)); return Number.isFinite(k) && k >= 0 ? Math.min(k, 200) : dflt; };
     const dated = !!(from || to), firedShown = clamp(fired, dated ? 200 : 15);
-    const d = await apiGet('/api/schedule', { ...(brand ? { brandId: brand } : {}), ..._flt, ...(id || readWhole ? {} : { pageFired: firedShown, ...(after ? { pageAfter: after } : {}), ...(channel ? { pageChannel: channel } : {}) }) });
+    const d = await apiGet('/api/schedule', { ...(brand ? { brandId: brand } : {}), ..._flt, ...(id ? { id: String(id).trim() } : readWhole ? {} : { pageFired: firedShown, ...(after ? { pageAfter: after } : {}), ...(channel ? { pageChannel: channel } : {}) }) });
     if (d != null && !(Array.isArray(d.scheduled) && Array.isArray(d.history))) throw new Error('Hermoso answered without the list of posts, so this does not mean nothing is scheduled. Nothing was changed. Call list_scheduled again; if it repeats, tell the user their calendar could not be read just now.');
     const unread = [d.queueUnreadable && 'some queued posts', (d.historyUnreadable || d.receiptsUnreadable) && 'some posts that already went out', d.draftsUnreadable && 'the drafts'].filter(Boolean);
     const unreadLine = unread.length ? ` ⚠ Could not read ${unread.join(' and ')} just now, so this list may be missing posts, and an empty list does not mean nothing is there. Nothing was changed; call list_scheduled again in a minute.` : '';
@@ -9429,7 +9463,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     const waitLine = waitQ.length ? ` ⚠ ${waitQ.length} queued post${waitQ.length === 1 ? '' : 's'} cannot go out until the user reconnects ${[...new Set(waitQ.flatMap((r) => r.waitingForReconnect.map((w) => w.label)))].join(' and ')}: ${waitQ.slice(0, 3).map((r) => `${r.id} at ${r.at}`).join(', ')}${and(waitQ, 3)}.${waitNotes.length ? ' ' + waitNotes.map((i) => i.agentNote).join(' ') : ''}` : '';
     const planQ = qAll.filter((r) => r.planHold); const planLine = planQ.length ? ` ⚠ ${planQ.length} queued post${planQ.length === 1 ? ' is' : 's are'} on hold and will not go out at the time shown (${planQ.slice(0, 5).map((r) => r.id).join(', ')}${and(planQ)}): ${planQ[0].planHold.kind === 'plan_limit' ? 'the account is past what the plan covers' : 'the free period has ended and no plan is picked'}. billing_status has the way out.` : '';
     const askQ = qAll.filter((r) => r.needsAnswer); const askLine = askQ.length ? ` ⚠ ${askQ.length} queued post${askQ.length === 1 ? ' needs' : 's need'} an answer (${askQ.slice(0, 5).map((r) => r.id).join(', ')}${and(askQ)}): ${String(askQ[0].needsAnswer.question).slice(0, 500)} Ask the user, then reschedule_post the id with linkedinOrganizationId.` : '';
-    const ytQ = qAll.filter((r) => r.youtubeDay); const ytLine = ytQ.length ? ` ${ytQ.length} queued YouTube post${ytQ.length === 1 ? '' : 's'} (${ytQ.slice(0, 5).map((r) => r.id).join(', ')}${and(ytQ)}): YouTube's daily limit may be full by then, so this may go out late. youtubeDay.nextOpen is the next open time, and reschedule_post moves one if the user wants.` : '';
+    const ytQ = qAll.filter((r) => r.youtubeDay); const ytLine = ytQ.length ? ` ${ytQ.length} queued YouTube post${ytQ.length === 1 ? '' : 's'} (${ytQ.slice(0, 5).map((r) => r.id).join(', ')}${and(ytQ)}): ${ytQ[0].youtubeDay.line || 'YouTube\'s daily limit is probably full by then.'} youtubeDay.nextOpen is the next open time, and reschedule_post moves one if the user wants.` : '';
     const igHeldLine = Array.isArray(d.postingHolds) && d.postingHolds.length ? ` ⚠ Instagram posting is held for ${d.postingHolds.map((x) => x.who || x.account).join(', ')}: Meta restricted the account for suspected spam, so its scheduled Instagram posts wait. Resume with instagram_posting_hold once the account holder has checked Account Status in the Instagram app.` : '';
     const tz = d.postingSchedule?.timezoneKnown !== false && d.postingSchedule?.timezone || 'UTC';
     const { line: scopeSaid = '', ...scope } = d.scope || {};
@@ -9446,7 +9480,9 @@ function buildTools(rawServer, opts = {}, sink = null) {
       const whole = first && parts.length === 3   && !unread.length && !parts.some((p) => p.left > 0) && (from || !d.historyMore);
       const said = whole ? ` This is all of it: every post counted here is listed below${chat ? ' and in the data' : ''}, so no further call is needed.` : pageSentence('list_scheduled', parts);
       const cutNote = step === SCHED_STEPS[0] || !(Q.rows.length + F.rows.length + D.rows.length) ? '' : `the rest of each text and its picture or video link${step.extras ? '' : ', labels and your own ids'}. list_scheduled with one post's id returns it whole.`;
-      return ok(`${want ? `${want}: ` : ''}${q} post${q === 1 ? '' : 's'} queued, ${h} already fired.${days ? perDaySentence(days, tz) : ''}${unreadLine}${scopeLine}${aftLine}${warnings}${said}${rowsText}${cutNote && `\nLeft out here: ${cutNote}`}`,
+      const span = from && to ? (Date.parse(to) - Date.parse(from)) / 864e5 : 0, wk = first && span >= 5.5 && span <= 7.5 ? cardWeek(from, _extra?._meta?.['openai/locale']) : null;
+      const weekLine = wk && wk.from !== String(from).slice(0, 10) ? ` These dates are not the calendar's own week, which is ${wk.from} to ${wk.to}.` : '';
+      return ok(`${want ? `${want}: ` : ''}${q} post${q === 1 ? '' : 's'} queued, ${h} already fired.${days ? perDaySentence(days, tz) : ''}${weekLine}${unreadLine}${scopeLine}${aftLine}${warnings}${said}${rowsText}${cutNote && `\nLeft out here: ${cutNote}`}`,
         { queuedTotal: q, firedTotal: h, draftsTotal: dAll.length, needsNewTimeTotal: nntAll.length, ...(days ? { perDay: days, perDayTimezone: tz } : {}), complete: !!whole, ...(cutNote ? { leftOutHere: cutNote } : {}), ...about, ...(d.scope ? { scope } : {}), scheduled: Q.rows.map(row), history: fRows.map(row), drafts: D.rows.map(row),
           listed: Object.fromEntries(parts.map((p) => [p.word, { shown: p.shown, total: p.total, left: p.left, ...(p.left > 0 && p.after ? { nextAfter: p.after } : {}) }])) });
     };
@@ -9510,7 +9546,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       xQuotePostId: z.string().optional().describe('X — the post this one QUOTES; an empty string removes the quote. Named apart from the Threads `quotePostId` on this same schedule.'),
       communityId: z.string().optional().describe('X — the community to publish into; an empty string goes back to the main timeline.'),
       paidPartnership: z.boolean().optional().describe('INSTAGRAM AND X — the paid-partnership label; false turns it off.'),
-      xArticle: z.object({ title: z.string().optional().describe('X Article headline; the post text becomes the article body in markdown'), headings: z.enum(['blocks', 'text']).optional().describe('blocks (default) keeps real headings; text turns headings into bold lines') }).optional().describe('X: replaces the X Article (title, headings); {} makes it an ordinary X post again.'),
+      xArticle: z.preprocess(xArticleArg({}), z.object({ title: z.string().optional().describe('X Article headline; the post text becomes the article body in markdown'), headings: z.enum(['blocks', 'text']).optional().describe('blocks (default) keeps real headings; text turns headings into bold lines') }).optional()).optional().describe('X: replaces the X Article (title, headings); {} makes it an ordinary X post again.'),
       collaborators: z.array(z.string()).optional().describe('INSTAGRAM \u2014 replaces the WHOLE collab list (up to 3 usernames); an explicit [] removes the co-authors and the post goes out as an ordinary single-author post. Only takes effect if the post has not fired yet \u2014 an invite already sent cannot be withdrawn from here.'),
       userTags: z.array(z.union([z.string(), z.object({ username: z.string(), x: z.number().min(0).max(1).optional(), y: z.number().min(0).max(1).optional() })])).optional().describe('INSTAGRAM USER TAGS — usernames, or { username, x, y } (0–1 on the image); same rules as schedule_post’s userTags.'),
       trialReel: z.enum(['MANUAL', 'SS_PERFORMANCE', '']).optional().describe('INSTAGRAM \u2014 replaces the trial-reel setting on a queued Reel (MANUAL or SS_PERFORMANCE); an explicit "" turns the trial off and it goes out as an ordinary Reel. Only takes effect while the post is still queued \u2014 a Reel already published cannot be converted into a trial.'),
@@ -10041,7 +10077,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     inputSchema: {
       ...PUBLISH_SAFETY,
       ...HOOK_ATTR,
-      title: z.string().optional().describe('the Article title, at most 100 characters (X will not publish a longer one). Shows on the timeline card.'),
+      title: z.preprocess(numberAsText, z.string().optional()).optional().describe('the Article title, at most 100 characters (X will not publish a longer one). Shows on the timeline card.'),
       body: z.string().optional().describe('the article body, as markdown or plain prose. Markdown headings, lists, quotes, links, emphasis, ``` code fences and | pipe | tables | are all converted to X’s own Article structure.'),
       coverImageUrl: z.string().optional().describe('optional cover picture for the Article — a Hermoso render URL or an upload_file url. Must be a STILL image; X Article covers are not videos.'),
       headings: z.enum(['blocks', 'text']).optional().describe('“blocks” (default): # and ## become X’s own headings; ### and deeper become bold lines, because X Articles refuse a third-level heading. “text”: every heading becomes a BOLD paragraph (words kept, structure lost). The reply says which.'),
@@ -10630,7 +10666,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       locationId: z.string().optional().describe('which listing — omit when only one is shared with this profile'),
       limit: z.number().optional().describe('1–50, default 20'),
       orderBy: z.enum(['updateTime desc', 'updateTime', 'rating', 'rating desc']).optional().describe('default newest first'),
-      pageToken: z.string().optional().describe('next page token from the previous reply'),
+      pageToken: z.string().optional().describe('nextPageToken from the previous reply, e.g. after-20; any limit goes with it'),
     },
     outputSchema: { ok: z.boolean().optional(), location: z.string().optional(), count: z.number().optional(), averageRating: z.number().optional(), totalReviewCount: z.number().optional(), reviews: z.array(z.any()).optional(), nextPageToken: z.string().optional(), note: z.string().optional() },
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
@@ -12210,7 +12246,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
   }));
   server.registerTool('reply_to_meta_message', {
     title: 'Reply to a Messenger / Instagram DM',
-    description: 'Send a text reply to someone who has messaged the brand. THIS REACHES A REAL PERSON — show the user the exact text and who it goes to, get a yes, then send. Pass `conversationId`: Hermoso checks Meta’s 24-hour window for free BEFORE sending, refuses with the real reason instead of letting Meta refuse it, and finds the person when `recipientId` is left out (several people in it: nothing is sent, and it asks which). With `recipientId` alone it sends and discloses that the window could not be checked. HERMOSO SENDS REPLIES ONLY, never proactive messages: any reply inside 24 hours, and a person’s own reply for up to 7 days (`humanAgent: true`). THE ONE PROACTIVE THING MESSENGER ALLOWS IS A MARKETING-MESSAGES SUBSCRIPTION: to ask a person in the inbox to SUBSCRIBE to marketing messages, call request_messenger_optin (Meta’s own opt-in template, in the ads group; if it is not in your list, search for it first). Never answer that with a plain-text reply asking them to say YES, and never say the capability does not exist. And a closed window is a RULE that only the person writing again reopens. `recipientId` is a PAGE-SCOPED ID on Messenger and an INSTAGRAM-SCOPED ID on Instagram (read_meta_conversation returns it as `replyTo`); a username or a handle is not one and cannot be turned into one. ACCEPTED IS NOT DELIVERED — never report it as delivered or read. RICH REPLIES: `attachments` (photos, video, voice notes, PDFs by https URL; upload_file turns a local file into one), `buttons` (up to 3 link or postback buttons under the text), `cards` (a carousel of up to 10), `quickReplies` (up to 13 tap-to-answer chips), `replyToMessageId` (answer one earlier message), `senderAction` (typing_on, typing_off or mark_seen, sent first). One reply can become several Meta messages, sent in order: the text, the media, the cards; the answer lists each part and, when one is refused, which parts went out. Limits are Meta’s and a reply over one is refused, never cut (Instagram text is 1000 bytes). 0 credits.',
+    description: 'Send a text reply to someone who has messaged the brand. THIS REACHES A REAL PERSON — show the user the exact text and who it goes to, get a yes, then send. Pass `conversationId`: Hermoso checks Meta’s 24-hour window for free BEFORE sending, refuses with the real reason instead of letting Meta refuse it, and finds the person when `recipientId` is left out (several people in it: nothing is sent, and it asks which). With `recipientId` alone it sends and discloses that the window could not be checked. HERMOSO SENDS REPLIES ONLY, never proactive messages: any reply inside 24 hours, and a person’s own reply for up to 7 days (`humanAgent: true`). THE ONE PROACTIVE THING MESSENGER ALLOWS IS A MARKETING-MESSAGES SUBSCRIPTION: to ask a person in the inbox to SUBSCRIBE to marketing messages, call request_messenger_optin (Meta’s own opt-in template, in the ads group; if it is not in your list, search for it first). Never answer that with a plain-text reply asking them to say YES, and never say the capability does not exist. A closed window reopens only when that person writes again. `recipientId` is a PAGE-SCOPED ID on Messenger and an INSTAGRAM-SCOPED ID on Instagram (read_meta_conversation returns it as `replyTo`); a username or a handle is not one and cannot be turned into one. ACCEPTED IS NOT DELIVERED — never report it as delivered or read. RICH REPLIES: `attachments` (photos, video, voice notes, PDFs by https URL; upload_file turns a local file into one), `buttons` (up to 3 link or postback buttons under the text), `cards` (a carousel of up to 10), `quickReplies` (up to 13 tap-to-answer chips), `replyToMessageId` (answer one earlier message), `senderAction` (typing_on, typing_off or mark_seen, sent first). One reply can become several Meta messages, sent in order: the text, the media, the cards; the answer lists each part and, when one is refused, which parts went out. Limits are Meta’s and a reply over one is refused, never cut (Instagram text is 1000 bytes). 0 credits.',
     inputSchema: {
       recipientId: z.string().optional().describe('the PSID (Messenger) or IGSID (Instagram) to reply to — `replyTo` from read_meta_conversation. Optional with conversationId'),
       text: z.string().optional().describe('the reply text; optional when sending only attachments, cards or a senderAction'),
@@ -18651,14 +18687,14 @@ function buildTools(rawServer, opts = {}, sink = null) {
     description: "This month's hosting usage per hosted project (publish_page): requests and bytes served, bytes stored, publishes, form leads, and the credits it comes to, beside the monthly spend cap. Hosting is paid in advance from the credit balance, a block at a time. Asking for this month also runs the regular hosting check: it can charge the next block that is due, and pause or resume hosted projects by the cap or the balance. The report itself is free.",
     inputSchema: { name: z.string().optional().describe('one project; default all'), month: z.string().optional().describe('YYYY-MM; default this month') },
     outputSchema: useOut,
-    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
   }, wrap(async (a = {}) => { const d = await apiGet('/api/sites/usage', a); return ok(d.note, d); }));
   server.registerTool('set_site_spend_cap', {
     title: 'Cap hosting spend',
     description: "Set a monthly credit cap on the account's hosting usage (list_site_usage): the owner is emailed at 80%, and at 100% every hosted project answers \"paused\" until the cap is raised or removed, or the month turns. monthlyCredits null removes the cap. Free.",
     inputSchema: { monthlyCredits: z.number().nullable().describe('the cap in credits a month, or null to remove it') },
     outputSchema: useOut,
-    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
   }, wrap(async (a = {}) => { const d = await apiPost('/api/sites/spend-cap', a); return ok(d.note, d); }));
   const admOut = { ok: z.boolean().optional(), page: z.string().optional(), version: z.number().optional(), files: z.number().optional(), bytes: z.number().optional(), url: z.string().optional(), expiresAt: z.string().optional(), commit: z.string().optional(), commitUrl: z.string().optional(), lines: z.array(z.any()).optional(), count: z.number().optional(), errors: z.number().optional(), snapshot: z.any().optional(), snapshots: z.array(z.any()).optional(), sql: z.string().optional(), safetySnapshot: z.string().optional(), sent: z.number().optional(), bounced: z.number().optional(), refused: z.number().optional(), suppressed: z.any().optional(), users: z.array(z.any()).optional(), user: z.any().optional(), total: z.number().optional(), dryRun: z.boolean().optional(), needsConfirm: z.boolean().optional(), note: z.string().optional() };
   const admName = z.string().describe('the project (its hermoso.page name)');
@@ -22770,6 +22806,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     outputSchema: { ok: z.boolean().optional(), sent: z.number().optional(), events: z.any().optional(), dedupeIds: z.array(z.string()).optional(), note: z.string().optional() },
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
   }, wrap(async (a) => { const d = await apiPost('/api/applovin-ads/events', a); return ok(d.note, d); }));
+  const oaiCrop = z.union([z.enum(['auto', 'none']), z.object({ x: z.number(), y: z.number(), width: z.number(), height: z.number() })]);
   const oaiCreativeShape = z.object({
     title: z.string().describe('the headline — 3 to 50 characters, enforced'),
     body: z.string().describe('the description under the headline — 100 characters maximum, enforced'),
@@ -22778,6 +22815,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
     fileId: z.string().optional().describe('reuse an image ChatGPT Ads already holds: the fileId list_openai_ads_campaigns returns for an existing ad (list with adGroupId). Wins over imageUrl; use it to copy an ad exactly'),
     imageUrls: z.array(z.string()).optional().describe('4–6 public https URLs of EXACTLY square (1:1) stills, in display order, for an ad with MULTIPLE images (one title, body and landing page shared by all). Each URL is measured before anything is uploaded: OpenAI refuses an image even 1 pixel off square, and a set of 16:9 images. OpenAI enables this per ad account, and with automatic bidding only if the account is also enabled for that — otherwise use a fixed bid. Not with imageUrl/fileId or price'),
     fileIds: z.array(z.string()).optional().describe('the same as imageUrls with images already on the account (4–6 file ids); may be mixed with imageUrls, ids first. On an edit, omit both to keep the ad\u2019s current images; a new list replaces them all'),
+    imageCrops: z.object({ square: oaiCrop.optional(), landscape: oaiCrop.optional() }).optional().describe('how ONE image is cropped, for the square and the 16:9 (landscape) card: "auto" lets OpenAI frame it, {x, y, width, height} is a fixed crop in fractions of the picture (0 to 1), "none" removes a saved crop. Not with several images or a price. On an edit, omit it to keep the crops the ad has'),
     price: z.string().optional().describe('optional price string shown on the card'),
   });
   const oaiProductSetShape = z.object({
@@ -24378,7 +24416,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       bidStrategy: z.enum(['fixed_bid', 'maximize_clicks', 'maximize_conversions', 'target_cpc', 'target_cpa']).optional().describe("CHANGE HOW THIS AD GROUP BIDS. BIDDING IS REPLACED WHOLESALE, so a patch that moves the bid without restating the strategy would DEMOTE a maximize_* or target_* ad group, and one that sets a strategy without restating maxBid / the target DELETES it — both are refused by name with what would have been lost. To move an existing Max Bid / Max CPC ad group (fixed_bid, retired 2027-01-01) onto a target from 2026-11-09, pass bidStrategy target_cpa + targetCpa (conversions campaign) or target_cpc + targetCpc (clicks campaign); the old maxBid is dropped on purpose because OpenAI refuses both together. maximize_clicks / maximize_conversions is intelligent bidding."),
       targetCpa: z.number().optional().describe("Target CPA in the account currency: the average cost per conversion OpenAI aims for (bidStrategy target_cpa, conversions campaign, from 2026-11-09). Billing stays per click. Not with maxBid."),
       targetCpc: z.number().optional().describe("Target CPC in the account currency: the average cost per click OpenAI aims for (bidStrategy target_cpc, clicks campaign, from 2026-11-09). Not with maxBid."),
-      creative: oaiCreativeShape.optional().describe('REPLACES the ad’s creative (text + image card only)'),
+      creative: oaiCreativeShape.partial().optional().describe('the ad’s text + image card: pass the fields to change, the others stay as they are'),
       landingPageQueryTemplate: z.string().optional().describe('query string added to every landing page click, e.g. utm_source=chatgpt&utm_content={ad_id}. Placeholders: {campaign_id} {ad_group_id} {ad_id} {ad_account_id} {oppref}; oppref and olref cannot be parameter names. On an update, an empty string clears it.'),
       audienceBidMultipliers: z.array(z.object({ customAudienceId: z.string().describe('custom audience id to bid more or less for, from list_openai_ads_audiences'), multiplier: z.number().describe('0.1 to 10; 2 bids twice as much for this audience') })).optional().describe('bid more or less for people in a custom audience (eligible ids: list_openai_ads_audiences with intendedUse bid_multiplier, about 25,000 matched users). On an update this REPLACES the list; [] removes them all, and a bid change keeps the existing multipliers.'),
       confirm: z.boolean().optional().describe('REQUIRED true to change budget / bid / creative on a LIVE object'),
@@ -26251,7 +26289,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
   }));
   server.registerTool('authorize_tiktok_ads_spark_post', {
     title: 'Apply a TikTok Spark Ads authorization code',
-    description: 'Apply an authorization code so this ad account may promote somebody else’s TikTok post. THE CODE CANNOT BE MINTED FROM THE API — only the post’s owner can generate one, in the TikTok app: open the post -> three-dot menu -> Ad settings -> toggle Ad authorization -> choose a duration -> copy the code. Ask them for it; there is no way around this and no endpoint that creates one. Applying a code SPENDS NOTHING and creates nothing that can serve — it only grants permission — so it is deliberately not confirm-gated. If the post is a DUET or STITCH of another post, or mentions one, TikTok requires the ORIGINAL post owner’s code too: pass it as originalPostAuthCode or the call is refused. THE ANSWER IS THE READ-BACK: the reply lists the posts now authorised, because TikTok’s own response body is empty and a bare 200 proves nothing.',
+    description: "Use this when the user has a TikTok Spark Ads authorization code and wants to run that post as an ad. It gives this ad account permission to promote the post and lists the posts it may now promote. It creates no ad and spends nothing. Where a code comes from: for a post of the brand's own connected account, set_tiktok_post_ad_authorization; for a video in a TikTok One campaign, request_tiktok_tto_spark_authorization; for any other post, its owner copies it in the TikTok app (the post, the three-dot menu, Ad settings, Ad authorization, a duration, copy the code). A duet or stitch, or a post that mentions another one, also needs the original owner's code in originalPostAuthCode.",
     inputSchema: {
       advertiserId: z.string().optional().describe('ad account id (list_tiktok_ads_accounts); omit if only one'),
       authCode: z.string().describe('the code the post owner generated in the TikTok app. Paste it verbatim — Hermoso handles the + / %2B escaping TikTok warns about.'),
@@ -31539,7 +31577,7 @@ function buildTools(rawServer, opts = {}, sink = null) {
       refImages: z.array(z.string()).optional().describe('local file paths or URLs of product/logo references to composite in. ON THE POSE MODELS — any row hermoso_capabilities marks `needsRefs` with a `refsMax`, such as putting your product in someone’s hands or a virtual try-on — THE ORDER IS THE CONTRACT AND IT IS NOT A COMPOSITE: refImages[0] is the PERSON photo, and the rest (up to `refsMax` minus one) are the product or garment photos. Reversed, you get the product wearing the person. A 4th product is dropped and the reply says so. ' + LIKENESS_TERMS),
       useBrand: z.boolean().optional().describe('default true with no `model`, false with one: with no refImages, the server hydrates the SAVED brand’s product/logo references so the output lands on-brand; true/false always wins'),
       raw: z.boolean().optional().describe('RAW MODEL ACCESS: run the caller’s prompt on the named model with no Hermoso adjustments at all — the prompt reaches the provider byte-identical (no hex-to-colour-name rewrite, no prepended fidelity preamble) and NO saved-brand product photos are attached, so the model you name is the model that renders. Use it to drive the raw catalog; leave it off for an on-brand ad. Billing, the durable Library landing and per-model validation are unchanged.'),
-      aspectRatio: z.string().optional().describe("e.g. '1:1', '9:16', '16:9', '4:5'. Each model draws its own list (hermoso_capabilities prints it per model, e.g. Nano Banana 2 goes to 1:8 and 8:1); a ratio the chosen model cannot draw is refused before anything is charged"),
+      aspectRatio: z.string().optional().describe("e.g. '1:1', '9:16', '16:9', '4:5'. Each model draws its own list (hermoso_capabilities prints it per model, e.g. Nano Banana 3 goes to 1:8 and 8:1); a ratio the chosen model cannot draw is refused before anything is charged"),
       model: z.string().optional().describe('image model id from hermoso_capabilities. A model whose `refs.mode` is "edit" there (gpt-image-2.6, gpt-image-2.5) takes your refImages on ITS OWN editor, up to its `refs.max`, instead of the default compositor'),
       job: z.enum(['static_ad', 'product_photo', 'marketplace', 'thumbnail', 'character_sheet', 'vector']).optional().describe('what the picture is for. With no `model` named it renders on the engine judged best for that job (hermoso_capabilities `jobEngines.image` lists them): static_ad (the default when neither `model` nor `job` is given, unless the prompt asks for no text on the picture) = a finished image ad with its headline, copy and button on the picture; product_photo = a studio, lifestyle, flat-lay or spotlight photo of the real product; marketplace = a listing card; thumbnail = a video cover (make_thumbnail is the full thumbnail pipeline); character_sheet = a multi-view sheet of one person; vector = a logo, icon or flat illustration as an editable SVG (it takes no reference pictures, so the saved brand\'s photos stay off it). A named `model` always wins'),
       format: z.enum(['png', 'gif', 'svg']).optional().describe('the file to make (default png). gif = an ANIMATED GIF, a short loop with no sound (describe the subject, the motion and the loop); svg = an editable VECTOR (logo, icon, flat illustration). Both run on gpt-image-2.6 (default) or gpt-image-2.6-flare and take no refImages, mask or markup; the saved brand\'s photos stay off them. nano-banana-3: a layered SVG (picture layers, live text), refImages allowed. hermoso_capabilities prints each one\'s credits under `formats`'),
@@ -36029,7 +36067,7 @@ function memoryNoteVerdict(text) {
       durationSeconds: z.number().optional().describe('the video length in seconds'),
       frameTimes: z.array(z.number()).optional().describe('timestamps (seconds) of the sampled frames'),
       transcript: z.string().nullable().optional().describe('verbatim voiceover + on-screen text with a beat list (null when silent/unreachable)'),
-      words: z.array(z.any()).optional(), anchors: z.array(z.any()).optional(), cues: z.array(z.any()).optional(),
+      words: z.array(z.any()).optional(), anchors: z.array(z.any()).optional(), cues: z.array(z.any()).optional(), missing: z.array(z.any()).optional(),
     },
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true, idempotentHint: false },
   }, wrap(async ({ url, frames, words: wordsIn, anchors }) => {
@@ -36050,9 +36088,9 @@ function memoryNoteVerdict(text) {
       const list = (d.words || []).slice(0, 3000).map(x => `[${x.start.toFixed(2)}-${x.end.toFixed(2)}]${x.word}`).join(' ');
       const anc = Array.isArray(d.anchors) ? `\n\nAnchors:\n${d.anchors.map(a => a.error ? `- ${JSON.stringify(a.anchor)}: ${a.error}` : `- ${a.kind} "${a.word}" (${a.occurrence} of ${a.of}): ${a.time}s  [word ${a.start}-${a.end}s]`).join('\n')}\n${d.editRule || ''}` : '';
       const cq = Array.isArray(d.cues) ? `\n\nCaption cues for add_subtitles:\n${JSON.stringify(d.cues)}` : '';
-      return `\n\nWord timings (${d.wordCount || 0} words, ${d.timing || 'word-level'}):\n${list || `(none: ${d.note || 'no speech was heard'})`}${(d.words || []).length > 3000 ? ' …' : ''}${anc}${cq}`;
+      return `\n\nWord timings (${d.wordCount || 0} words, ${d.timing || 'word-level'}):\n${list || `(none: ${d.note || 'no speech was heard'})`}${(d.words || []).length > 3000 ? ' …' : ''}${d.missingNote ? `\n${d.missingNote}` : ''}${anc}${cq}`;
     };
-    const wordOut = (w) => (w && w.r ? { words: w.r.words, ...(w.r.anchors ? { anchors: w.r.anchors } : {}), ...(w.r.cues ? { cues: w.r.cues } : {}), durationSeconds: w.r.durationSeconds } : {});
+    const wordOut = (w) => (w && w.r ? { words: w.r.words, ...(w.r.anchors ? { anchors: w.r.anchors } : {}), ...(w.r.cues ? { cues: w.r.cues } : {}), ...(w.r.missing ? { missing: w.r.missing } : {}), durationSeconds: w.r.durationSeconds } : {});
     if (words === 'only') {
       const w = await wr;
       if (w.e) throw w.e;

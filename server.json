@@ -3,7 +3,7 @@
   "name": "io.github.hermoso-ai/hermoso",
   "title": "Hermoso: Google Ads, Meta, Instagram, TikTok, YouTube and LinkedIn MCP server",
   "description": "MCP server for marketing: Instagram, TikTok, Facebook, ads and AI video. 1,800+ tools. Start free.",
-  "version": "0.1.783",
+  "version": "0.1.785",
   "websiteUrl": "https://hermoso.ai/mcp/",
   "repository": {
     "url": "https://github.com/hermoso-ai/hermoso",
@@ -93,7 +93,7 @@
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "hermoso",
-      "version": "0.1.783",
+      "version": "0.1.785",
       "runtimeHint": "npx",
       "transport": {
         "type": "stdio"

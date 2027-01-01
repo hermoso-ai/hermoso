@@ -198,7 +198,8 @@ main{padding:12px}
 .note{color:var(--muted);padding:16px 4px;text-align:center}
 .note.err{color:var(--warn)}
 .note.left{text-align:left;padding:6px 0}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:10px;grid-auto-flow:row dense}
+.grid>.detail{grid-column:1/-1;margin-top:0}
 .tile{position:relative;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;background:var(--card);aspect-ratio:1/1;padding:0;cursor:var(--cur)}
 .tile img{width:100%;height:100%;object-fit:cover;display:block}
 .tile .ph{display:flex;align-items:center;justify-content:center;height:100%;color:var(--muted);font-size:12px;padding:6px;text-align:center}
@@ -610,7 +611,7 @@ const APP_SCRIPT = String.raw`<script>
   var SECTIONS_FOR = { home: ['brand', 'brands', 'library', 'jobs', 'prefs', 'connectors'], library: ['library', 'jobs', 'brands', 'calendar'], jobs: ['jobs', 'brands'], calendar: ['brands', 'connectors'], ads: ['brands', 'connectors'], create: ['brand', 'brands', 'library', 'creators', 'products', 'prefs'], setup: ['brand', 'brands', 'connectors'] };
   var EDITABLE = ['queued', 'scheduled'];
   var state = {
-    view: 'home', surface: 'panel', data: null, host: {}, caps: {}, selected: [], focus: null, busy: false, pollTimer: null, pollStarted: 0, routed: false, ready: false,
+    view: 'home', surface: 'panel', data: null, host: {}, caps: {}, selected: [], ctxBusy: 0, ctxAt: 0, focus: null, busy: false, pollTimer: null, pollStarted: 0, routed: false, ready: false,
     composer: { mentions: [], menu: [], hi: 0, loadingPool: false },
     brief: { step: 'form', format: 'image', aspect: '1:1', length: 15, count: 4, product: null, productPhoto: null, creator: null, asset: null },
     setup: { step: 'brand', mode: 'website', editing: false, drafting: false, draft: null, watch: null, watchUntil: 0, watchTimer: null },
@@ -658,7 +659,7 @@ const APP_SCRIPT = String.raw`<script>
       return;
     }
     if (m.method === 'ui/notifications/tool-input') { var v = m.params && m.params.arguments && m.params.arguments.view; if (v && !state.data) setView(v, true); return; }
-    if (m.method === 'ui/notifications/tool-result') { var sc = m.params && m.params.structuredContent; if (sc) takeResult(sc); return; }
+    if (m.method === 'ui/notifications/tool-result') { var sc = m.params && m.params.structuredContent; openFrom(m.params); if (sc) takeResult(sc); return; }
     if (m.method === 'ui/notifications/host-context-changed') { applyHost(m.params || {}); return; }
     if (m.method === 'ui/resource-teardown' && m.id != null) { stopPoll(); stopWatch(); send({ jsonrpc: '2.0', id: m.id, result: {} }); return; }
     if (m.method === 'ping' && m.id != null) { send({ jsonrpc: '2.0', id: m.id, result: {} }); return; }
@@ -666,6 +667,7 @@ const APP_SCRIPT = String.raw`<script>
   function callTool(name, args, ms){
     return rpc('tools/call', { name: name, arguments: args || {} }, ms).then(function(r){
       if (r && r.isError) throw new Error(textOf(r) || 'That did not work.');
+      openFrom(r);
       return r || {};
     });
   }
@@ -687,7 +689,7 @@ const APP_SCRIPT = String.raw`<script>
     var ex2 = $('expand2'); if (ex2) ex2.hidden = $('expand').hidden;
     if (!state.data && ctx.toolInfo && ctx.toolInfo.tool && TOOL_VIEW[ctx.toolInfo.tool.name]) { var tn = ctx.toolInfo.tool.name; state.view = TOOL_VIEW[tn]; state.surface = DASH_TOOLS[tn] ? 'dash' : CARD_VIEWS.indexOf(state.view) >= 0 ? 'card' : 'panel'; }
     if (ctx['openai/deepLink'] && ctx['openai/deepLink'].url) route(ctx['openai/deepLink'].url);
-    if ('openai/modelContext' in ctx) {
+    if ('openai/modelContext' in ctx && !(state.ctxBusy || Date.now() - state.ctxAt < 3000)) {
       var mc = ctx['openai/modelContext'];
       var urls = mc && mc.structuredContent && mc.structuredContent.selected;
       state.selected = Array.isArray(urls) ? urls.filter(function(u){ return typeof u === 'string'; }) : [];
@@ -719,9 +721,16 @@ const APP_SCRIPT = String.raw`<script>
   }
 
   var APP_TAB = { library: 'library', results: 'library', jobs: 'library', calendar: 'schedule', create: 'create', concepts: 'create', setup: 'brand' }, openTab = null;
+  function openFrom(r){ var q = r && r._meta && r._meta['hermoso/open']; if (typeof q === 'string' && q.indexOf('brand=') === 0) state.openIn = q; }
   function openInApp(){
-    var t = APP_TAB[state.view] || ''; if (t === openTab) return;
-    try { var o = window.openai; if (o && typeof o.setOpenInAppUrl === 'function') { o.setOpenInAppUrl({ href: 'https://app.hermoso.ai/' + (t ? '?tab=' + t : '') }); openTab = t; } } catch (e) {}
+    var o = window.openai; if (!o || typeof o.setOpenInAppUrl !== 'function') return;
+    if (!state.openIn) openFrom({ _meta: o.toolResponseMetadata });
+    var t = APP_TAB[state.view] || '', f = focused(), q = state.openIn || '', u = '';
+    var file = t === 'library' && f && f.url && f.url.indexOf('https://assets.hermoso.ai/') === 0 ? f.url.slice(26).split(/[?#]/)[0] : '';
+    if (t) u = 'tab=' + t + (q ? '&' + q : '') + (file ? '&file=' + encodeURIComponent(file) : '') + (t === 'schedule' && state.cal.open ? '&post=' + encodeURIComponent(state.cal.open) : '');
+    else u = q ? 'tab=create&' + q : '';
+    u = 'https://app.hermoso.ai/' + (u ? '?' + u : ''); if (u === openTab) return;
+    try { o.setOpenInAppUrl({ href: u }); openTab = u; } catch (e) {}
   }
 
   function load(sections, extra){
@@ -801,13 +810,16 @@ const APP_SCRIPT = String.raw`<script>
     var i = state.selected.indexOf(url);
     if (i >= 0) state.selected.splice(i, 1); else state.selected.push(url);
     render(); toast(i >= 0 ? 'Removed from this chat' : 'Added to this chat');
+    state.ctxBusy++;
     Promise.resolve(syncContext()).then(function(ok){
+      state.ctxBusy--; state.ctxAt = Date.now();
       if (ok !== false) return;
       var j = state.selected.indexOf(url); if (i < 0 && j >= 0) state.selected.splice(j, 1); else if (i >= 0 && j < 0) state.selected.push(url);
       render(); toast(i < 0 ? 'Could not add it to this chat' : 'Could not remove it from this chat');
     });
   }
   function sendMessage(content, okText){
+    state.ctxAt = 0;
     if (!(state.caps && state.caps.message)) { offerText(content); return Promise.resolve(false); }
     var offer = null; toast('Sending');
     var slow = setTimeout(function(){ offer = offerText(content); }, 6000);
@@ -1140,9 +1152,8 @@ const APP_SCRIPT = String.raw`<script>
     var d = D(); var items = d.items || [];
     if (d.notes && d.notes.library) return sectionNote('library');
     if (!items.length) return '<div class="note">Nothing here yet. Ask Hermoso for an image or video ad and it will appear here.</div>';
-    var html = '<div class="grid">' + items.map(function(a, i){ return tileHtml(a, i, 'focus', state.selected.indexOf(a.url) >= 0); }).join('') + '</div>';
-    var f = focused(); if (f) html += detailHtml(f);
-    return html;
+    var f = focused();
+    return '<div class="grid">' + items.map(function(a, i){ return tileHtml(a, i, 'focus', state.selected.indexOf(a.url) >= 0) + (f && i === state.focus ? detailHtml(f) : ''); }).join('') + '</div>';
   }
   function jobsView(){
     var d = D(); var jobs = d.jobs || [];
@@ -1271,6 +1282,11 @@ const APP_SCRIPT = String.raw`<script>
   }
   function calMoved(){ if (!calCovered()) return; var old = calUses().some(function(x){ return x && Date.now() - x.born > 120000; }); if (old) ensureCal(true); else syncCalContext(); }
   function calLabel(id){ var r = state.cal.rich, g = state.cal.grid; return (r && r.labels[id]) || (g && g.labels[id]) || id; }
+  function ensurePost(id){
+    var c = state.cal; if (!id || c.full[id] || c.postBusy === id) return;
+    c.postBusy = id; c.postErr = '';
+    fetchSections([], { postId: id }, 45000).catch(function(){}).then(function(){ if (c.postBusy === id) c.postBusy = ''; if (!c.full[id] && c.open === id) c.postErr = id; render(); });
+  }
   function chansOf(p){ return p.chans && p.chans.length ? p.chans : (p.channels || []).map(function(id){ return { id: id, label: calLabel(id) }; }); }
   function calAll(){
     var seen = {}; var out = [];
@@ -1409,10 +1425,11 @@ const APP_SCRIPT = String.raw`<script>
     return o;
   }
   function postPage(p){
-    var full = state.cal.full[p.id]; var f = full ? mergePost(p, full) : p;
+    var full = state.cal.full[p.id]; var f = full ? mergePost(p, full) : p; var lite = !full && p.short, lost = state.cal.postErr === p.id;
+    if (!full && !lost && state.cal.postBusy !== p.id) setTimeout(function(){ ensurePost(p.id); }, 0);
     var media = f.media === 'video' && f.playable && f.mediaUrl ? '<video controls playsinline preload="metadata" src="' + esc(f.mediaUrl) + '"' + (f.thumb ? ' poster="' + esc(f.thumb) + '"' : '') + '></video>'
-      : f.thumb ? '<img alt="" src="' + esc(f.thumb) + '">' : '<span class="ph">' + svg(f.media === 'video' ? 'video' : 'image') + '<span>' + (f.media === 'none' ? 'Text only' : '') + '</span></span>';
-    var rows = (f.chans || []).map(function(h){
+      : f.thumb ? '<img alt="" src="' + esc(f.thumb) + '">' : lite && !lost ? '<span class="ph"><span class="spin" role="status" aria-label="Loading"></span></span>' : '<span class="ph">' + svg(f.media === 'video' ? 'video' : 'image') + '<span>' + (f.media === 'none' ? 'Text only' : '') + '</span></span>';
+    var rows = chansOf(f).map(function(h){
       var out = h.ok === true ? '<span class="ok">Published</span>' + (h.url && state.caps && state.caps.openLinks ? '<button class="lnk" data-act="cal-link" data-url="' + esc(h.url) + '">View post</button>' : '')
         : h.ok === false ? '<span class="bad">Failed</span>'
         : h.held ? '<span class="s">' + esc({ waiting: 'Waiting', posting: 'Posting now', cancelled: 'Cancelled', unsure: 'Not confirmed' }[h.held] || 'In its own post') + '</span>'
@@ -1434,6 +1451,7 @@ const APP_SCRIPT = String.raw`<script>
       + (rows ? '<ul class="chl">' + rows + '</ul>' : '')
       + (f.note ? '<div class="pnote">' + esc(plainTimes(f.note)) + '</div>' : '')
       + (f.message ? '<p class="ppc">' + esc(f.message) + '</p>' : '')
+      + (lite && lost ? '<div class="note err left">This post could not be loaded. <button class="btn sm" data-act="cal-postload" data-id="' + esc(p.id) + '">Try again</button></div>' : '')
       + acts + '</div></div></div>';
   }
   function moveTo(p, t){
@@ -1880,12 +1898,12 @@ const APP_SCRIPT = String.raw`<script>
     if (a === 'm-cancel') return closeModal(false);
     if (a === 'tab') { if (el.getAttribute('data-view') === 'setup') state.setup.step = state.setup.step || 'brand'; return setView(el.getAttribute('data-view')); }
     if (a === 'refresh') {
-      if (state.view === 'calendar') { state.cal.full = {}; ensureCal(true); return load(['brands', 'connectors']); }
+      if (state.view === 'calendar') { state.cal.full = {}; state.cal.postErr = ''; ensureCal(true); return load(['brands', 'connectors']); }
       if (state.view === 'ads') { state.ads.tried = {}; ensureAds(true); return load(['brands', 'connectors']); }
       return load(SECTIONS_FOR[state.view] || ['library', 'jobs', 'brands', 'calendar']);
     }
     if (a === 'expand') return rpc('ui/request-display-mode', { mode: 'fullscreen' }).then(function(r){ if (r && r.mode) applyHost({ displayMode: r.mode }); }).catch(function(){});
-    if (a === 'focus' || a === 'r-focus') { state.focus = state.focus === i ? null : i; state.sched = null; return render(); }
+    if (a === 'focus' || a === 'r-focus') { state.focus = state.focus === i ? null : i; state.sched = null; render(); var dt = state.focus != null && document.querySelector('.detail'); if (dt && dt.scrollIntoView) dt.scrollIntoView({ block: 'nearest' }); return; }
     if (a === 'sel') { var f = focused(); if (f) toggleSelect(f.url); return; }
     if (a === 'post-focus') { var f2 = focused(); if (f2) askToPost(f2); return; }
     if (a === 'open-focus') { var f3 = focused(); if (f3) openLink(f3.url); return; }
@@ -1949,7 +1967,8 @@ const APP_SCRIPT = String.raw`<script>
     if (a === 'cal-sched') return askToSchedule();
     if (a === 'cal-link') { var cu = el.getAttribute('data-url'); if (cu) openLink(cu); return; }
     if (a === 'cal-retry') return retryPost(findPost(el.getAttribute('data-id')));
-    if (a === 'cal-open') { var id = el.getAttribute('data-id'); state.cal.draftAt = ''; state.cal.open = state.cal.open === id ? null : id; render(); try { window.scrollTo(0, 0); } catch (x) {} if (state.cal.open && !state.cal.full[id]) load([], { postId: id }); return; }
+    if (a === 'cal-open') { var id = el.getAttribute('data-id'); state.cal.draftAt = ''; state.cal.open = state.cal.open === id ? null : id; state.cal.postErr = ''; render(); try { window.scrollTo(0, 0); } catch (x) {} return; }
+    if (a === 'cal-postload') { ensurePost(el.getAttribute('data-id')); return render(); }
     if (a === 'cal-close') { state.cal.open = null; return render(); }
     if (a === 'cal-move') { var p = findPost(el.getAttribute('data-id')); var v = $('newAt') ? $('newAt').value : ''; if (!v) { toast('Pick a new time first.'); return; } return moveTo(p, new Date(v)); }
     if (a === 'cal-cancel') return cancelPost(findPost(el.getAttribute('data-id')));
@@ -2079,7 +2098,7 @@ export const neutralNote = (t, max = 240) => {
 };
 
 export const PANEL_HIDDEN_JOB_TYPES = Object.freeze(['ytextras', 'seorecheck', 'wahealth', 'dbretention', 'heavyusage', 'storagemeter', 'warecretention', 'zrpurge', 'landretry', 'filmsettle', 'ledgerrepair', 'convwatch', 'posttrack', 'blogsyndicate', 'postfailmail', 'branddraftrepair', 'cctrack', 'ccpayout', 'ccnotify', 'shopifykeepalive', 'shopredact', 'latelanding', 'storysweep', 'ttpublicurl', 'whatsappcoexsync', 'purge', 'agentidle', 'welcomewait', 'agentsetupmail', 'uploadretention', 'postedmediaretention', 'storagesweep', 'miniappretention', 'connectordrift', 'modelwatch', 'specwatch', 'faceassetsweep', 'searchvis', 'mcpcanary', 'welcomeads', 'lifecycleedu', 'connhealth', 'chargednothing', 'badoutcome', 'reviewask', 'emailfeedback', 'weeklyposts', 'chatgptweekly', 'winback', 'commentpoll', 'agentwatch', 'mcpidle', 'phonemeter', 'journeywatch', 'journeysynth', 'freetrialmail', 'nntmail']);
-export const RENDER_JOB_TYPES = Object.freeze(['image', 'video', 'avatar', 'twin', 'stitch', 'slideshow', 'videoedit', 'reframe', 'upscale', 'fpsboost', 'videosfx', 'videobg', 'angles', 'dub', 'lineswap', 'voiceswap', 'motion', 'multiply', 'motionmoving', 'clipper', 'subtitles', 'explainer', 'thumbnail', 'clonestatic', 'singingad', 'templatead', 'videofinish', 'fixbeat', 'hypermotion', 'postedit', 'repurpose', 'repurposeimage', 'draftfinish', 'insertscene', 'reangle', 'reanglefinal', 'reanglestill', 'layerize', 'productmove', 'roomtour', 'faceswapvideo', 'track', 'hidefaces', 'hidephoto', 'model3d', 'latelanding', 'watch', 'aisearch', 'postrefill', 'weekplan']);
+export const RENDER_JOB_TYPES = Object.freeze(['image', 'video', 'avatar', 'twin', 'stitch', 'slideshow', 'videoedit', 'reframe', 'upscale', 'fpsboost', 'videosfx', 'music', 'videobg', 'angles', 'dub', 'lineswap', 'voiceswap', 'motion', 'multiply', 'motionmoving', 'clipper', 'subtitles', 'explainer', 'thumbnail', 'clonestatic', 'singingad', 'templatead', 'videofinish', 'fixbeat', 'hypermotion', 'postedit', 'repurpose', 'repurposeimage', 'draftfinish', 'insertscene', 'reangle', 'reanglefinal', 'reanglestill', 'layerize', 'productmove', 'roomtour', 'faceswapvideo', 'track', 'hidefaces', 'hidephoto', 'model3d', 'latelanding', 'watch', 'aisearch', 'postrefill', 'weekplan']);
 export const isRenderJob = (j) => !!j && (typeof j.render === 'boolean' ? j.render : RENDER_JOB_TYPES.includes(j.type));
 export const liveRenderCount = (jobs) => (Array.isArray(jobs) ? jobs.filter((j) => isRenderJob(j) && (j.status === 'queued' || j.status === 'running')).length : 0);
 const ageText = (h) => (h == null || !Number.isFinite(+h) ? '' : +h < 1 ? 'just now' : +h < 48 ? `${Math.round(+h)}h ago` : `${Math.round(+h / 24)}d ago`);
@@ -2109,6 +2128,8 @@ export const providerInfo = (p) => {
 const CHANNELS_OF = { meta: ['facebook', 'instagram'], instagram: ['instagram'], threads: ['threads'], tiktok: ['tiktok'], youtube: ['youtube'], linkedin: ['linkedin'], x: ['x'], pinterest: ['pinterest'], google_business: ['google_business'], bluesky: ['bluesky'], telegram: ['telegram'], wordpress: ['wordpress'], discord: ['discord'], slack: ['slack'], whop: ['whop'], webflow: ['webflow'], wix: ['wix'] };
 const CHANNEL_LABEL = { facebook: 'Facebook', instagram: 'Instagram', threads: 'Threads', tiktok: 'TikTok', youtube: 'YouTube', linkedin: 'LinkedIn', x: 'X', pinterest: 'Pinterest', google_business: 'Google Business Profile', bluesky: 'Bluesky', telegram: 'Telegram', wordpress: 'WordPress', discord: 'Discord', slack: 'Slack', whop: 'Whop', webflow: 'Webflow', wix: 'Wix' };
 export const ALL_CHANNELS = Object.freeze(Object.keys(CHANNEL_LABEL));
+const PAST_CHANNEL = { devto: 'dev.to', linkedin_page: 'LinkedIn Page', x_article: 'X Articles', shopify_blog: 'Shopify blog', highlevel: 'HighLevel' };
+const chanName = (c) => CHANNEL_LABEL[c] || PAST_CHANNEL[c] || providerInfo(c).name;
 
 export const HOME_CONNECT_VIA = 'chatgpt-home';
 export function homeConnectCard(connections = [], order = []) {
@@ -2189,7 +2210,7 @@ export function calRow(p, { media = () => null, accounts = {}, whole = false } =
   const chans = chs.map((c) => {
     const r = res.get(c); const a = p.accounts && typeof p.accounts === 'object' ? p.accounts[c] : null;
     const account = a === 'all' ? 'All accounts' : Array.isArray(a) && a.length ? clip(a.join(', '), 60) : clip(accounts[c] || '', 60);
-    return { id: c, label: CHANNEL_LABEL[c] || providerInfo(c).name, account,
+    return { id: c, label: chanName(c), account,
       ...(!r && state === 'held' && c === 'youtube' ? { held: 'waiting' } : {}),
       ...(r && !['posted', 'failed', ''].includes(calLeg(r)) ? { ok: null, held: calLeg(r), ...(r.heldUntil && calLeg(r) === 'waiting' ? { until: r.heldUntil } : {}) }
         : r && calLeg(r) !== '' && r.ok !== true && r.heldState ? { ok: calLeg(r) === 'posted', ...(calLeg(r) === 'failed' ? { error: 'It went into its own post, and that one did not go out.' } : {}) }
@@ -2198,7 +2219,7 @@ export function calRow(p, { media = () => null, accounts = {}, whole = false } =
   const waits = Array.isArray(p.waitingForReconnect) ? [...new Set(p.waitingForReconnect.map((w) => w && w.label).filter(Boolean))] : [];
   const note = waits.length ? `Waiting until ${waits.join(' and ')} ${waits.length === 1 ? 'is' : 'are'} reconnected.`
     : state === 'held' && p.youtubeWait ? (p.youtubeWait.late ? 'YouTube’s daily limit is full. Pick a new time.' : 'YouTube’s daily limit is full. It goes out by itself.')
-    : state === 'scheduled' && p.youtubeDay ? 'YouTube’s daily limit may be full by then, so this may go out late.'
+    : state === 'scheduled' && p.youtubeDay ? clipWord(String(p.youtubeDay.line || 'YouTube’s daily limit is probably full by then.'), said(200))
     : p.postingHeld?.note ? clipWord(p.postingHeld.note, said(200)) : p.holdNote ? clipWord(p.holdNote, said(200))
     : (state === 'failed' && p.error && !chans.some((h) => h.error) ? neutralNote(p.error, said(240)) : '');
   return {
@@ -2514,7 +2535,7 @@ export const libraryText = (p, more = {}) => {
 export const CAL_REPLY_MAX = 40_000;
 export const CAL_OPEN_MAX = 20_000;
 const calShort = (r) => ({ id: r.id, at: r.at, state: r.state, channels: r.channels, short: true, ...(r.editable ? { editable: true } : {}) });
-const calWire = (cal, rows, short) => { const { posts, sums, ...head } = cal; const used = new Set(rows.flatMap((r) => r.channels)); return { ...head, ...(short ? { grid: true } : {}), labels: Object.fromEntries([...used].map((c) => [c, CHANNEL_LABEL[c] || providerInfo(c).name])), posts: short ? rows.map(calShort) : rows }; };
+const calWire = (cal, rows, short) => { const { posts, sums, ...head } = cal; const used = new Set(rows.flatMap((r) => r.channels)); return { ...head, ...(short ? { grid: true } : {}), labels: Object.fromEntries([...used].map((c) => [c, chanName(c)])), posts: short ? rows.map(calShort) : rows }; };
 const chars = (v) => JSON.stringify(v).length, atMs = (r) => Date.parse(r.at) || 0;
 export function calCap(cal, { grid = false, max = CAL_REPLY_MAX } = {}) {
   let size = chars(calWire(cal, [], grid)) + 900, i = cal.posts.length;
@@ -2535,6 +2556,13 @@ export function calFirst(cal, date, max = CAL_OPEN_MAX) {
   return calWire(best, best.posts, true);
 }
 const calDayOf = (tz) => { const o = { year: 'numeric', month: '2-digit', day: '2-digit' }; let f; try { f = new Intl.DateTimeFormat('en-CA', { timeZone: tz || 'UTC', ...o }); } catch { f = new Intl.DateTimeFormat('en-CA', { timeZone: 'UTC', ...o }); } return { key: (t) => f.format(new Date(t)), tz: f.resolvedOptions().timeZone }; };
+export const cardWeek = (ymdDay, locale) => {
+  const noon = Date.parse(`${String(ymdDay || '').slice(0, 10)}T12:00:00Z`); let first = 0;
+  try { const L = new Intl.Locale(String(locale || '')), w = (typeof L.getWeekInfo === 'function' && L.getWeekInfo()) || L.weekInfo; first = w?.firstDay || 0; } catch {   }
+  if (!first || !Number.isFinite(noon)) return null;
+  const back = (new Date(noon).getUTCDay() - (first % 7) + 7) % 7, iso = (n) => new Date(noon + n * 864e5).toISOString().slice(0, 10);
+  return { from: iso(-back), to: iso(6 - back) };
+};
 export const calendarText = (p) => {
   const c = p.cal; const bits = [];
   if (p.brand?.name) bits.push(`Profile: ${p.brand.name}.`);
@@ -2554,15 +2582,17 @@ export const calendarText = (p) => {
       bits.push(`Per day (${d.tz}): ${[...line].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([k, t]) => `${k}: ${t}`).join('; ')}.`);
     }
     if (p.calInit) {
-      const on = p.calInit.date || calDayOf(c.tz).key(Date.now()), noon = Date.parse(`${on}T12:00:00Z`), dow = new Date(noon).getUTCDay(), iso = (n) => new Date(noon + n * 864e5).toISOString().slice(0, 10);
-      bits.push(`On screen: the ${p.calInit.mode} of ${p.calInit.date || 'today'}${p.calInit.mode === 'week' && Number.isFinite(noon) ? `, ${iso(-dow)} to ${iso(6 - dow)} (Sunday to Saturday; Monday to Sunday where the user's region starts its weeks on Monday)` : ''}. When you give a number, say which dates it is for.`);
+      const on = p.calInit.date || calDayOf(c.tz).key(Date.now()), noon = Date.parse(`${on}T12:00:00Z`), dow = new Date(noon).getUTCDay(), iso = (n) => new Date(noon + n * 864e5).toISOString().slice(0, 10), wk = cardWeek(on, p.locale);
+      bits.push(`On screen: the ${p.calInit.mode} of ${p.calInit.date || 'today'}${p.calInit.mode === 'week' && Number.isFinite(noon) ? wk ? `, ${wk.from} to ${wk.to}` : `, ${iso(-dow)} to ${iso(6 - dow)} (Sunday to Saturday; Monday to Sunday where the user's region starts its weeks on Monday)` : ''}. When you give a number, say which dates it is for.`);
     }
     const notOut = [...by('failed'), ...by('partial')], bad = notOut.slice(0, 5), more = notOut.length - bad.length;
     if (S) bits.push(`Only the posts from ${c.from} to ${c.to} were read one by one. Outside those dates a failed post is counted but not named: list_scheduled with those dates names it.`);
     if (bad.length) bits.push(`Not fully published${S ? ` from ${c.from} to ${c.to}` : ''}: ${bad.map((x) => `${x.id} at ${x.at} (${x.chans.filter((h) => h.ok === false || h.held === 'unsure').map((h) => `${h.label}${h.held === 'unsure' ? ': not confirmed, it may already be live, check the account first' : h.error ? `: ${clipWord(h.error, 160)}` : ''}`).join('; ') || clipWord(x.note, 160) || 'failed'})`).join(' · ')}${more ? ` · and ${more} more` : ''}.`);
+    const later = rows.filter((x) => !x.editable).flatMap((x) => (x.chans || []).filter((h) => h.held === 'waiting').map((h) => `${h.label} of ${x.id}${h.until ? ` at ${h.until}` : ''}`));
+    if (later.length) bits.push(`Goes out later as its own post, which stands in the calendar at its own time and is moved or cancelled there: ${later.slice(0, 5).join(' · ')}${later.length > 5 ? ` · and ${later.length - 5} more` : ''}.`);
     if (c.note) bits.push(c.note);
   }
-  return `The Hermoso calendar is open in the chat, in the user's own time zone. ${bits.join(' ')} The user can open a post, move it, cancel it or post a failed one again, each after confirming on screen; those changes are made by the calendar itself, so do not repeat them. To schedule something new, use schedule_post.`;
+  return `The Hermoso calendar is open in the chat, in the user's own time zone. ${bits.join(' ')} The user can open a post, move or cancel one that is still scheduled, or post a failed one again, each after confirming on screen; those changes are made by the calendar itself, so do not repeat them. To schedule something new, use schedule_post.`;
 };
 export const adsText = (p) => {
   const days = p.adsInit?.days || 7;
@@ -3121,7 +3151,7 @@ export function registerLibraryApp(server, deps) {
     const reads = await readSections(['calendar', 'brands', 'connectors'], call, extra, { prefs, host, range: { from: r.from, to: r.to } });
     const ch = /^[a-z_]{1,30}$/.test(String(args?.channel || '')) ? String(args.channel) : '';
     const payload = { ...libraryPayload(reads, { view: 'calendar', ...payloadOpts }), surface: 'dash', calInit: { mode: r.mode, date: args?.date ? r.date : '', channel: ch } };
-    const text = calendarText(payload), { cal, brands, connections, connectionsUrl, channels, adPlatforms, ...rest } = payload;
+    const text = calendarText({ ...payload, locale: extra?._meta?.['openai/locale'] }), { cal, brands, connections, connectionsUrl, channels, adPlatforms, ...rest } = payload;
     return { content: [{ type: 'text', text }], structuredContent: { ...rest, ...(cal ? { cal: calFirst(cal, args?.date ? r.date : calDayOf(cal.tz).key(Date.now()), Math.max(6000, CAL_OPEN_MAX - text.length - chars({ ...rest, cal: 0 }))) } : {}) } };
   });
   reg(EXT_ADS_TOOL, async (args, extra) => {
